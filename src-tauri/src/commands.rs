@@ -1,0 +1,259 @@
+//! Tauri commands: the UI → Rust API. Kept thin; real work lives in services.
+//!
+//! Commands are `async` so they run off the main thread and never stall the
+//! UI's event loop (Windows also requires async for window-creating commands).
+
+use std::sync::Arc;
+
+use ash_core::db::ClearScope;
+use ash_core::salah::Prayer;
+use ash_core::types::{
+    ActivityStats, CityResult, ClipItem, MediaAction, Rect, SalahHistoryDay, ShelfItem, Snapshot,
+};
+use ash_core::Settings;
+use serde::Serialize;
+use tauri::AppHandle;
+
+use crate::ctx::{self, AppCtx};
+use crate::services::{activity, clipboard, salah, shelf, system};
+use crate::{events, hotkey, overlay, settings_window, tray};
+
+type Res<T> = Result<T, String>;
+
+fn ctx() -> Res<&'static Arc<AppCtx>> {
+    ctx::get().ok_or_else(|| "Ash is still starting".to_string())
+}
+
+#[tauri::command]
+pub async fn get_snapshot() -> Res<Snapshot> {
+    Ok(ctx()?.snapshot())
+}
+
+/// The pill's interactive area (and the wider drag-catch area) in logical px.
+#[tauri::command]
+pub fn set_hit_rect(rect: Rect, catch: Option<Rect>) -> Res<()> {
+    let c = ctx()?;
+    c.overlay.set_hit(rect);
+    if let Some(r) = catch {
+        c.overlay.set_catch(r);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn set_expanded(expanded: bool) -> Res<()> {
+    let c = ctx()?;
+    overlay::set_expanded(c, expanded);
+    system::set_live(c, false);
+    Ok(())
+}
+
+/// A drag started inside Ash (so our own drop target ignores it).
+#[tauri::command]
+pub fn set_internal_drag(active: bool) -> Res<()> {
+    ctx()?.overlay.set_internal_drag(active);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn open_settings(app: AppHandle) -> Res<()> {
+    settings_window::open(&app).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn media_control(action: MediaAction) -> Res<()> {
+    ctx()?.media.action(action);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn activity_stats() -> Res<ActivityStats> {
+    Ok(activity::stats(ctx()?))
+}
+
+#[tauri::command]
+pub async fn app_icon(app_id: i64) -> Res<Option<String>> {
+    Ok(activity::icon(ctx()?, app_id))
+}
+
+#[tauri::command]
+pub async fn set_tracking_paused(paused: bool) -> Res<()> {
+    let c = ctx()?;
+    activity::set_paused(c, paused);
+    tray::sync_pause(&c.app, paused);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn clipboard_list() -> Res<Vec<ClipItem>> {
+    Ok(clipboard::list(ctx()?))
+}
+
+#[tauri::command]
+pub async fn clipboard_copy(id: i64) -> Res<bool> {
+    Ok(clipboard::copy(ctx()?, id))
+}
+
+#[tauri::command]
+pub async fn clipboard_pin(id: i64, pinned: bool) -> Res<()> {
+    clipboard::pin(ctx()?, id, pinned);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn clipboard_delete(id: i64) -> Res<()> {
+    clipboard::delete(ctx()?, id);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn clipboard_clear() -> Res<()> {
+    clipboard::clear(ctx()?);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn shelf_list() -> Res<Vec<ShelfItem>> {
+    Ok(shelf::list(ctx()?))
+}
+
+#[tauri::command]
+pub async fn shelf_remove(id: i64) -> Res<()> {
+    shelf::remove(ctx()?, id);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn shelf_clear() -> Res<()> {
+    shelf::clear(ctx()?);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn shelf_copy(id: i64) -> Res<bool> {
+    Ok(shelf::copy(ctx()?, id))
+}
+
+#[tauri::command]
+pub async fn shelf_reveal(id: i64) -> Res<()> {
+    shelf::reveal(ctx()?, id);
+    Ok(())
+}
+
+/// Stream CPU/RAM while the System card is visible.
+#[tauri::command]
+pub async fn system_live(on: bool) -> Res<()> {
+    system::set_live(ctx()?, on);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn salah_mark(prayer: Prayer, prayed: bool) -> Res<()> {
+    salah::mark(ctx()?, prayer, prayed);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn salah_history(days: u32) -> Res<Vec<SalahHistoryDay>> {
+    Ok(salah::history(ctx()?, days.clamp(1, 60)))
+}
+
+#[tauri::command]
+pub async fn city_search(query: String) -> Res<Vec<CityResult>> {
+    Ok(ash_core::cities::search(&query, 12))
+}
+
+#[tauri::command]
+pub async fn get_settings() -> Res<Settings> {
+    Ok(ctx()?.settings())
+}
+
+/// Save settings and apply them live. Returns the sanitised settings.
+#[tauri::command]
+pub async fn save_settings(settings: Settings) -> Res<Settings> {
+    let c = ctx()?;
+    let mut new = settings;
+    new.sanitize();
+    let old = c.settings();
+    if new.general.hotkey != old.general.hotkey {
+        if let Err(e) = hotkey::register(&c.app, &new.general.hotkey) {
+            let _ = hotkey::register(&c.app, &old.general.hotkey);
+            return Err(format!("Couldn't use “{}” as the hotkey: {e}", new.general.hotkey));
+        }
+    }
+    new.save(&c.paths.settings).map_err(|e| format!("Couldn't save settings: {e}"))?;
+    *c.settings.write() = new.clone();
+    crate::apply_settings(c, &old, &new);
+    events::emit(&c.app, events::SETTINGS, new.clone());
+    Ok(new)
+}
+
+#[tauri::command]
+pub async fn clear_data(scope: ClearScope) -> Res<()> {
+    let c = ctx()?;
+    let files = c.db.lock().clear(scope).map_err(|e| e.to_string())?;
+    for f in files {
+        let _ = std::fs::remove_file(f);
+    }
+    activity::push(c);
+    c.salah.recompute();
+    events::emit_overlay(&c.app, events::CLIPBOARD, ());
+    events::emit_overlay(&c.app, events::SHELF, ());
+    Ok(())
+}
+
+/// Write everything Ash stores to a JSON file the user picks.
+#[tauri::command]
+pub async fn export_data(app: AppHandle) -> Res<Option<String>> {
+    use tauri_plugin_dialog::DialogExt;
+    let c = ctx()?;
+    let mut json = c.db.lock().export_json().map_err(|e| e.to_string())?;
+    if let Some(obj) = json.as_object_mut() {
+        obj.insert("settings".into(), serde_json::to_value(c.settings()).unwrap_or_default());
+        obj.insert("exportedAt".into(), chrono::Local::now().to_rfc3339().into());
+    }
+    let name = format!("ash-export-{}.json", chrono::Local::now().format("%Y-%m-%d"));
+    let Some(path) = app.dialog().file().set_file_name(name).add_filter("JSON", &["json"]).blocking_save_file() else {
+        return Ok(None);
+    };
+    let path = path.into_path().map_err(|e| e.to_string())?;
+    let text = serde_json::to_string_pretty(&json).map_err(|e| e.to_string())?;
+    std::fs::write(&path, text).map_err(|e| e.to_string())?;
+    Ok(Some(path.to_string_lossy().into_owned()))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    version: String,
+    data_dir: String,
+    ashley_port: u16,
+    tracking_paused: bool,
+}
+
+#[tauri::command]
+pub async fn app_info() -> Res<AppInfo> {
+    let c = ctx()?;
+    Ok(AppInfo {
+        version: env!("CARGO_PKG_VERSION").into(),
+        data_dir: c.paths.root.to_string_lossy().into_owned(),
+        ashley_port: c.settings.read().ashley.port,
+        tracking_paused: activity::is_paused(c),
+    })
+}
+
+#[tauri::command]
+pub async fn open_data_folder() -> Res<()> {
+    let c = ctx()?;
+    std::process::Command::new("explorer.exe").arg(&c.paths.root).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn quit(app: AppHandle) -> Res<()> {
+    if let Some(c) = ctx::get() {
+        activity::stop(c);
+    }
+    app.exit(0);
+    Ok(())
+}
