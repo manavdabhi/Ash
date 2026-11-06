@@ -1,0 +1,27 @@
+//! # ash-core
+//!
+//! Everything in Ash that does not need Windows: the settings model, the
+//! SQLite storage layer, the mood rules, activity accounting, clipboard
+//! classification, prayer-time maths and the bundled city list.
+//!
+//! Keeping this crate platform-independent means it can be unit-tested on any
+//! machine (`cargo test -p ash-core`) and the Windows-specific app crate stays
+//! a thin layer of OS glue around it.
+//!
+//! The IPC payload types derive [`ts_rs::TS`]; running
+//! `cargo test -p ash-core export_bindings` regenerates `src/bindings/*.ts`
+//! so the React UI is typed against exactly what Rust sends.
+
+pub mod activity;
+pub mod ashley;
+pub mod cities;
+pub mod clipboard;
+pub mod db;
+pub mod imaging;
+pub mod mood;
+pub mod salah;
+pub mod settings;
+pub mod time;
+pub mod types;
+
+pub use settings::Settings;

@@ -1,1 +1,191 @@
 # Ash
+
+A quiet, alive pill at the top centre of your screen. Two glowing eyes that blink, follow your cursor and react to what's happening on your PC. It keeps you updated without being a chatbot. Ashley's sibling.
+
+- **Fully offline.** No network calls, no cloud, no accounts. Everything is stored in `%APPDATA%\Ash`.
+- **Light.** Event-driven Rust core; the UI only renders state that is pushed to it. Nothing animates at rest.
+- **Purple and black.** Black glass, purple glow. Red only ever means a real alert.
+
+![Ash: idle, hover, a banner, and the five cards (browser preview with demo data)](design/preview.png)
+
+| State | What it does |
+|---|---|
+| Idle | Small pill, two eyes that blink every 3–7 s and glance around. A tiny equaliser while music plays. |
+| Hover | Springs wider, light sweeps across, eyes follow the cursor, a live line shows the song or app + focus time. |
+| Click / **F3** | Morphs into the card: **Activity · Media · Shelf · Salah · System**. Esc or click outside to close. |
+| Live Activities | Song change, salah time, battery, Wi-Fi, downloads, files copied, break nudge: one at a time, 3–5 s. |
+| Drag onto it | Opens wide to catch files, links, text or images onto the shelf. |
+| Right-click | Settings. |
+
+---
+
+## Run it on Windows
+
+You need these once:
+
+```powershell
+# 1. Visual Studio Build Tools with the "Desktop development with C++" workload (MSVC linker)
+winget install Microsoft.VisualStudio.2022.BuildTools --override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+# 2. Rust (MSVC toolchain)
+winget install Rustlang.Rustup
+# 3. Node.js 22 LTS
+winget install OpenJS.NodeJS.LTS
+# WebView2 is already part of Windows 11.
+```
+
+Open a **new** PowerShell window (so the PATH updates), then:
+
+```powershell
+git clone -b ash-v1 https://github.com/zainshaikh4105-sketch/ash C:\Ash
+cd C:\Ash
+npm ci
+npm run tauri dev
+```
+
+The first build compiles the Rust side and takes a few minutes; after that it's quick. Dev builds never touch autostart.
+
+### Installers
+
+```powershell
+cd C:\Ash
+npm run tauri build
+# → target\release\bundle\nsis\Ash_0.1.0_x64-setup.exe   (per-user install, no admin)
+# → target\release\bundle\msi\Ash_0.1.0_x64_en-US.msi
+```
+
+Every push also builds both installers on GitHub Actions: open the repo's **Actions** tab, pick the latest **build** run and download **ash-windows-installers**. Pushing a tag like `v0.1.0` creates a draft release with them attached.
+
+The installers aren't code-signed, so Windows SmartScreen will say "Windows protected your PC". Click **More info → Run anyway**.
+
+---
+
+## Checking each part
+
+Run `npm run tauri dev`, then go through these. Logs are in `%APPDATA%\Ash\logs\ash.log` (`notepad $env:APPDATA\Ash\logs\ash.log`).
+
+**1. Window, pill, eyes, hover, morph, hotkey, fullscreen-hide**
+- A small black pill appears at the top centre, a few px below the edge. No taskbar button, not in Alt-Tab.
+- Clicks pass straight through everywhere except the pill itself (try clicking a browser tab right next to it).
+- The eyes blink every few seconds and drift. Bring the cursor close: they look at it. Hover: the pill springs wider, a light sweeps across, a live line appears; move away and it settles back after ~0.4 s.
+- Click (or press **F3**): it morphs into the card. Esc, F3 or clicking anywhere else closes it and gives focus back to your app.
+- Play a fullscreen video (F11 in a browser) or a game on the main screen: Ash hides, then comes back when you leave fullscreen.
+- Autostart: only in the installed app (Settings → General → Start with Windows). It's a per-user `Run` registry entry; no admin needed.
+
+**2. Moods and Live Activity banners**
+- Leave the PC alone for 5 minutes: the eyes get sleepy (half-closed). After midnight too.
+- Spend 25+ minutes in VS Code / a terminal: the eyes narrow into "focused".
+- Test the Ashley moods: `powershell -ExecutionPolicy Bypass -File scripts\ashley-test.ps1 thinking` (also `listening`, `working`). It ends with `done`, which makes the eyes happy for a moment.
+- Banners queue one at a time; skipping several songs quickly gives just one banner.
+
+**3. Media.** Play something in Spotify, YouTube (any browser) or VLC. Equaliser beside the eyes, glow tinted by the album art, a banner on each track change. Card → Media: art, progress, play/pause/next/prev.
+
+**4. Activity.** Use a few apps for a while. Card → Activity: today's screen time, top apps with icons, focus time, the 7-day chart. "Pause tracking" stops recording. After 90 min without a 5-minute break: "Take a short break".
+
+**5. Shelf and clipboard**
+- Drag a file from Explorer onto the pill: it opens wide ("Drop to keep on the shelf"), catches it and the eyes look happy. Also try a link, selected text and an image from a browser.
+- Card → Shelf: drag a file tile back out into Explorer or a chat app; double-click shows it in Explorer.
+- Copy text, a link, a colour like `#8B5CF6`, an image (Win+Shift+S): Card → Shelf → Clipboard lists them; click to copy again, pin with the pin icon.
+- Copy something from KeePass / Bitwarden / 1Password: it is **not** recorded.
+
+**6. System pulse.** Card → System: battery ring (an orbiting dot while charging), network, live CPU/RAM, disk. Turn Wi-Fi off: "Wi-Fi dropped" banner; back on: "Back online". Save a file into Downloads: "Download finished". Banners at 20 %/10 % battery and "Fully charged" at 100 %.
+
+**7. Salah.** Card → Salah: next prayer, live countdown, the sun arc with all times and the sun's position. Tick "Prayed" (only once a prayer's time has come); "This week" shows the record. A heads-up 10 min before each prayer, then "It's time for …" with a soft chime (Settings → Salah → Preview).
+
+Default: Surat (21.1702° N, 72.8311° E, Asia/Kolkata), University of Islamic Sciences Karachi, Hanafi Asr. Change the city with the offline search in Settings → Salah, or type coordinates.
+
+**8. Settings, Ashley hook.** Right-click the pill. Every change saves and applies instantly. Data → Export JSON, clear data, open the data folder. Ashley & About shows the hook and Quit.
+
+No special Windows permissions are needed for any of this. Ash never asks for admin.
+
+---
+
+## Privacy
+
+| Data | Stored | Never stored |
+|---|---|---|
+| Activity | app name, exe, time spent, window title (can be turned off) | keystrokes, screenshots, window contents |
+| Clipboard | last N entries, pins | anything a password manager marks private, copies from excluded apps |
+| Shelf | file *references*; copies of dropped text/images | — |
+| Salah | which prayers you ticked, when | — |
+
+Everything lives in `%APPDATA%\Ash` (`ash.db`, `settings.json`, `clips\`, `shelf\`, `icons\`, `logs\`). Ash makes no network requests. Its "online / offline" status comes from Windows' own connectivity check. WebView2's background networking is switched off too.
+
+---
+
+## Ashley hook
+
+Ash listens on `ws://127.0.0.1:47653` (loopback only). Send one JSON message per state change:
+
+```json
+{"state": "listening"}      // listening | thinking | working | done | idle
+```
+
+Ash replies `{"ok":true}` (or `{"ok":false,"error":"…"}`). `done` gives a short happy look, then back to normal. If Ashley goes quiet for 2 minutes mid-state, the eyes return to normal by themselves. Connections that carry a browser `Origin` header are refused, so web pages can't drive Ash's eyes.
+
+```python
+# Python: pip install websocket-client
+from websocket import create_connection
+ash = create_connection("ws://127.0.0.1:47653")
+ash.send('{"state": "thinking"}'); print(ash.recv())
+```
+
+---
+
+## How it's built
+
+Tauri 2 (Rust) + React 19 + TypeScript + Vite, Motion for springs, Zustand for UI state, SQLite (`rusqlite`), the `windows` crate.
+
+```
+crates/ash-core/     Everything that doesn't need Windows; unit-tested on any OS
+  settings.rs        typed settings, defaults, clamping (settings.json)
+  db/                SQLite: migrations + one file per feature
+  mood.rs            rule-based mood engine (priorities, pulses, Ashley states)
+  activity.rs        screen-time sessions, focus, idle, break nudge
+  salah/             Rust port of the Adhan prayer-time algorithm
+  cities.rs          offline city search (data/cities.tsv)
+  clipboard.rs  imaging.rs  ashley.rs  types.rs (IPC types → src/bindings/*.ts)
+src-tauri/src/
+  lib.rs             startup: plugins, services, windows
+  overlay.rs         the overlay window, DPI placement, click-through cursor watch
+  services/          one per feature: mood, activity, media, clipboard, shelf, system, salah, ashley
+  win/               Win32/WinRT wrappers: msgloop (event thread), foreground, smtc,
+                     clipboard, drop (OLE drop target), icons, power, network, resources, sound
+  commands.rs  events.rs  hotkey.rs  tray.rs  settings_window.rs
+src/
+  overlay/           controller (hover intent, banners queue, catch, hit area), layout
+  components/        Pill, eyes/ (canvas renderer + springs + moods), card/, modules/
+  settings/          settings window
+  lib/               typed backend bridge (+ demo backend for browser previews)
+```
+
+**Event flow.** Windows events (foreground hook, 1 s tick, clipboard listener, power, display, lock) arrive on one hidden window's thread. SMTC and network changes come in as WinRT callbacks. Each service updates its state, writes to SQLite and emits a typed event. The React stores render it. The UI → Rust direction is a handful of typed commands.
+
+**Click-through.** The overlay is a fixed 800×480 transparent window, so it never resizes mid-animation. A cursor-watch thread polls the cursor (~120 Hz near the pill, ~16 Hz far away) and switches mouse capture on only inside the area the UI reports.
+
+**Motion.** The pill is one element morphing size and corner radius with Motion's transform-based layout springs. The eyes are a small canvas drawn from spring-driven parameters (openness, lid shape, tilt, gaze, glow). That lets a mood morph round → flat lid → ^ ^, and nothing is redrawn at rest.
+
+### Tests and previews
+
+```powershell
+cargo test -p ash-core      # core unit tests, incl. prayer times vs adhan-js (2,766 days, to the second)
+npm test                    # UI logic (banner queue)
+npm run typecheck
+npm run dev                 # UI in a normal browser with a demo backend: http://127.0.0.1:1420
+```
+
+In the browser preview, the console has `__ash.banner("media" | "battery" | "salah" | "network" | "download" | "nudge")`, `__ash.mood("happy" | "sleepy" | "focused" | "alert" | "thinking" | …)`, `__ash.drop("enter" | "drop")` and `__ash.media(true | false)`.
+
+Data helpers: `scripts/build-cities.py` (city list), `scripts/gen-salah-fixtures.mjs` (prayer-time reference data), `scripts/make-chime.py` (the chime), `design/icon.svg` (app icon; `npx tauri icon design/icon.png -o src-tauri/icons`).
+
+---
+
+## Troubleshooting
+
+- **Nothing happens on F3.** Another app may own F3. Pick another key in Settings → General; the log says if a key couldn't be registered. F3 is also "Find next" in browsers and editors while Ash holds it.
+- **The pill is in the wrong place after changing displays.** It follows the *primary* monitor; this updates on display changes. Settings → General has vertical/horizontal offsets.
+- **No media.** Ash sees whatever appears in Windows' own media flyout (volume keys). If that flyout doesn't show the player, Ash can't either.
+- **Prayer times differ from the mosque.** Check the method and Asr setting, then use the per-prayer minute adjustments.
+
+## Credits
+
+Prayer times: a Rust port of the [Adhan](https://github.com/batoulapps/adhan-js) algorithm (MIT, Batoul Apps). City data: [GeoNames](https://www.geonames.org) (CC BY 4.0) via `geonamescache`. Icons: [Lucide](https://lucide.dev) (ISC).

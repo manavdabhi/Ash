@@ -1,0 +1,523 @@
+//! Payloads that travel between the Rust core and the React UI.
+//!
+//! Rust → UI: pushed as Tauri events (see `src-tauri/src/events.rs`).
+//! UI → Rust: arguments/results of Tauri commands.
+//!
+//! Timestamps are Unix milliseconds (`i64`, exposed to TypeScript as `number`).
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::mood::Mood;
+use crate::salah::Prayer;
+use crate::settings::Settings;
+
+// ───────────────────────────── overlay ──────────────────────────────
+
+/// A rectangle in logical (CSS) pixels relative to the overlay window.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Rect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+impl Rect {
+    pub fn contains(&self, px: f64, py: f64) -> bool {
+        px >= self.x && px <= self.x + self.w && py >= self.y && py <= self.y + self.h
+    }
+
+    /// Distance from a point to the rectangle (0 when inside).
+    pub fn distance(&self, px: f64, py: f64) -> f64 {
+        let dx = (self.x - px).max(0.0).max(px - (self.x + self.w));
+        let dy = (self.y - py).max(0.0).max(py - (self.y + self.h));
+        (dx * dx + dy * dy).sqrt()
+    }
+
+    pub fn inflate(&self, by: f64) -> Rect {
+        Rect { x: self.x - by, y: self.y - by, w: self.w + 2.0 * by, h: self.h + 2.0 * by }
+    }
+}
+
+/// Cursor position relative to the overlay window (logical px). Sent while the
+/// cursor is near the pill so the eyes can follow it, and whenever it crosses
+/// the pill's edge (`inside` changes).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CursorEvent {
+    pub x: f64,
+    pub y: f64,
+    pub inside: bool,
+    pub near: bool,
+    /// A drag (mouse held down outside Ash) is hovering near the pill.
+    pub dragging: bool,
+}
+
+/// Drag-and-drop onto the pill.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DropEvent {
+    pub phase: DropPhase,
+    pub x: f64,
+    pub y: f64,
+    /// What is being dragged: "files", "text", "link", "image".
+    pub kinds: Vec<String>,
+    /// Number of items caught on `drop`.
+    pub caught: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum DropPhase {
+    Enter,
+    Over,
+    Leave,
+    Drop,
+}
+
+// ───────────────────────────── banners ──────────────────────────────
+
+/// A Live Activity: the pill briefly expands into a banner.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Banner {
+    /// Banners with the same key replace each other in the queue
+    /// (e.g. skipping five songs gives one banner).
+    pub key: String,
+    pub kind: BannerKind,
+    pub title: String,
+    pub subtitle: Option<String>,
+    /// Optional image (data URL), e.g. album art.
+    pub image: Option<String>,
+    /// Optional accent colour (hex) for the banner glow.
+    pub accent: Option<String>,
+    pub priority: BannerPriority,
+    pub duration_ms: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum BannerKind {
+    Media,
+    Salah,
+    SalahSoon,
+    Battery,
+    BatteryLow,
+    Charged,
+    NetworkDown,
+    NetworkUp,
+    Download,
+    Disk,
+    Clipboard,
+    Shelf,
+    Nudge,
+    Ashley,
+    Info,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum BannerPriority {
+    Low,
+    Normal,
+    High,
+    Alert,
+}
+
+impl Banner {
+    pub fn new(kind: BannerKind, key: impl Into<String>, title: impl Into<String>) -> Self {
+        Banner {
+            key: key.into(),
+            kind,
+            title: title.into(),
+            subtitle: None,
+            image: None,
+            accent: None,
+            priority: BannerPriority::Normal,
+            duration_ms: 4000,
+        }
+    }
+    pub fn subtitle(mut self, s: impl Into<String>) -> Self {
+        self.subtitle = Some(s.into());
+        self
+    }
+    pub fn image(mut self, data_url: Option<String>) -> Self {
+        self.image = data_url;
+        self
+    }
+    pub fn accent(mut self, hex: Option<String>) -> Self {
+        self.accent = hex;
+        self
+    }
+    pub fn priority(mut self, p: BannerPriority) -> Self {
+        self.priority = p;
+        self
+    }
+    pub fn duration(mut self, ms: u32) -> Self {
+        self.duration_ms = ms;
+        self
+    }
+}
+
+// ───────────────────────────── media ────────────────────────────────
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MediaState {
+    /// Some app exposes a media session right now.
+    pub active: bool,
+    pub playing: bool,
+    /// Friendly source name ("Spotify", "Chrome", …).
+    pub source: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    /// Playback position when it was sampled, in ms.
+    pub position_ms: u32,
+    pub duration_ms: u32,
+    /// When `position_ms` was sampled (Unix ms); the UI extrapolates from it.
+    #[ts(type = "number")]
+    pub sampled_at: i64,
+    pub rate: f64,
+    /// Album art as a small data URL.
+    pub art: Option<String>,
+    /// Dominant colour of the art (hex), used to tint the glow.
+    pub accent: Option<String>,
+    pub can_prev: bool,
+    pub can_next: bool,
+    pub can_toggle: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum MediaAction {
+    Toggle,
+    Next,
+    Prev,
+}
+
+// ──────────────────────────── activity ──────────────────────────────
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AppRef {
+    #[ts(type = "number")]
+    pub id: i64,
+    pub name: String,
+    pub exe: String,
+}
+
+/// Live activity state, pushed when it changes (and once a minute).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ActivityNow {
+    /// Tracking is on and not paused.
+    pub tracking: bool,
+    pub paused: bool,
+    pub idle: bool,
+    /// The app in front right now (None for desktop / excluded / locked).
+    pub app: Option<AppRef>,
+    /// Seconds of focus in `app` (brief switches under a minute don't break it).
+    pub focus_secs: u32,
+    /// Continuous screen time since the last real break.
+    pub continuous_secs: u32,
+    /// Total tracked time today.
+    pub today_secs: u32,
+    #[ts(type = "number")]
+    pub sampled_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AppUsage {
+    pub app: AppRef,
+    pub secs: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DayTotal {
+    /// `YYYY-MM-DD`
+    pub date: String,
+    pub secs: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ActivityStats {
+    pub today_secs: u32,
+    pub top_apps: Vec<AppUsage>,
+    /// Oldest first, today last.
+    pub week: Vec<DayTotal>,
+    pub longest_focus_secs: u32,
+    pub focus_secs: u32,
+    pub focus_app: Option<AppRef>,
+}
+
+// ───────────────────────────── system ───────────────────────────────
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BatteryState {
+    pub percent: u8,
+    pub charging: bool,
+    pub plugged: bool,
+    /// Estimated minutes left on battery, when Windows knows.
+    pub minutes_left: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct NetworkState {
+    /// Windows reports internet access.
+    pub online: bool,
+    /// Connected to some network (maybe without internet).
+    pub connected: bool,
+    pub wifi: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DiskState {
+    pub drive: String,
+    #[ts(type = "number")]
+    pub free_bytes: u64,
+    #[ts(type = "number")]
+    pub total_bytes: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SystemState {
+    pub battery: Option<BatteryState>,
+    pub network: NetworkState,
+    pub disk: Option<DiskState>,
+}
+
+/// CPU/RAM sample, only streamed while the System card is open.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ResourceSample {
+    pub cpu: f32,
+    #[ts(type = "number")]
+    pub ram_used: u64,
+    #[ts(type = "number")]
+    pub ram_total: u64,
+}
+
+// ─────────────────────────── clipboard / shelf ──────────────────────
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum ClipKind {
+    Text,
+    Link,
+    Color,
+    Image,
+    Files,
+}
+
+impl ClipKind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            ClipKind::Text => "text",
+            ClipKind::Link => "link",
+            ClipKind::Color => "color",
+            ClipKind::Image => "image",
+            ClipKind::Files => "files",
+        }
+    }
+    pub fn parse(s: &str) -> ClipKind {
+        match s {
+            "link" => ClipKind::Link,
+            "color" => ClipKind::Color,
+            "image" => ClipKind::Image,
+            "files" => ClipKind::Files,
+            _ => ClipKind::Text,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ClipItem {
+    #[ts(type = "number")]
+    pub id: i64,
+    pub kind: ClipKind,
+    /// Short preview (first ~300 chars) for text/link; file names for files.
+    pub preview: String,
+    /// Normalised `#rrggbb` for colour entries.
+    pub color: Option<String>,
+    /// Thumbnail data URL for images.
+    pub thumb: Option<String>,
+    pub source_app: Option<String>,
+    #[ts(type = "number")]
+    pub created_at: i64,
+    pub pinned: bool,
+    /// Characters in the full text (for "1,204 chars").
+    pub length: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum ShelfKind {
+    File,
+    Folder,
+    Text,
+    Link,
+    Image,
+}
+
+impl ShelfKind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            ShelfKind::File => "file",
+            ShelfKind::Folder => "folder",
+            ShelfKind::Text => "text",
+            ShelfKind::Link => "link",
+            ShelfKind::Image => "image",
+        }
+    }
+    pub fn parse(s: &str) -> ShelfKind {
+        match s {
+            "folder" => ShelfKind::Folder,
+            "text" => ShelfKind::Text,
+            "link" => ShelfKind::Link,
+            "image" => ShelfKind::Image,
+            _ => ShelfKind::File,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ShelfItem {
+    #[ts(type = "number")]
+    pub id: i64,
+    pub kind: ShelfKind,
+    /// File name, link host, or first line of text.
+    pub name: String,
+    /// Full path for files/folders/images (images are copies in Ash's folder).
+    pub path: Option<String>,
+    /// Text or URL.
+    pub text: Option<String>,
+    /// Thumbnail/icon data URL.
+    pub thumb: Option<String>,
+    #[ts(type = "number | null")]
+    pub size: Option<u64>,
+    /// For references: does the file still exist?
+    pub exists: bool,
+    #[ts(type = "number")]
+    pub created_at: i64,
+}
+
+// ───────────────────────────── salah ────────────────────────────────
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PrayerSlot {
+    pub prayer: Prayer,
+    /// Unix ms.
+    #[ts(type = "number")]
+    pub at: i64,
+    /// When it was marked as prayed (Unix ms). Never set for sunrise.
+    #[ts(type = "number | null")]
+    pub prayed_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SalahDay {
+    /// Local date of the chosen place, `YYYY-MM-DD`.
+    pub date: String,
+    pub city: String,
+    pub timezone: String,
+    /// Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha.
+    pub slots: Vec<PrayerSlot>,
+    /// Tomorrow's Fajr (for the countdown after Isha).
+    #[ts(type = "number")]
+    pub next_fajr: i64,
+    /// Sunset (for the sun arc).
+    #[ts(type = "number")]
+    pub sunset: i64,
+    /// Number of the five prayers marked today.
+    pub prayed_count: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SalahHistoryDay {
+    pub date: String,
+    /// Fajr, Dhuhr, Asr, Maghrib, Isha.
+    pub prayed: Vec<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CityResult {
+    pub name: String,
+    pub country: String,
+    pub latitude: f64,
+    pub longitude: f64,
+    pub timezone: String,
+    pub population: u32,
+}
+
+// ───────────────────────────── snapshot ─────────────────────────────
+
+/// Everything the overlay needs to render immediately after it loads.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Snapshot {
+    pub settings: Settings,
+    pub mood: Mood,
+    pub media: MediaState,
+    pub activity: ActivityNow,
+    pub system: SystemState,
+    pub salah: Option<SalahDay>,
+    pub visible: bool,
+    pub version: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rect_distance() {
+        let r = Rect { x: 10.0, y: 10.0, w: 100.0, h: 20.0 };
+        assert!(r.contains(50.0, 20.0));
+        assert_eq!(r.distance(50.0, 20.0), 0.0);
+        assert_eq!(r.distance(0.0, 20.0), 10.0);
+        assert_eq!(r.distance(110.0, 60.0), 30.0);
+    }
+}

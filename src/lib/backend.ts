@@ -1,0 +1,132 @@
+// The UI's only door to Rust: typed commands (UI → Rust) and events (Rust → UI).
+// Outside Tauri (plain browser, `npm run dev`) a demo backend stands in, so the
+// UI can be previewed and screenshot-tested without Windows.
+
+import type { ActivityStats } from "@/bindings/ActivityStats";
+import type { CityResult } from "@/bindings/CityResult";
+import type { ClearScope } from "@/bindings/ClearScope";
+import type { ClipItem } from "@/bindings/ClipItem";
+import type { MediaAction } from "@/bindings/MediaAction";
+import type { Prayer } from "@/bindings/Prayer";
+import type { Rect } from "@/bindings/Rect";
+import type { SalahHistoryDay } from "@/bindings/SalahHistoryDay";
+import type { Settings } from "@/bindings/Settings";
+import type { ShelfItem } from "@/bindings/ShelfItem";
+import type { Snapshot } from "@/bindings/Snapshot";
+
+export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+type Unlisten = () => void;
+
+interface Backend {
+  call<T>(cmd: string, args?: Record<string, unknown>): Promise<T>;
+  on<T>(event: string, cb: (payload: T) => void): Unlisten;
+}
+
+let backend: Backend | null = null;
+
+async function load(): Promise<Backend> {
+  if (backend) return backend;
+  if (isTauri) {
+    const core = await import("@tauri-apps/api/core");
+    const ev = await import("@tauri-apps/api/event");
+    backend = {
+      call: (cmd, args) => core.invoke(cmd, args),
+      on: (event, cb) => {
+        let off: Unlisten | null = null;
+        let cancelled = false;
+        ev.listen(event, (e) => cb(e.payload as never)).then((u) => {
+          if (cancelled) u();
+          else off = u;
+        });
+        return () => {
+          cancelled = true;
+          off?.();
+        };
+      },
+    };
+  } else {
+    const mock = await import("./mock");
+    backend = mock.createMockBackend();
+  }
+  return backend;
+}
+
+const ready = load();
+
+export async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  return (await ready).call<T>(cmd, args);
+}
+
+/** Subscribe to a Rust event; returns an unsubscribe function. */
+export function on<T>(event: string, cb: (payload: T) => void): Unlisten {
+  let off: Unlisten | null = null;
+  let cancelled = false;
+  ready.then((b) => {
+    if (!cancelled) off = b.on(event, cb);
+  });
+  return () => {
+    cancelled = true;
+    off?.();
+  };
+}
+
+export const EV = {
+  cursor: "ash://cursor",
+  visibility: "ash://visibility",
+  toggle: "ash://toggle",
+  focus: "ash://focus",
+  mood: "ash://mood",
+  banner: "ash://banner",
+  media: "ash://media",
+  activity: "ash://activity",
+  system: "ash://system",
+  resources: "ash://resources",
+  salah: "ash://salah",
+  clipboard: "ash://clipboard",
+  shelf: "ash://shelf",
+  drop: "ash://drop",
+  settings: "ash://settings",
+} as const;
+
+export interface AppInfo {
+  version: string;
+  dataDir: string;
+  ashleyPort: number;
+  trackingPaused: boolean;
+}
+
+/** Typed command wrappers (argument names are camelCase on this side). */
+export const api = {
+  snapshot: () => call<Snapshot>("get_snapshot"),
+  setHitRect: (rect: Rect, catchRect?: Rect) => call<void>("set_hit_rect", { rect, catch: catchRect ?? null }),
+  setExpanded: (expanded: boolean) => call<void>("set_expanded", { expanded }),
+  setInternalDrag: (active: boolean) => call<void>("set_internal_drag", { active }),
+  openSettings: () => call<void>("open_settings"),
+  media: (action: MediaAction) => call<void>("media_control", { action }),
+  activityStats: () => call<ActivityStats>("activity_stats"),
+  appIcon: (appId: number) => call<string | null>("app_icon", { appId }),
+  setTrackingPaused: (paused: boolean) => call<void>("set_tracking_paused", { paused }),
+  clipboardList: () => call<ClipItem[]>("clipboard_list"),
+  clipboardCopy: (id: number) => call<boolean>("clipboard_copy", { id }),
+  clipboardPin: (id: number, pinned: boolean) => call<void>("clipboard_pin", { id, pinned }),
+  clipboardDelete: (id: number) => call<void>("clipboard_delete", { id }),
+  clipboardClear: () => call<void>("clipboard_clear"),
+  shelfList: () => call<ShelfItem[]>("shelf_list"),
+  shelfRemove: (id: number) => call<void>("shelf_remove", { id }),
+  shelfClear: () => call<void>("shelf_clear"),
+  shelfCopy: (id: number) => call<boolean>("shelf_copy", { id }),
+  shelfReveal: (id: number) => call<void>("shelf_reveal", { id }),
+  systemLive: (on: boolean) => call<void>("system_live", { on }),
+  salahMark: (prayer: Prayer, prayed: boolean) => call<void>("salah_mark", { prayer, prayed }),
+  salahHistory: (days: number) => call<SalahHistoryDay[]>("salah_history", { days }),
+  citySearch: (query: string) => call<CityResult[]>("city_search", { query }),
+  getSettings: () => call<Settings>("get_settings"),
+  saveSettings: (settings: Settings) => call<Settings>("save_settings", { settings }),
+  clearData: (scope: ClearScope) => call<void>("clear_data", { scope }),
+  exportData: () => call<string | null>("export_data"),
+  appInfo: () => call<AppInfo>("app_info"),
+  openDataFolder: () => call<void>("open_data_folder"),
+  previewChime: () => call<void>("preview_chime"),
+  quit: () => call<void>("quit"),
+};

@@ -1,0 +1,394 @@
+//! User settings, stored as human-readable JSON at `%APPDATA%\Ash\settings.json`.
+//!
+//! Every struct uses `#[serde(default)]`, so an older or hand-edited file with
+//! missing fields still loads: missing values fall back to defaults. Unknown
+//! fields are ignored. Values are clamped by [`Settings::sanitize`] so a typo in
+//! the file can't break the app.
+
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::salah::{CalcMethod, HighLatitudeRule, Madhab};
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct Settings {
+    pub general: GeneralSettings,
+    pub appearance: AppearanceSettings,
+    pub activity: ActivitySettings,
+    pub clipboard: ClipboardSettings,
+    pub salah: SalahSettings,
+    pub system: SystemSettings,
+    pub ashley: AshleySettings,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct GeneralSettings {
+    /// Start Ash silently when Windows starts.
+    pub autostart: bool,
+    /// Global hotkey that toggles the expanded card (F1/F2 belong to Ashley).
+    pub hotkey: String,
+    /// Gap between the top of the screen and the pill, in logical pixels.
+    pub offset_y: i32,
+    /// Horizontal nudge from the exact centre, in logical pixels.
+    pub offset_x: i32,
+    /// Small icon in the notification area with Settings / Pause / Quit.
+    pub show_tray_icon: bool,
+    /// Hide while a fullscreen app or game is in front (primary monitor).
+    pub hide_in_fullscreen: bool,
+    /// Eyes get sleepy after midnight.
+    pub late_night_sleepy: bool,
+}
+
+impl Default for GeneralSettings {
+    fn default() -> Self {
+        Self {
+            autostart: true,
+            hotkey: "F3".into(),
+            offset_y: 8,
+            offset_x: 0,
+            show_tray_icon: true,
+            hide_in_fullscreen: true,
+            late_night_sleepy: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct AppearanceSettings {
+    /// Opacity of the black glass (0.6 – 1.0).
+    pub glass_opacity: f32,
+    /// Multiplier for every purple glow (0 – 1.6).
+    pub glow_intensity: f32,
+    /// Overall pill size (0.8 – 1.3).
+    pub pill_scale: f32,
+    /// Use gentler, shorter motion.
+    pub reduce_motion: bool,
+}
+
+impl Default for AppearanceSettings {
+    fn default() -> Self {
+        Self { glass_opacity: 0.92, glow_intensity: 1.0, pill_scale: 1.0, reduce_motion: false }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct ActivitySettings {
+    /// Master switch; when off nothing is recorded.
+    pub enabled: bool,
+    /// Store window titles with sessions (app name and time are always stored).
+    pub track_titles: bool,
+    /// Executable names (e.g. `KeePass.exe`) that are never recorded.
+    pub exclude_apps: Vec<String>,
+    /// Executables that count as "work" for the focused mood.
+    pub work_apps: Vec<String>,
+    /// Minutes without input before Ash stops counting and gets sleepy.
+    pub idle_minutes: u32,
+    /// Show a gentle "take a short break" nudge.
+    pub break_nudge: bool,
+    /// Continuous screen time before the nudge, in minutes.
+    pub break_minutes: u32,
+    /// Minutes in a work app before the eyes look focused.
+    pub focus_minutes: u32,
+}
+
+impl Default for ActivitySettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            track_titles: true,
+            exclude_apps: vec![],
+            work_apps: [
+                "Code.exe", "Cursor.exe", "Windsurf.exe", "zed.exe", "devenv.exe", "idea64.exe",
+                "pycharm64.exe", "webstorm64.exe", "rider64.exe", "clion64.exe", "goland64.exe",
+                "studio64.exe", "sublime_text.exe", "notepad++.exe", "WindowsTerminal.exe",
+                "powershell.exe", "pwsh.exe", "cmd.exe", "WINWORD.EXE", "EXCEL.EXE",
+                "POWERPNT.EXE", "Obsidian.exe", "Notion.exe", "Figma.exe", "blender.exe",
+            ]
+            .iter()
+            .map(|s| s.to_string())
+            .collect(),
+            idle_minutes: 5,
+            break_nudge: true,
+            break_minutes: 90,
+            focus_minutes: 25,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct ClipboardSettings {
+    pub enabled: bool,
+    /// Unpinned entries to keep (pinned ones are always kept).
+    pub history_size: u32,
+    /// Copies made while one of these apps owns the clipboard are skipped.
+    pub exclude_apps: Vec<String>,
+    /// Keep unpinned history across restarts (pins are always kept).
+    pub keep_after_restart: bool,
+}
+
+impl Default for ClipboardSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            history_size: 50,
+            exclude_apps: [
+                "KeePass.exe", "KeePassXC.exe", "1Password.exe", "Bitwarden.exe",
+                "Dashlane.exe", "LastPass.exe", "NordPass.exe", "Proton Pass.exe", "Enpass.exe",
+                "RoboForm.exe", "Keeper Password Manager.exe",
+            ]
+            .iter()
+            .map(|s| s.to_string())
+            .collect(),
+            keep_after_restart: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct PrayerAdjustments {
+    pub fajr: i32,
+    pub sunrise: i32,
+    pub dhuhr: i32,
+    pub asr: i32,
+    pub maghrib: i32,
+    pub isha: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct SalahSettings {
+    pub enabled: bool,
+    /// Display name of the chosen place.
+    pub city: String,
+    pub latitude: f64,
+    pub longitude: f64,
+    /// IANA time zone of the place, e.g. `Asia/Kolkata`.
+    pub timezone: String,
+    pub method: CalcMethod,
+    pub madhab: Madhab,
+    pub high_latitude_rule: HighLatitudeRule,
+    /// Per-prayer adjustments in minutes.
+    pub adjustments: PrayerAdjustments,
+    pub reminder_enabled: bool,
+    /// Heads-up this many minutes before each prayer.
+    pub reminder_minutes: u32,
+    /// "It's time for …" banner at the exact time.
+    pub at_time_banner: bool,
+    /// Soft local chime with the at-time banner.
+    pub sound: bool,
+}
+
+impl Default for SalahSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            city: "Surat, India".into(),
+            latitude: 21.1702,
+            longitude: 72.8311,
+            timezone: "Asia/Kolkata".into(),
+            method: CalcMethod::Karachi,
+            madhab: Madhab::Hanafi,
+            high_latitude_rule: HighLatitudeRule::Recommended,
+            adjustments: PrayerAdjustments::default(),
+            reminder_enabled: true,
+            reminder_minutes: 10,
+            at_time_banner: true,
+            sound: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct SystemSettings {
+    pub battery_banners: bool,
+    pub network_banners: bool,
+    pub download_banners: bool,
+    pub disk_warning: bool,
+    pub media_banners: bool,
+    pub clipboard_file_banners: bool,
+}
+
+impl Default for SystemSettings {
+    fn default() -> Self {
+        Self {
+            battery_banners: true,
+            network_banners: true,
+            download_banners: true,
+            disk_warning: true,
+            media_banners: true,
+            clipboard_file_banners: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct AshleySettings {
+    /// Listen for Ashley's state on a localhost WebSocket.
+    pub enabled: bool,
+    /// Port on 127.0.0.1.
+    pub port: u16,
+}
+
+impl Default for AshleySettings {
+    fn default() -> Self {
+        Self { enabled: true, port: 47653 }
+    }
+}
+
+/// Why loading settings fell back to defaults (shown in the log, not to the user).
+#[derive(Debug)]
+pub enum LoadIssue {
+    Missing,
+    Corrupt(String),
+}
+
+impl Settings {
+    /// Load settings from `path`. A missing file gives defaults; a corrupt file
+    /// is renamed to `settings.corrupt.json` and defaults are used.
+    pub fn load(path: &Path) -> (Settings, Option<LoadIssue>) {
+        match std::fs::read_to_string(path) {
+            Ok(text) => match serde_json::from_str::<Settings>(&text) {
+                Ok(mut s) => {
+                    s.sanitize();
+                    (s, None)
+                }
+                Err(e) => {
+                    let backup = path.with_file_name("settings.corrupt.json");
+                    let _ = std::fs::rename(path, backup);
+                    (Settings::default(), Some(LoadIssue::Corrupt(e.to_string())))
+                }
+            },
+            Err(_) => (Settings::default(), Some(LoadIssue::Missing)),
+        }
+    }
+
+    /// Atomically write settings (write to a temp file, then rename).
+    pub fn save(&self, path: &Path) -> std::io::Result<()> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let tmp = path.with_extension("json.tmp");
+        let text = serde_json::to_string_pretty(self).map_err(std::io::Error::other)?;
+        std::fs::write(&tmp, text)?;
+        std::fs::rename(&tmp, path)
+    }
+
+    /// Clamp every numeric value into a safe range.
+    pub fn sanitize(&mut self) {
+        let g = &mut self.general;
+        g.offset_y = g.offset_y.clamp(0, 200);
+        g.offset_x = g.offset_x.clamp(-2000, 2000);
+        if g.hotkey.trim().is_empty() {
+            g.hotkey = "F3".into();
+        }
+        let a = &mut self.appearance;
+        a.glass_opacity = clamp_f32(a.glass_opacity, 0.6, 1.0, 0.92);
+        a.glow_intensity = clamp_f32(a.glow_intensity, 0.0, 1.6, 1.0);
+        a.pill_scale = clamp_f32(a.pill_scale, 0.8, 1.3, 1.0);
+        let act = &mut self.activity;
+        act.idle_minutes = act.idle_minutes.clamp(1, 60);
+        act.break_minutes = act.break_minutes.clamp(15, 300);
+        act.focus_minutes = act.focus_minutes.clamp(5, 240);
+        let c = &mut self.clipboard;
+        c.history_size = c.history_size.clamp(5, 500);
+        let s = &mut self.salah;
+        if !s.latitude.is_finite() || s.latitude.abs() > 90.0 {
+            s.latitude = SalahSettings::default().latitude;
+        }
+        if !s.longitude.is_finite() || s.longitude.abs() > 180.0 {
+            s.longitude = SalahSettings::default().longitude;
+        }
+        if s.timezone.parse::<chrono_tz::Tz>().is_err() {
+            s.timezone = SalahSettings::default().timezone;
+        }
+        s.reminder_minutes = s.reminder_minutes.clamp(1, 60);
+        for v in [
+            &mut s.adjustments.fajr,
+            &mut s.adjustments.sunrise,
+            &mut s.adjustments.dhuhr,
+            &mut s.adjustments.asr,
+            &mut s.adjustments.maghrib,
+            &mut s.adjustments.isha,
+        ] {
+            *v = (*v).clamp(-60, 60);
+        }
+        if self.ashley.port < 1024 {
+            self.ashley.port = AshleySettings::default().port;
+        }
+    }
+}
+
+fn clamp_f32(v: f32, lo: f32, hi: f32, fallback: f32) -> f32 {
+    if v.is_finite() {
+        v.clamp(lo, hi)
+    } else {
+        fallback
+    }
+}
+
+/// Case-insensitive membership test for executable-name lists.
+pub fn exe_in(list: &[String], exe_name: &str) -> bool {
+    list.iter().any(|e| e.eq_ignore_ascii_case(exe_name))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn partial_json_fills_defaults() {
+        let s: Settings = serde_json::from_str(r#"{"general":{"hotkey":"F4"}}"#).unwrap();
+        assert_eq!(s.general.hotkey, "F4");
+        assert!(s.general.autostart);
+        assert_eq!(s.salah.city, "Surat, India");
+        assert_eq!(s.salah.method, CalcMethod::Karachi);
+    }
+
+    #[test]
+    fn roundtrip() {
+        let s = Settings::default();
+        let text = serde_json::to_string(&s).unwrap();
+        let back: Settings = serde_json::from_str(&text).unwrap();
+        assert_eq!(s, back);
+    }
+
+    #[test]
+    fn sanitize_clamps() {
+        let mut s = Settings::default();
+        s.appearance.glass_opacity = 9.0;
+        s.activity.idle_minutes = 0;
+        s.salah.latitude = 1000.0;
+        s.salah.timezone = "Mars/Olympus".into();
+        s.sanitize();
+        assert_eq!(s.appearance.glass_opacity, 1.0);
+        assert_eq!(s.activity.idle_minutes, 1);
+        assert_eq!(s.salah.latitude, 21.1702);
+        assert_eq!(s.salah.timezone, "Asia/Kolkata");
+    }
+
+    #[test]
+    fn exe_matching_is_case_insensitive() {
+        let list = vec!["KeePass.exe".to_string()];
+        assert!(exe_in(&list, "keepass.EXE"));
+        assert!(!exe_in(&list, "notepad.exe"));
+    }
+}
