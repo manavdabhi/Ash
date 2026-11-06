@@ -142,12 +142,16 @@ pub fn run() {
             sync_autostart(&handle, settings.general.autostart);
 
             // Replace the webview's drop target with Ash's (files, text, links, images)
-            // once WebView2 has created its child windows.
+            // once WebView2 has created its child windows; once more a little
+            // later in case the webview was slow to start.
             let drop_ctx = ctx.clone();
             let drop_handle = handle.clone();
             std::thread::spawn(move || {
-                std::thread::sleep(Duration::from_millis(1200));
-                let _ = drop_handle.run_on_main_thread(move || shelf::register_drop_target(drop_ctx));
+                for delay in [1200, 6000] {
+                    std::thread::sleep(Duration::from_millis(delay));
+                    let c = drop_ctx.clone();
+                    let _ = drop_handle.run_on_main_thread(move || shelf::register_drop_target(c));
+                }
             });
 
             let win_ctx = ctx.clone();
@@ -157,6 +161,18 @@ pub fn run() {
                     events::emit_overlay(&win_ctx.app, events::FOCUS, false);
                 }
                 WindowEvent::ScaleFactorChanged { .. } => overlay::reposition(&win_ctx),
+                // Fallback: Tauri's own file-drop handler (only fires if Ash's
+                // drop target couldn't be installed).
+                WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) => {
+                    let files = paths.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+                    let c = win_ctx.clone();
+                    ctx::spawn("shelf-ingest", move || {
+                        if shelf::ingest(&c, vec![win::drop::Dropped::Files(files)]) > 0 {
+                            c.mood.pulse(ash_core::mood::Pulse::Happy);
+                        }
+                        events::emit_overlay(&c.app, events::SHELF, ());
+                    });
+                }
                 WindowEvent::CloseRequested { api, .. } => api.prevent_close(),
                 _ => {}
             });

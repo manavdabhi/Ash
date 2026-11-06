@@ -3,7 +3,6 @@ name = "ash-core"
 description = "Platform-independent logic for Ash: settings, storage, mood rules, salah maths, activity accounting."
 version.workspace = true
 edition.workspace = true
-license.workspace = true
 authors.workspace = true
 
 [dependencies]

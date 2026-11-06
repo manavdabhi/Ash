@@ -42,9 +42,7 @@ pub fn set_hit_rect(rect: Rect, catch: Option<Rect>) -> Res<()> {
 
 #[tauri::command]
 pub async fn set_expanded(expanded: bool) -> Res<()> {
-    let c = ctx()?;
-    overlay::set_expanded(c, expanded);
-    system::set_live(c, false);
+    overlay::set_expanded(ctx()?, expanded);
     Ok(())
 }
 

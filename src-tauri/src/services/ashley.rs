@@ -8,7 +8,6 @@
 
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::sync::Arc;
-use std::time::Duration;
 
 use ash_core::ashley::{origin_allowed, parse_message, reply_err, reply_ok};
 use tungstenite::handshake::server::{ErrorResponse, Request, Response};
@@ -42,7 +41,7 @@ pub fn start(ctx: Arc<AppCtx>) {
 
 #[allow(clippy::result_large_err)] // the error type is dictated by tungstenite's callback
 fn serve(ctx: &AppCtx, stream: TcpStream) {
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(600)));
+    // No read timeout: Ashley may keep one connection open (and quiet) for hours.
     let check = |req: &Request, resp: Response| -> Result<Response, ErrorResponse> {
         let origin = req.headers().get("origin").and_then(|v| v.to_str().ok());
         if origin_allowed(origin) {

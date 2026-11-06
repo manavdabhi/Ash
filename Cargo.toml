@@ -5,7 +5,6 @@ members = ["crates/ash-core", "src-tauri"]
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-license = "MIT"
 authors = ["Zain Shaikh"]
 
 [workspace.dependencies]

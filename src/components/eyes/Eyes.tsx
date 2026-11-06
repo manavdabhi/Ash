@@ -159,7 +159,7 @@ export function Eyes({ className }: { className?: string }) {
         if (mood === "thinking") setGaze(rand(-0.9, 0.1), rand(-0.1, 0.2));
         else setGaze(rand(-0.28, 0.28), rand(-0.18, 0.12));
       }
-      driftTimer = window.setTimeout(drift, mood === "thinking" ? rand(900, 1600) : rand(2500, 5500));
+      driftTimer = window.setTimeout(drift, mood === "thinking" ? rand(900, 1600) : rand(3500, 7000));
     };
     driftTimer = window.setTimeout(drift, rand(2000, 4000));
 

@@ -249,6 +249,8 @@ export function startOverlay() {
   started = true;
   const data = useData.getState;
 
+  // A reloaded webview starts collapsed; make Rust agree.
+  api.setExpanded(false).catch(() => {});
   api
     .snapshot()
     .then((s) => {

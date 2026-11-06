@@ -220,6 +220,7 @@ pub fn start_cursor_watch(ctx: Arc<AppCtx>) {
         const NEAR: f64 = 220.0;
         let mut inside = false;
         let mut pressed_inside = false;
+        let mut prev_button = false;
         let mut last_pos = (i32::MIN, i32::MIN);
         let mut last_emit = Instant::now();
         let mut was_near = false;
@@ -240,20 +241,25 @@ pub fn start_cursor_watch(ctx: Arc<AppCtx>) {
             let hit = *ctx.overlay.hit.lock();
             let button = win::window::left_button_down();
 
-            // A press that started inside keeps capture until release (drags,
-            // scrubbing); a press that started outside near the pill might be
-            // a file drag heading our way, so widen the catch zone.
-            if button && inside && !pressed_inside {
+            let in_hit = hit.contains(x, y);
+            // A press that starts on the pill keeps capture until release
+            // (scrubbing, dragging a shelf item out).
+            if button && !prev_button && in_hit {
                 pressed_inside = true;
             }
             if !button {
                 pressed_inside = false;
             }
-            let dragging_near = button && !pressed_inside && !inside && {
-                let catch = *ctx.overlay.catch.lock();
-                catch.contains(x, y)
-            };
-            let now_inside = hit.contains(x, y) || pressed_inside || dragging_near;
+            prev_button = button;
+            // Something dragged from another app towards the pill: widen the
+            // catch zone. Only while that app holds mouse capture (true for
+            // drags), so a plain click near the top of the screen is never
+            // intercepted.
+            let dragging_near = button
+                && !pressed_inside
+                && ctx.overlay.catch.lock().contains(x, y)
+                && win::window::foreground_has_capture();
+            let now_inside = in_hit || pressed_inside || dragging_near;
             let dist = hit.distance(x, y);
             let near = dist < NEAR;
 

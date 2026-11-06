@@ -12,9 +12,9 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::SystemInformation::GetTickCount;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetLastInputInfo, LASTINPUTINFO, VK_LBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, GetCursorPos, GetForegroundWindow, IsWindow, RegisterClassW,
-    SetForegroundWindow, SetWindowPos, ShowWindow, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    SWP_SHOWWINDOW, SW_HIDE, SW_SHOWNOACTIVATE, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, GetCursorPos, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId,
+    IsWindow, RegisterClassW, SetForegroundWindow, SetWindowPos, ShowWindowAsync, GUITHREADINFO, GUI_INMOVESIZE,
+    HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
 use super::{pcwstr, wide};
@@ -77,15 +77,17 @@ pub fn apply_overlay_attributes(h: HWND) {
     }
 }
 
+// The *Async variants never block the caller on the window's own (UI) thread.
+
 pub fn hide(h: isize) {
     unsafe {
-        let _ = ShowWindow(hwnd(h), SW_HIDE);
+        let _ = ShowWindowAsync(hwnd(h), SW_HIDE);
     }
 }
 
 pub fn show_no_activate(h: isize) {
     unsafe {
-        let _ = ShowWindow(hwnd(h), SW_SHOWNOACTIVATE);
+        let _ = ShowWindowAsync(hwnd(h), SW_SHOWNOACTIVATE);
     }
     bring_topmost(h);
 }
@@ -99,8 +101,24 @@ pub fn bring_topmost(h: isize) {
             0,
             0,
             0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
         );
+    }
+}
+
+/// Does the foreground app hold mouse capture (as it does during a drag)?
+/// While capture is held, making Ash hit-testable can't steal its clicks.
+pub fn foreground_has_capture() -> bool {
+    unsafe {
+        let fg = GetForegroundWindow();
+        if fg.0.is_null() {
+            return false;
+        }
+        let tid = GetWindowThreadProcessId(fg, None);
+        let mut info = GUITHREADINFO { cbSize: std::mem::size_of::<GUITHREADINFO>() as u32, ..Default::default() };
+        GetGUIThreadInfo(tid, &mut info).is_ok()
+            && !info.hwndCapture.0.is_null()
+            && (info.flags & GUI_INMOVESIZE).0 == 0
     }
 }
 

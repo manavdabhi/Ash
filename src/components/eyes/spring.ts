@@ -41,7 +41,9 @@ export class Spring {
       this.velocity += (force / mass) * h;
       this.value += this.velocity * h;
     }
-    if (Math.abs(this.velocity) < 0.0005 && Math.abs(this.value - this.target) < 0.0005) {
+    // Rest thresholds are far below a visible change (< 0.01 px on screen),
+    // so the renderer can stop as early as possible.
+    if (Math.abs(this.velocity) < 0.01 && Math.abs(this.value - this.target) < 0.002) {
       this.value = this.target;
       this.velocity = 0;
       return false;
