@@ -1,10 +1,11 @@
-// Geometry of the overlay. The native window is a fixed 640×420 (logical px)
+// Geometry of the overlay. The native window is a fixed 800×480 (logical px)
 // at the top centre of the primary monitor; the pill lives at its top centre.
+// Keep in sync with WIDTH/HEIGHT in src-tauri/src/overlay.rs.
 
 import type { Mode } from "@/store/ui";
 
-export const WINDOW_W = 640;
-export const WINDOW_H = 420;
+export const WINDOW_W = 800;
+export const WINDOW_H = 480;
 
 export interface Size {
   w: number;

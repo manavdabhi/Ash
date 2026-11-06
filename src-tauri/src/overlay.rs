@@ -18,9 +18,10 @@ use crate::ctx::{self, AppCtx};
 use crate::events;
 use crate::win;
 
-/// Logical size of the overlay window.
-pub const WIDTH: f64 = 640.0;
-pub const HEIGHT: f64 = 420.0;
+/// Logical size of the overlay window: room for the expanded card at the
+/// largest pill size (130%) plus its glow. Must match `src/overlay/layout.ts`.
+pub const WIDTH: f64 = 800.0;
+pub const HEIGHT: f64 = 480.0;
 
 /// Identical WebView2 arguments must be used by every window in the process.
 /// Keeps Tauri's defaults and turns off WebView2's own background networking,

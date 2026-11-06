@@ -158,7 +158,7 @@ src/
 
 **Event flow.** Windows events (foreground hook, 1 s tick, clipboard listener, power, display, lock) arrive on one hidden window's thread. SMTC and network changes come in as WinRT callbacks. Each service updates its state, writes to SQLite and emits a typed event. The React stores render it. The UI → Rust direction is a handful of typed commands.
 
-**Click-through.** The overlay is a fixed 640×420 transparent window, so it never resizes mid-animation. A cursor-watch thread polls the cursor (~120 Hz near the pill, ~16 Hz far away) and switches mouse capture on only inside the area the UI reports.
+**Click-through.** The overlay is a fixed 800×480 transparent window, so it never resizes mid-animation. A cursor-watch thread polls the cursor (~120 Hz near the pill, ~16 Hz far away) and switches mouse capture on only inside the area the UI reports.
 
 **Motion.** The pill is one element morphing size and corner radius with Motion's transform-based layout springs. The eyes are a small canvas drawn from spring-driven parameters (openness, lid shape, tilt, gaze, glow). That lets a mood morph round → flat lid → ^ ^, and nothing is redrawn at rest.
 
