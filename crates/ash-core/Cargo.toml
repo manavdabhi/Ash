@@ -1,0 +1,22 @@
+[package]
+name = "ash-core"
+description = "Platform-independent logic for Ash: settings, storage, mood rules, salah maths, activity accounting."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+log.workspace = true
+thiserror.workspace = true
+rusqlite = { version = "0.41", features = ["bundled"] }
+ts-rs = { version = "12", features = ["serde-compat", "no-serde-warnings"] }
+chrono-tz = { version = "0.10", default-features = false, features = ["std"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp"] }
+base64 = "0.22"
+sha2 = "0.10"
+
+[dev-dependencies]
