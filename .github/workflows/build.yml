@@ -9,7 +9,8 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Queue rather than cancel: a cold Windows release build takes a while.
+  cancel-in-progress: false
 
 jobs:
   core:
