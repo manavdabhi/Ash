@@ -1,0 +1,45 @@
+/* Ash design tokens: deep black glass with purple accents.
+   Red is reserved for real alerts only (Ashley owns red). */
+:root {
+  --ash-black: #0a0a0f;
+  --ash-ink: #12111a;
+  --ash-ink-2: #1a1826;
+  --ash-line: rgba(167, 139, 250, 0.16);
+  --ash-line-strong: rgba(167, 139, 250, 0.32);
+  --ash-purple: #8b5cf6;
+  --ash-glow: #a78bfa;
+  --ash-deep: #5b21b6;
+  --ash-lilac: #ddd6fe;
+  --ash-text: #f4f2ff;
+  --ash-text-2: rgba(237, 233, 254, 0.66);
+  --ash-text-3: rgba(237, 233, 254, 0.42);
+  --ash-alert: #ef4444;
+  --ash-ok: #a3e635;
+  --ash-glass: 0.92;
+  --ash-font: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --ash-font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--ash-font);
+  color: var(--ash-text);
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+::selection {
+  background: rgba(139, 92, 246, 0.45);
+}
