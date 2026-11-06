@@ -6,6 +6,8 @@ A quiet, alive pill at the top centre of your screen. Two glowing eyes that blin
 - **Light.** Event-driven Rust core; the UI only renders state that is pushed to it. Nothing animates at rest.
 - **Purple and black.** Black glass, purple glow. Red only ever means a real alert.
 
+![Ash: idle, hover, a banner, and the five cards (browser preview with demo data)](design/preview.png)
+
 | State | What it does |
 |---|---|
 | Idle | Small pill, two eyes that blink every 3–7 s and glance around. A tiny equaliser while music plays. |
