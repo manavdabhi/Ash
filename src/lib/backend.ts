@@ -127,5 +127,6 @@ export const api = {
   exportData: () => call<string | null>("export_data"),
   appInfo: () => call<AppInfo>("app_info"),
   openDataFolder: () => call<void>("open_data_folder"),
+  previewChime: () => call<void>("preview_chime"),
   quit: () => call<void>("quit"),
 };

@@ -85,6 +85,7 @@ pub fn run() {
             commands::export_data,
             commands::app_info,
             commands::open_data_folder,
+            commands::preview_chime,
             commands::quit,
         ])
         .setup(move |app| {

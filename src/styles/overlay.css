@@ -710,7 +710,7 @@ body.overlay {
   color: var(--ash-text-3);
   cursor: pointer;
 }
-.seg button span {
+.seg button > span:not(.seg__active) {
   position: relative;
   z-index: 1;
 }

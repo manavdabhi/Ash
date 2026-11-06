@@ -249,6 +249,13 @@ pub async fn open_data_folder() -> Res<()> {
     Ok(())
 }
 
+/// Play the salah chime once (Settings → Salah → Preview).
+#[tauri::command]
+pub async fn preview_chime() -> Res<()> {
+    crate::win::sound::play_chime();
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn quit(app: AppHandle) -> Res<()> {
     if let Some(c) = ctx::get() {
