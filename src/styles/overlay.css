@@ -54,10 +54,63 @@ body.overlay {
 
 .eyes-slot {
   position: absolute;
-  width: 56px;
-  height: 26px;
+  width: 72px;
+  height: 34px;
   z-index: 2;
   pointer-events: none;
+}
+
+/* Whole-pill body language wrapper (transforms only). */
+.pill-fx {
+  pointer-events: none;
+  transform-origin: 50% 50%;
+}
+
+/* Nodding along while music plays (compositor-only). */
+.eyes-vibe.is-vibing {
+  animation: vibe 0.52s ease-in-out infinite alternate;
+}
+@keyframes vibe {
+  from {
+    transform: translateY(-0.7px) rotate(-1.2deg);
+  }
+  to {
+    transform: translateY(0.9px) rotate(1.2deg);
+  }
+}
+
+/* Floating particles (Zz, notes, sparks, hearts, zap). */
+.particles {
+  position: absolute;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.particle-anchor {
+  position: absolute;
+  top: 0;
+}
+.particle {
+  position: absolute;
+  display: block;
+  color: #ddd6fe;
+  filter: drop-shadow(0 0 4px rgba(167, 139, 250, 0.9));
+}
+.particle b {
+  font-family: var(--ash-font-display);
+  font-weight: 700;
+  font-style: italic;
+  color: #e9d5ff;
+}
+.particle--heart {
+  color: #f0abfc;
+  filter: drop-shadow(0 0 5px rgba(232, 121, 249, 0.9));
+}
+.particle--zap {
+  color: #fde68a;
+  filter: drop-shadow(0 0 5px rgba(253, 224, 71, 0.8));
 }
 .eyes-slot canvas {
   display: block;
@@ -1160,7 +1213,8 @@ body.overlay {
 
 @media (prefers-reduced-motion: reduce) {
   .eq span,
-  .ring__orbit {
+  .ring__orbit,
+  .eyes-vibe.is-vibing {
     animation: none;
   }
 }

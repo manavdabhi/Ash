@@ -6,6 +6,8 @@
 //   __ash.mood("happy" | "sleepy" | "focused" | "alert" | "listening" | "thinking" | "working" | "calm")
 //   __ash.drop("enter" | "drop" | "leave")
 //   __ash.media(true | false)        // play / stop the demo track
+//   __ashReact("pet" | "love" | "dizzy" | "startled" | "annoyed" | "shy" | "squeeze" | "release"
+//              | "giggle" | "yawn" | "wakeUp" | "boot" | "gulp" | "bloom" | "charge" | "musicStart" | "greet")
 
 import type { Banner } from "@/bindings/Banner";
 import type { ClipItem } from "@/bindings/ClipItem";
@@ -77,6 +79,7 @@ const defaultSettings: Settings = {
   },
   system: { batteryBanners: true, networkBanners: true, downloadBanners: true, diskWarning: true, mediaBanners: true, clipboardFileBanners: true },
   ashley: { enabled: true, port: 47653 },
+  personality: { name: "Zain", playful: true, greet: true, ambient: true, vibeToMusic: true, liveliness: 1 },
 };
 
 function todayAt(h: number, m: number): number {

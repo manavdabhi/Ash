@@ -1,11 +1,12 @@
 // The settings window: custom title bar, sidebar, and auto-saving sections.
 
-import { Activity as ActivityIcon, Bell, Clipboard as ClipIcon, Database, Info, Minus, Moon, Palette, Settings2, X } from "lucide-react";
+import { Activity as ActivityIcon, Bell, Clipboard as ClipIcon, Database, Info, Minus, Moon, Palette, Settings2, Smile, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState, type ReactElement } from "react";
 import { isTauri } from "@/lib/backend";
 import { About, Data } from "./sections/Data";
 import { Appearance, General } from "./sections/General";
+import { Personality } from "./sections/Personality";
 import { Salah } from "./sections/Salah";
 import { Activity, Clipboard, System } from "./sections/Tracking";
 import { useSettings } from "./useSettings";
@@ -13,6 +14,7 @@ import { useSettings } from "./useSettings";
 const PAGES: { id: string; label: string; icon: typeof Info; view: () => ReactElement }[] = [
   { id: "general", label: "General", icon: Settings2, view: General },
   { id: "appearance", label: "Appearance", icon: Palette, view: Appearance },
+  { id: "personality", label: "Personality", icon: Smile, view: Personality },
   { id: "activity", label: "Activity", icon: ActivityIcon, view: Activity },
   { id: "clipboard", label: "Clipboard", icon: ClipIcon, view: Clipboard },
   { id: "salah", label: "Salah", icon: Moon, view: Salah },

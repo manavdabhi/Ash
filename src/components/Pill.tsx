@@ -9,6 +9,9 @@ import { mixHex, rgba } from "@/lib/format";
 import * as springs from "@/lib/springs";
 import { sizeFor, type Size } from "@/overlay/layout";
 import { onPillClick } from "@/overlay/controller";
+import { PHASES } from "@/personality/ambient";
+import { consumeSuppressedClick, onPressEnd, onPressStart, onWheel } from "@/personality/director";
+import { usePersonality } from "@/personality/store";
 import { useData } from "@/store/data";
 import { useUi, type Mode } from "@/store/ui";
 import { BannerContent } from "./BannerContent";
@@ -17,6 +20,7 @@ import { ExpandedCard } from "./card/ExpandedCard";
 import { Equalizer } from "./Equalizer";
 import { Eyes } from "./eyes/Eyes";
 import { HoverLine } from "./HoverLine";
+import { Particles, PillFx } from "./PillFx";
 
 /** Where the eyes sit (centre point, px from the pill's top-left) and how big. */
 function eyesPlacement(mode: Mode, size: Size, playing: boolean, scale: number) {
@@ -42,6 +46,8 @@ export function Pill() {
   const accent = useData((s) => s.media.accent);
   const bannerAccent = useUi((s) => s.banner?.accent ?? null);
   const visible = useData((s) => s.visible);
+  const phase = usePersonality((s) => s.phase);
+  const vibeSetting = useData((s) => s.settings?.personality.vibeToMusic ?? true);
 
   const scale = settings?.appearance.pillScale ?? 1;
   const offsetY = settings?.general.offsetY ?? 8;
@@ -58,9 +64,9 @@ export function Pill() {
         ? springs.hover
         : springs.morph;
 
-  // Glow: purple, nudged towards the album art while music plays, or the
-  // banner's accent (e.g. red only for a real battery alert).
-  const base = "#8b5cf6";
+  // Glow: purple tinted by the time of day, nudged towards the album art
+  // while music plays, or the banner's accent (red only for a real battery alert).
+  const base = mixHex("#8b5cf6", PHASES[phase].tint, 0.5);
   const tint =
     mode === "banner" && bannerAccent ? bannerAccent : playing && accent ? mixHex(base, accent, 0.35) : base;
   const strength = (mode === "collapsed" ? 0.26 : mode === "hover" ? 0.5 : 0.42) * glowIntensity;
@@ -76,26 +82,39 @@ export function Pill() {
 
   const eyes = eyesPlacement(mode, size, playing, scale);
   const pillRef = useRef<HTMLDivElement>(null);
+  const vibing = vibeSetting && playing && !reduce && (mode === "collapsed" || mode === "hover");
 
-  // Horizontal swipe / scroll inside the card switches modules (handled in the card);
-  // keep the wheel from scrolling the page.
+  // Scrolling on the compact pill moves its gaze (and tickles it); inside the
+  // card it switches modules (handled there). Never scroll the page.
   useEffect(() => {
     const el = pillRef.current;
     if (!el) return;
-    const stop = (e: WheelEvent) => e.preventDefault();
-    el.addEventListener("wheel", stop, { passive: false });
-    return () => el.removeEventListener("wheel", stop);
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const m = useUi.getState().mode;
+      if (m !== "expanded" && m !== "catch") onWheel(e.deltaX, e.deltaY);
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
   }, []);
 
   return (
     <div className="stage" style={{ paddingTop: offsetY, opacity: visible ? 1 : 0 }}>
+      <Particles halfWidth={size.w / 2} centerY={offsetY + size.h / 2} />
+      <PillFx>
       <motion.div
         ref={pillRef}
         layout
         transition={transition}
         className={`pill pill--${mode}`}
         style={style}
-        onClick={onPillClick}
+        onClick={() => {
+          if (!consumeSuppressedClick()) onPillClick();
+        }}
+        onPointerDown={(e) => e.button === 0 && onPressStart()}
+        onPointerUp={onPressEnd}
+        onPointerCancel={onPressEnd}
+        onPointerLeave={onPressEnd}
         onContextMenu={(e) => {
           e.preventDefault();
           api.openSettings().catch(() => {});
@@ -119,10 +138,12 @@ export function Pill() {
           layout
           transition={transition}
           className="eyes-slot"
-          style={{ left: eyes.x - 28, top: eyes.y - 13 }}
+          style={{ left: eyes.x - 36, top: eyes.y - 17 }}
         >
           <motion.div animate={{ scale: eyes.s * scale }} transition={transition}>
-            <Eyes />
+            <div className={vibing ? "eyes-vibe is-vibing" : "eyes-vibe"}>
+              <Eyes />
+            </div>
           </motion.div>
         </motion.div>
 
@@ -134,6 +155,7 @@ export function Pill() {
           {mode === "expanded" && <ExpandedCard key="card" />}
         </AnimatePresence>
       </motion.div>
+      </PillFx>
     </div>
   );
 }

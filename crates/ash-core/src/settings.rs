@@ -23,6 +23,7 @@ pub struct Settings {
     pub salah: SalahSettings,
     pub system: SystemSettings,
     pub ashley: AshleySettings,
+    pub personality: PersonalitySettings,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -254,6 +255,37 @@ impl Default for AshleySettings {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct PersonalitySettings {
+    /// What Ash calls you in its daily greeting (empty: no name).
+    pub name: String,
+    /// Cursor games: petting, dizzy circles, startle, shy, squeeze, scroll.
+    pub playful: bool,
+    /// One "Good morning" banner the first time you're active each day.
+    pub greet: bool,
+    /// Glow colour follows the time of day; eyes droop after long sessions.
+    pub ambient: bool,
+    /// Eyes nod along while music plays.
+    pub vibe_to_music: bool,
+    /// How often Ash glances around and yawns (0.5 calm – 1.5 lively).
+    pub liveliness: f32,
+}
+
+impl Default for PersonalitySettings {
+    fn default() -> Self {
+        Self {
+            name: "Zain".into(),
+            playful: true,
+            greet: true,
+            ambient: true,
+            vibe_to_music: true,
+            liveliness: 1.0,
+        }
+    }
+}
+
 /// Why loading settings fell back to defaults (shown in the log, not to the user).
 #[derive(Debug)]
 pub enum LoadIssue {
@@ -331,6 +363,9 @@ impl Settings {
         ] {
             *v = (*v).clamp(-60, 60);
         }
+        let p = &mut self.personality;
+        p.liveliness = clamp_f32(p.liveliness, 0.5, 1.5, 1.0);
+        p.name = p.name.trim().chars().take(32).collect();
         if self.ashley.port < 1024 {
             self.ashley.port = AshleySettings::default().port;
         }

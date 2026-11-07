@@ -9,6 +9,7 @@ import type { Settings } from "@/bindings/Settings";
 import { api, EV, on } from "@/lib/backend";
 import { useData } from "@/store/data";
 import { MODULES, useUi, type Mode, type ModuleId } from "@/store/ui";
+import { startPersonality } from "@/personality/director";
 import { dequeue, enqueue, type Queued } from "./banners";
 import { catchRect, hitRect, sizeFor } from "./layout";
 
@@ -87,6 +88,7 @@ function moduleForBanner(b: Banner): ModuleId | undefined {
     case "salahSoon":
       return "salah";
     case "nudge":
+    case "greeting":
       return "activity";
     case "clipboard":
     case "shelf":
@@ -256,6 +258,7 @@ export function startOverlay() {
     .then((s) => {
       data().applySnapshot(s);
       reportHitRect();
+      startPersonality({ banner: onBanner });
     })
     .catch(() => {});
 

@@ -99,6 +99,36 @@ No special Windows permissions are needed for any of this. Ash never asks for ad
 
 ---
 
+## Personality
+
+Ash reacts to you. Each reaction is just the eyes and the pill moving, and each one has a cooldown so it stays rare enough to be charming.
+
+| Do this | Ash does |
+|---|---|
+| Stroke the pill back and forth | Happy eyes and a blush. Keep going: heart eyes and sparkles |
+| Circle the cursor around the eyes | Spiral eyes and a wobble, then it shakes it off |
+| Dart the cursor at it, fast | Jumps, wide-eyed |
+| Shake the cursor near it | `>_<` and a little head-shake |
+| Rest the cursor on it | Looks away, blushing, then peeks back |
+| Press and hold the pill | Squeezed `>_<`; let go and it bounces back (a squeeze never opens the card) |
+| Scroll on the pill | Its eyes follow the scroll; scroll a lot and it giggles |
+
+It also has moments of its own:
+- Eyes open slowly when Windows starts, and it looks around.
+- A once-a-day greeting ("Good morning, Zain").
+- Blinks awake and stretches when you come back from a break.
+- Yawns (with Zz) when sleepy.
+- A gulp when it catches a file, a soft bloom when you tick a prayer, a spark when you plug in the charger.
+- Notes float off when music starts, and it nods along while music plays.
+
+The glow follows the time of day (dawn lilac, golden hour, deep night violet), using your prayer times. After two hours without a break, the eyes look a little tired.
+
+Settings → **Personality** turns each of these on or off, sets your name and how lively Ash is. Reduce motion (Settings → Appearance) keeps the expressions but drops the bouncing.
+
+In the browser preview, `__ashReact("love" | "dizzy" | "shy" | "yawn" | "bloom" | …)` plays any reaction by hand.
+
+---
+
 ## Privacy
 
 | Data | Stored | Never stored |
@@ -153,7 +183,8 @@ src-tauri/src/
   commands.rs  events.rs  hotkey.rs  tray.rs  settings_window.rs
 src/
   overlay/           controller (hover intent, banners queue, catch, hit area), layout
-  components/        Pill, eyes/ (canvas renderer + springs + moods), card/, modules/
+  components/        Pill, PillFx (body language + particles), eyes/ (engine, renderer, reactions, moods), card/, modules/
+  personality/       gesture recognizer, time-of-day ambient, the director that picks reactions
   settings/          settings window
   lib/               typed backend bridge (+ demo backend for browser previews)
 ```
@@ -168,7 +199,7 @@ src/
 
 ```powershell
 cargo test -p ash-core      # core unit tests, incl. prayer times vs adhan-js (2,766 days, to the second)
-npm test                    # UI logic (banner queue)
+npm test                    # UI logic (banner queue, gesture recognizer, time-of-day phases)
 npm run typecheck
 npm run dev                 # UI in a normal browser with a demo backend: http://127.0.0.1:1420
 ```

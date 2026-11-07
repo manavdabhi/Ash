@@ -119,6 +119,7 @@ pub enum BannerKind {
     Shelf,
     Nudge,
     Ashley,
+    Greeting,
     Info,
 }
 

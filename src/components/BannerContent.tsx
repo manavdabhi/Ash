@@ -14,6 +14,7 @@ import {
   Moon,
   Music,
   Sparkles,
+  Sun,
   Wifi,
   WifiOff,
   type LucideIcon,
@@ -38,6 +39,7 @@ const ICONS: Record<BannerKind, LucideIcon> = {
   shelf: Inbox,
   nudge: Coffee,
   ashley: Sparkles,
+  greeting: Sun,
   info: Info,
 };
 
