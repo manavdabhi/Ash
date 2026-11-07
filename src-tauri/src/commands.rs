@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use ash_core::db::ClearScope;
+use ash_core::notifications::{NotifApp, NotifItem, NotifStatus};
 use ash_core::salah::Prayer;
 use ash_core::types::{
     ActivityStats, CityResult, ClipItem, MediaAction, NewReminder, Rect, Reminder, SalahHistoryDay, ShelfItem,
@@ -17,7 +18,7 @@ use tauri::AppHandle;
 
 use crate::ctx::{self, AppCtx};
 use crate::services::timer::TimerCmd;
-use crate::services::{activity, clipboard, reminders, salah, shelf, system};
+use crate::services::{activity, clipboard, notifications, reminders, salah, shelf, system};
 use crate::{events, hotkey, overlay, settings_window, tray};
 
 type Res<T> = Result<T, String>;
@@ -297,6 +298,70 @@ pub async fn reminder_add(reminder: NewReminder) -> Res<Reminder> {
 #[tauri::command]
 pub async fn reminder_delete(id: i64) -> Res<()> {
     reminders::delete(ctx()?, id);
+    Ok(())
+}
+
+// ───────────── messages from other apps ─────────────
+
+#[tauri::command]
+pub async fn notifications_list() -> Res<Vec<NotifItem>> {
+    Ok(notifications::list(ctx()?))
+}
+
+/// The inbox was looked at.
+#[tauri::command]
+pub async fn notifications_read() -> Res<()> {
+    notifications::mark_read(ctx()?);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn notification_remove(id: i64) -> Res<()> {
+    notifications::remove(ctx()?, id);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn notifications_clear() -> Res<()> {
+    notifications::clear(ctx()?);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn notification_open(id: i64) -> Res<bool> {
+    Ok(notifications::open(ctx()?, id))
+}
+
+#[tauri::command]
+pub async fn notification_copy(id: i64) -> Res<bool> {
+    Ok(notifications::copy(ctx()?, id).is_some())
+}
+
+#[tauri::command]
+pub async fn notification_join(id: i64) -> Res<bool> {
+    Ok(notifications::join(ctx()?, id))
+}
+
+#[tauri::command]
+pub async fn notifications_apps() -> Res<Vec<NotifApp>> {
+    Ok(notifications::apps(ctx()?))
+}
+
+#[tauri::command]
+pub async fn notifications_status() -> Res<NotifStatus> {
+    Ok(notifications::status(ctx()?))
+}
+
+/// A banner button (or the banner itself) was clicked.
+#[tauri::command]
+pub async fn banner_action(key: String, action: String) -> Res<()> {
+    notifications::banner_action(ctx()?, &key, &action)
+}
+
+/// Windows Settings → System → Notifications (to turn off Windows' own pop-ups).
+#[tauri::command]
+pub async fn open_notification_settings() -> Res<()> {
+    crate::win::shell::open_url("ms-settings:notifications");
     Ok(())
 }
 

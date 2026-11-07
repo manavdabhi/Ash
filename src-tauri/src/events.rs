@@ -23,6 +23,8 @@ pub const DROP: &str = "ash://drop";
 pub const SETTINGS: &str = "ash://settings";
 pub const TIMER: &str = "ash://timer";
 pub const REMINDERS: &str = "ash://reminders";
+/// Unread count changed (payload: number); the inbox list is fetched on demand.
+pub const INBOX: &str = "ash://inbox";
 
 pub const OVERLAY: &str = "overlay";
 pub const SETTINGS_WINDOW: &str = "settings";

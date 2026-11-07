@@ -99,6 +99,7 @@ dependencies = [
  "chrono-tz",
  "image",
  "log",
+ "quick-xml",
  "rusqlite",
  "serde",
  "serde_json",

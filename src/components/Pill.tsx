@@ -7,7 +7,7 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import { api } from "@/lib/backend";
 import { mixHex, rgba } from "@/lib/format";
 import * as springs from "@/lib/springs";
-import { sizeFor, type Size } from "@/overlay/layout";
+import { isRichBanner, sizeFor, type Size } from "@/overlay/layout";
 import { onPillClick, onPillWheel } from "@/overlay/controller";
 import { PHASES } from "@/personality/ambient";
 import { consumeSuppressedClick, glanceWithWheel, onPressEnd, onPressStart } from "@/personality/director";
@@ -48,6 +48,8 @@ export function Pill() {
   const wide = playing || timerActive;
   const accent = useData((s) => s.media.accent);
   const bannerAccent = useUi((s) => s.banner?.accent ?? null);
+  const rich = useUi((s) => isRichBanner(s.banner));
+  const unread = useData((s) => s.unread);
   const visible = useData((s) => s.visible);
   const phase = usePersonality((s) => s.phase);
   const vibeSetting = useData((s) => s.settings?.personality.vibeToMusic ?? true);
@@ -58,7 +60,7 @@ export function Pill() {
   const glowIntensity = settings?.appearance.glowIntensity ?? 1;
   const glass = settings?.appearance.glassOpacity ?? 0.92;
 
-  const size = sizeFor(mode, scale, wide);
+  const size = sizeFor(mode, scale, wide, rich);
   const transition = reduce
     ? springs.reduced
     : mode === "collapsed"
@@ -156,6 +158,17 @@ export function Pill() {
         <AnimatePresence initial={false} mode="popLayout">
           {mode === "collapsed" && timerActive && <TimerChip key="timer" />}
           {mode === "collapsed" && playing && !timerActive && <Equalizer key="eq" />}
+          {mode === "collapsed" && unread > 0 && (
+            <motion.span
+              key="unread"
+              className="pill__unread"
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0, opacity: 0 }}
+              transition={springs.hover}
+              title={`${unread} unread`}
+            />
+          )}
           {mode === "hover" && <HoverLine key="hover" />}
           {mode === "banner" && <BannerContent key={`banner-${bannerId}`} />}
           {mode === "catch" && <CatchContent key="catch" />}

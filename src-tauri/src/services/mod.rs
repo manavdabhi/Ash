@@ -9,6 +9,7 @@ pub mod ashley;
 pub mod clipboard;
 pub mod media;
 pub mod mood;
+pub mod notifications;
 pub mod reminders;
 pub mod salah;
 pub mod shelf;
@@ -68,6 +69,7 @@ fn check_fullscreen(ctx: &AppCtx) {
 pub fn on_session_lock(locked: bool) {
     let Some(ctx) = ctx::get() else { return };
     activity::set_locked(ctx, locked);
+    notifications::set_locked(locked);
 }
 
 pub fn on_display_change() {

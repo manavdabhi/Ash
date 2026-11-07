@@ -10,9 +10,12 @@ export function useCardSubtitle(module: ModuleId): string | null {
   const salah = useData((s) => s.salah);
   const system = useData((s) => s.system);
   const timer = useData((s) => s.timer);
+  const unread = useData((s) => s.unread);
   switch (module) {
     case "today":
       return timer.active ? (timer.paused ? "Focus paused" : "Focusing") : null;
+    case "inbox":
+      return unread > 0 ? `${unread} new` : null;
     case "activity":
       if (activity.paused) return "Tracking paused";
       return activity.todaySecs ? `${duration(activity.todaySecs)} today` : null;

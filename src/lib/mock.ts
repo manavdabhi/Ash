@@ -6,6 +6,8 @@
 //   __ash.mood("happy" | "sleepy" | "focused" | "alert" | "listening" | "thinking" | "working" | "calm")
 //   __ash.drop("enter" | "drop" | "leave")
 //   __ash.media(true | false)        // play / stop the demo track
+//   __ash.message("whatsapp" | "discord" | "group" | "long" | "private" | "code" | "meeting"
+//                 | "call" | "missed" | "away" | "confirm" | "sent")   // messages from other apps
 //   __ashReact("pet" | "love" | "dizzy" | "startled" | "annoyed" | "shy" | "squeeze" | "release"
 //              | "yawn" | "wakeUp" | "boot" | "gulp" | "bloom" | "charge" | "musicStart" | "greet")
 
@@ -20,6 +22,8 @@ import type { Settings } from "@/bindings/Settings";
 import type { ShelfItem } from "@/bindings/ShelfItem";
 import type { Snapshot } from "@/bindings/Snapshot";
 import type { TimerState } from "@/bindings/TimerState";
+import { makeBanner } from "@/overlay/banners";
+import { createMockMessages } from "./mockMessages";
 
 type Listener = (payload: unknown) => void;
 
@@ -84,6 +88,7 @@ const defaultSettings: Settings = {
   personality: { name: "Zain", playful: true, greet: true, ambient: true, vibeToMusic: true, liveliness: 1 },
   focus: { defaultMinutes: 25, holdBanners: true, chime: true },
   reminders: { chime: true, countdownHour: 9 },
+  notifications: { enabled: true, rules: [], codes: true, meetings: true, calls: true, awaySummary: true, shareWithAshley: false },
 };
 
 function todayAt(h: number, m: number): number {
@@ -95,6 +100,7 @@ function todayAt(h: number, m: number): number {
 export function createMockBackend() {
   const listeners = new Map<string, Set<Listener>>();
   const emit = (event: string, payload: unknown) => listeners.get(event)?.forEach((l) => l(payload));
+  const messages = createMockMessages(emit);
   let settings: Settings = structuredClone(defaultSettings);
   let hit: Rect = { x: 260, y: 5, w: 126, h: 38 };
   let catchRect: Rect = { x: 120, y: 2, w: 400, h: 140 };
@@ -212,6 +218,7 @@ export function createMockBackend() {
     system: { battery: { percent: 76, charging: true, plugged: true, minutesLeft: null }, network: { online: true, connected: true, wifi: true }, disk: { drive: "C:", freeBytes: 121e9, totalBytes: 476e9 } },
     salah: salah(),
     timer,
+    unread: messages.unread(),
     visible: true,
     version: "0.1.0-preview",
   });
@@ -245,12 +252,12 @@ export function createMockBackend() {
   }, 1000);
 
   const banners: Record<string, Banner> = {
-    media: { key: "media", kind: "media", title: "Midnight City Lights", subtitle: "Nova Lane", image: media.art, accent: media.accent, priority: "low", durationMs: 3500 },
-    battery: { key: "battery", kind: "batteryLow", title: "Battery very low", subtitle: "10% — plug in soon", image: null, accent: "#EF4444", priority: "alert", durationMs: 5000 },
-    salah: { key: "salah", kind: "salah", title: "It's time for Maghrib", subtitle: "Surat, India", image: null, accent: null, priority: "high", durationMs: 5000 },
-    network: { key: "network", kind: "networkDown", title: "Wi-Fi dropped", subtitle: "Ash keeps working offline", image: null, accent: null, priority: "high", durationMs: 4500 },
-    download: { key: "dl", kind: "download", title: "Download finished", subtitle: "setup-2.4.1.exe", image: null, accent: null, priority: "normal", durationMs: 4000 },
-    nudge: { key: "nudge", kind: "nudge", title: "Take a short break", subtitle: "1h 30m on screen — rest your eyes for a minute", image: null, accent: null, priority: "normal", durationMs: 6000 },
+    media: makeBanner({ key: "media", kind: "media", title: "Midnight City Lights", subtitle: "Nova Lane", image: media.art, accent: media.accent, priority: "low", durationMs: 3500 }),
+    battery: makeBanner({ key: "battery", kind: "batteryLow", title: "Battery very low", subtitle: "10% — plug in soon", image: null, accent: "#EF4444", priority: "alert", durationMs: 5000 }),
+    salah: makeBanner({ key: "salah", kind: "salah", title: "It's time for Maghrib", subtitle: "Surat, India", image: null, accent: null, priority: "high", durationMs: 5000 }),
+    network: makeBanner({ key: "network", kind: "networkDown", title: "Wi-Fi dropped", subtitle: "Ash keeps working offline", image: null, accent: null, priority: "high", durationMs: 4500 }),
+    download: makeBanner({ key: "dl", kind: "download", title: "Download finished", subtitle: "setup-2.4.1.exe", image: null, accent: null, priority: "normal", durationMs: 4000 }),
+    nudge: makeBanner({ key: "nudge", kind: "nudge", title: "Take a short break", subtitle: "1h 30m on screen — rest your eyes for a minute", image: null, accent: null, priority: "normal", durationMs: 6000 }),
   };
 
   (window as unknown as { __ash: unknown }).__ash = {
@@ -266,11 +273,15 @@ export function createMockBackend() {
     },
     cursor: (x: number, y: number, isIn: boolean) => emit("ash://cursor", { x, y, inside: isIn, near: true, dragging: false }),
     hit: () => hit,
+    message: (kind: string) => messages.message(kind),
+    actions: () => messages.actions,
   };
 
   return {
     call: async <T>(cmd: string, args?: Record<string, unknown>): Promise<T> => {
       const a = (args ?? {}) as Record<string, never>;
+      const m = messages.call(cmd, a);
+      if (m.handled) return m.value as T;
       switch (cmd) {
         case "get_snapshot":
           return snapshot() as T;

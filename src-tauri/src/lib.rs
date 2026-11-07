@@ -25,7 +25,7 @@ use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 use crate::ctx::{AppCtx, Live, Paths};
-use crate::services::{activity, clipboard, media, mood, reminders, salah, shelf, system, timer};
+use crate::services::{activity, clipboard, media, mood, notifications, reminders, salah, shelf, system, timer};
 
 pub fn run() {
     let paths = Paths::resolve();
@@ -94,6 +94,17 @@ pub fn run() {
             commands::reminders_list,
             commands::reminder_add,
             commands::reminder_delete,
+            commands::notifications_list,
+            commands::notifications_read,
+            commands::notification_remove,
+            commands::notifications_clear,
+            commands::notification_open,
+            commands::notification_copy,
+            commands::notification_join,
+            commands::notifications_apps,
+            commands::notifications_status,
+            commands::banner_action,
+            commands::open_notification_settings,
             commands::quit,
         ])
         .setup(move |app| {
@@ -113,6 +124,7 @@ pub fn run() {
             let (salah_h, salah_rx) = salah::SalahHandle::channel();
             let (timer_h, timer_rx) = timer::TimerHandle::channel();
             let (rem_h, rem_rx) = reminders::RemindersHandle::channel();
+            let (notif_s, notif_rx) = notifications::NotifService::channel();
 
             let ctx = Arc::new(AppCtx {
                 app: handle.clone(),
@@ -130,6 +142,7 @@ pub fn run() {
                 salah: salah_h,
                 timer: timer_h,
                 reminders: rem_h,
+                notifications: notif_s,
             });
             ctx::install(ctx.clone());
             app.manage(ctx.clone());
@@ -143,6 +156,7 @@ pub fn run() {
             salah::start(ctx.clone(), salah_rx);
             timer::start(ctx.clone(), timer_rx);
             reminders::start(ctx.clone(), rem_rx);
+            notifications::start(ctx.clone(), notif_rx);
             services::ashley::start(ctx.clone());
             win::msgloop::start();
             overlay::start_cursor_watch(ctx.clone());
@@ -241,5 +255,6 @@ pub(crate) fn apply_settings(ctx: &AppCtx, old: &Settings, new: &Settings) {
     if old.salah != new.salah {
         ctx.salah.recompute();
     }
+    notifications::apply_settings(ctx, old, new);
     mood::update_late_night(ctx);
 }

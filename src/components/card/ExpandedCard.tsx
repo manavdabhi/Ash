@@ -1,5 +1,5 @@
 // The expanded card: header (eyes + title), a horizontally paged module area,
-// and the bottom dock. Swipe/scroll sideways or use ← → / 1–5 to switch.
+// and the bottom dock. Swipe/scroll sideways or use ← → / 1–7 to switch.
 
 import { AnimatePresence, motion } from "motion/react";
 import { Settings2 } from "lucide-react";
@@ -9,6 +9,7 @@ import { content, pager } from "@/lib/springs";
 import { stepModule } from "@/overlay/controller";
 import { useUi, type ModuleId } from "@/store/ui";
 import { ActivityCard } from "../modules/ActivityCard";
+import { InboxCard } from "../modules/InboxCard";
 import { MediaCard } from "../modules/MediaCard";
 import { SalahCard } from "../modules/SalahCard";
 import { ShelfCard } from "../modules/ShelfCard";
@@ -19,6 +20,7 @@ import { useCardSubtitle } from "./useCardSubtitle";
 
 const VIEWS: Record<ModuleId, () => React.ReactElement> = {
   today: TodayCard,
+  inbox: InboxCard,
   activity: ActivityCard,
   media: MediaCard,
   shelf: ShelfCard,

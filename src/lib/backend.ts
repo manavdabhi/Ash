@@ -8,6 +8,9 @@ import type { ClearScope } from "@/bindings/ClearScope";
 import type { ClipItem } from "@/bindings/ClipItem";
 import type { MediaAction } from "@/bindings/MediaAction";
 import type { NewReminder } from "@/bindings/NewReminder";
+import type { NotifApp } from "@/bindings/NotifApp";
+import type { NotifItem } from "@/bindings/NotifItem";
+import type { NotifStatus } from "@/bindings/NotifStatus";
 import type { Prayer } from "@/bindings/Prayer";
 import type { Rect } from "@/bindings/Rect";
 import type { Reminder } from "@/bindings/Reminder";
@@ -91,6 +94,7 @@ export const EV = {
   settings: "ash://settings",
   timer: "ash://timer",
   reminders: "ash://reminders",
+  inbox: "ash://inbox",
 } as const;
 
 export interface AppInfo {
@@ -140,5 +144,16 @@ export const api = {
   remindersList: () => call<Reminder[]>("reminders_list"),
   reminderAdd: (reminder: NewReminder) => call<Reminder>("reminder_add", { reminder }),
   reminderDelete: (id: number) => call<void>("reminder_delete", { id }),
+  notificationsList: () => call<NotifItem[]>("notifications_list"),
+  notificationsRead: () => call<void>("notifications_read"),
+  notificationRemove: (id: number) => call<void>("notification_remove", { id }),
+  notificationsClear: () => call<void>("notifications_clear"),
+  notificationOpen: (id: number) => call<boolean>("notification_open", { id }),
+  notificationCopy: (id: number) => call<boolean>("notification_copy", { id }),
+  notificationJoin: (id: number) => call<boolean>("notification_join", { id }),
+  notificationsApps: () => call<NotifApp[]>("notifications_apps"),
+  notificationsStatus: () => call<NotifStatus>("notifications_status"),
+  bannerAction: (key: string, action: string) => call<void>("banner_action", { key, action }),
+  openNotificationSettings: () => call<void>("open_notification_settings"),
   quit: () => call<void>("quit"),
 };

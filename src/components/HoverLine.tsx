@@ -1,6 +1,7 @@
 // The compact live line shown on hover: the current song, or the app in front
 // with its focus time, or just the time and date.
 
+import { MessageCircle } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { duration } from "@/lib/format";
@@ -45,6 +46,7 @@ export function HoverLine() {
   const timerActive = useData((s) => s.timer.active);
   const draft = useUi((s) => s.timerDraft);
   const icon = useAppIcon(activity.app?.id ?? null);
+  const unread = useData((s) => s.unread);
 
   let body: React.ReactNode;
   if (draft !== null) {
@@ -89,6 +91,11 @@ export function HoverLine() {
       exit={{ opacity: 0, transition: { duration: 0.08 } }}
     >
       {body}
+      {unread > 0 && draft === null ? (
+        <span className="line__unread" title="Click to open the inbox">
+          <MessageCircle size={10} /> {unread}
+        </span>
+      ) : null}
     </motion.div>
   );
 }

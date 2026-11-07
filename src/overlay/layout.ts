@@ -2,6 +2,7 @@
 // at the top centre of the primary monitor; the pill lives at its top centre.
 // Keep in sync with WIDTH/HEIGHT in src-tauri/src/overlay.rs.
 
+import type { Banner } from "@/bindings/Banner";
 import type { Mode } from "@/store/ui";
 
 export const WINDOW_W = 800;
@@ -24,8 +25,15 @@ const BASE: Record<Mode, Size> = {
 /** Collapsed pill grows a little to fit the equaliser while music plays. */
 const COLLAPSED_PLAYING: Size = { w: 140, h: 32, r: 16 };
 
-export function sizeFor(mode: Mode, scale: number, playing: boolean): Size {
-  const s = mode === "collapsed" && playing ? COLLAPSED_PLAYING : BASE[mode];
+/** Taller banner for messages, codes and anything with buttons. */
+const BANNER_RICH: Size = { w: 440, h: 84, r: 28 };
+
+export function isRichBanner(b: Pick<Banner, "body" | "actions" | "kind"> | null | undefined): boolean {
+  return !!b && (!!b.body || (b.actions?.length ?? 0) > 0 || b.kind === "ashleyConfirm");
+}
+
+export function sizeFor(mode: Mode, scale: number, playing: boolean, rich = false): Size {
+  const s = mode === "collapsed" && playing ? COLLAPSED_PLAYING : mode === "banner" && rich ? BANNER_RICH : BASE[mode];
   return { w: Math.round(s.w * scale), h: Math.round(s.h * scale), r: Math.round(s.r * scale) };
 }
 

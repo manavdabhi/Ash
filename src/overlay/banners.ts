@@ -6,6 +6,23 @@
 import type { Banner } from "@/bindings/Banner";
 import type { BannerPriority } from "@/bindings/BannerPriority";
 
+/** Build a banner with defaults for the optional parts. */
+export function makeBanner(b: Partial<Banner> & Pick<Banner, "key" | "kind" | "title">): Banner {
+  return {
+    subtitle: null,
+    image: null,
+    accent: null,
+    priority: "normal",
+    durationMs: 4000,
+    body: null,
+    badge: null,
+    count: 0,
+    actions: [],
+    click: null,
+    ...b,
+  };
+}
+
 export interface Queued {
   banner: Banner;
   at: number;

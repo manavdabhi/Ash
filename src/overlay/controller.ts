@@ -11,7 +11,7 @@ import { useData } from "@/store/data";
 import { MODULES, useUi, type Mode, type ModuleId } from "@/store/ui";
 import { startPersonality } from "@/personality/director";
 import { breaksFocus, dequeue, enqueue, type Queued } from "./banners";
-import { catchRect, hitRect, sizeFor } from "./layout";
+import { catchRect, hitRect, isRichBanner, sizeFor } from "./layout";
 
 const HOVER_INTENT_MS = 80;
 const LEAVE_DELAY_MS = 400;
@@ -43,6 +43,11 @@ export function expand(module?: ModuleId) {
   clear(hoverTimer);
   clear(leaveTimer);
   pauseBanner();
+  // Ashley's "about to send" card must not get lost: show it again after.
+  const b = ui().banner;
+  if (b && ui().mode === "banner" && b.kind === "ashleyConfirm") {
+    queue = enqueue(queue, { ...b, durationMs: Math.max(3000, bannerRemaining) }, Date.now());
+  }
   const patch: Parameters<typeof setUi>[0] = { mode: "expanded", banner: null };
   if (module) patch.module = module;
   setUi(patch);
@@ -83,7 +88,46 @@ export function onPillClick() {
     commitDraft();
     return;
   }
-  expand(banner ? moduleForBanner(banner) : undefined);
+  if (mode === "banner" && banner) {
+    // Ashley's confirm only answers to its buttons.
+    if (banner.kind === "ashleyConfirm") return;
+    if (banner.click) {
+      runBannerAction(banner, banner.click);
+      return;
+    }
+  }
+  const unread = useData.getState().unread > 0;
+  expand(banner ? moduleForBanner(banner) : unread ? "inbox" : undefined);
+}
+
+/** A button on the current banner was clicked. */
+export function onBannerAction(action: string) {
+  const b = ui().banner;
+  if (b && ui().mode === "banner") runBannerAction(b, action);
+}
+
+function runBannerAction(b: Banner, action: string) {
+  api.bannerAction(b.key, action).catch(() => {});
+  if (action === "inbox") {
+    expand("inbox");
+    return;
+  }
+  // Rust answers these with a follow-up banner under the same key.
+  if (b.kind === "ashleyConfirm" || action === "copy") {
+    if (b.kind === "ashleyConfirm") decided.add(b.key);
+    return;
+  }
+  clear(bannerTimer);
+  bannerTimer = undefined;
+  endBanner();
+}
+
+/** Ashley confirms already answered (so the countdown doesn't answer again). */
+const decided = new Set<string>();
+
+/** Banners that jump the queue: Ashley about to send, someone calling. */
+function urgent(b: Banner) {
+  return b.kind === "ashleyConfirm" || b.kind === "call";
 }
 
 // ───────────── focus timer: scroll on the pill to set minutes ─────────────
@@ -149,6 +193,13 @@ function moduleForBanner(b: Banner): ModuleId | undefined {
     case "clipboard":
     case "shelf":
       return "shelf";
+    case "message":
+    case "code":
+    case "meeting":
+    case "call":
+    case "missedCall":
+    case "away":
+      return "inbox";
     case "battery":
     case "batteryLow":
     case "charged":
@@ -198,13 +249,30 @@ function onCursor(e: CursorEvent) {
 
 function onBanner(b: Banner) {
   const current = ui().banner;
-  if (current && current.key === b.key && ui().mode === "banner") {
+  const mode = ui().mode;
+  if (current && current.key === b.key && mode === "banner") {
     // Same key while showing: update in place and restart its clock.
+    if (b.kind !== "ashleyConfirm") decided.delete(b.key);
     setUi({ banner: { ...b, id: current.id } });
     startBannerTimer(b.durationMs);
     return;
   }
+  if (b.kind === "ashleyConfirm") decided.delete(b.key);
   queue = enqueue(queue, b, Date.now());
+  if (urgent(b)) {
+    if (mode === "banner" && current && !urgent(current)) {
+      // Put what's showing back in line and make room right away.
+      pauseBanner();
+      queue = enqueue(queue, { ...current, durationMs: Math.max(2500, bannerRemaining) }, Date.now() - 1);
+      setUi({ mode: ui().inside ? "hover" : "collapsed", banner: null });
+      schedulePump(220);
+      return;
+    }
+    if (mode === "expanded" && b.kind === "ashleyConfirm") {
+      collapse();
+      return;
+    }
+  }
   schedulePump(0);
 }
 
@@ -220,7 +288,11 @@ function holdingBanners() {
 
 function pump() {
   const { mode, inside, timerDraft } = ui();
-  if (mode !== "collapsed" || inside || timerDraft !== null || !useData.getState().visible) return;
+  if (timerDraft !== null || !useData.getState().visible) return;
+  // Urgent banners show even while the cursor rests on the pill (and wait for it).
+  const first = queue[0]?.banner;
+  const canInterrupt = !!first && urgent(first) && mode === "hover";
+  if ((mode !== "collapsed" || inside) && !canInterrupt) return;
   // During focus, quiet banners wait until the session is over.
   if (holdingBanners()) {
     for (const q of queue.filter((q) => !breaksFocus(q.banner))) {
@@ -258,6 +330,12 @@ function resumeBanner() {
 function endBanner() {
   bannerTimer = undefined;
   if (ui().mode !== "banner") return;
+  // Ashley's countdown ran out without a "Cancel": send it.
+  const b = ui().banner;
+  if (b && b.kind === "ashleyConfirm" && !decided.has(b.key)) {
+    decided.add(b.key);
+    api.bannerAction(b.key, "send").catch(() => {});
+  }
   setUi({ mode: ui().inside ? "hover" : "collapsed", banner: null });
   schedulePump(BANNER_GAP_MS);
 }
@@ -302,7 +380,7 @@ function reportHitRect() {
   const { settings, media, timer } = useData.getState();
   const scale = settings?.appearance.pillScale ?? 1;
   const offsetY = settings?.general.offsetY ?? 8;
-  const size = sizeFor(mode, scale, media.playing || timer.active);
+  const size = sizeFor(mode, scale, media.playing || timer.active, isRichBanner(ui().banner));
   const rect = hitRect(size, offsetY);
   const key = JSON.stringify(rect);
   if (key === lastRect) return;
@@ -336,6 +414,15 @@ export function startOverlay() {
     if (!visible) {
       clear(hoverTimer);
       clear(leaveTimer);
+      // Ashley can't be confirmed while Ash is hidden: let it ask out loud.
+      const pending = [ui().banner, ...queue.map((q) => q.banner)].filter(
+        (b): b is Banner => !!b && b.kind === "ashleyConfirm" && !decided.has(b.key),
+      );
+      for (const b of pending) {
+        decided.add(b.key);
+        api.bannerAction(b.key, "unseen").catch(() => {});
+      }
+      queue = queue.filter((q) => q.banner.kind !== "ashleyConfirm");
       if (ui().mode !== "expanded") setUi({ mode: "collapsed", banner: null });
     } else schedulePump(600);
   });
@@ -360,11 +447,12 @@ export function startOverlay() {
   });
   on(EV.timer, (timer) => useData.setState({ timer: timer as never }));
   on(EV.reminders, () => useData.setState((s) => ({ remindersVersion: s.remindersVersion + 1 })));
+  on<number>(EV.inbox, (unread) => useData.setState((s) => ({ unread, inboxVersion: s.inboxVersion + 1 })));
   on(EV.clipboard, () => useData.setState((s) => ({ clipVersion: s.clipVersion + 1 })));
   on(EV.shelf, () => useData.setState((s) => ({ shelfVersion: s.shelfVersion + 1 })));
 
   useUi.subscribe((s, prev) => {
-    if (s.mode !== prev.mode) reportHitRect();
+    if (s.mode !== prev.mode || s.banner !== prev.banner) reportHitRect();
   });
   useData.subscribe((s, prev) => {
     if (s.media.playing !== prev.media.playing || s.timer.active !== prev.timer.active) reportHitRect();
@@ -384,7 +472,7 @@ export function startOverlay() {
     if (e.key === "Escape") collapse();
     else if (e.key === "ArrowRight") stepModule(1);
     else if (e.key === "ArrowLeft") stepModule(-1);
-    else if (/^[1-6]$/.test(e.key)) showModule(MODULES[Number(e.key) - 1]);
+    else if (/^[1-7]$/.test(e.key)) showModule(MODULES[Number(e.key) - 1]);
   });
   window.addEventListener("blur", () => {
     // In Tauri the focus event from Rust handles this; in a browser preview, use blur.

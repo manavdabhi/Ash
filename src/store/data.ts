@@ -28,6 +28,10 @@ export interface DataState {
   clipVersion: number;
   shelfVersion: number;
   remindersVersion: number;
+  /** Unread messages in the inbox. */
+  unread: number;
+  /** Bumped whenever the inbox changes (the Inbox card refetches). */
+  inboxVersion: number;
   applySnapshot: (s: Snapshot) => void;
 }
 
@@ -87,6 +91,8 @@ export const useData = create<DataState>((set) => ({
   clipVersion: 0,
   shelfVersion: 0,
   remindersVersion: 0,
+  unread: 0,
+  inboxVersion: 0,
   applySnapshot: (s) =>
     set({
       ready: true,
@@ -98,6 +104,7 @@ export const useData = create<DataState>((set) => ({
       system: s.system,
       salah: s.salah,
       timer: s.timer,
+      unread: s.unread,
       visible: s.visible,
     }),
 }));

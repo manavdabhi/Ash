@@ -10,6 +10,7 @@ import type { EyesEngine } from "@/components/eyes/engine";
 import { EV, isTauri, on } from "@/lib/backend";
 import { mixHex, parseHex, timeOfDay } from "@/lib/format";
 import { useData } from "@/store/data";
+import { makeBanner } from "@/overlay/banners";
 import { useUi } from "@/store/ui";
 import { greeting, PHASES, phaseAt, tiredness } from "./ambient";
 import { GestureRecognizer } from "./gestures";
@@ -27,6 +28,7 @@ const COOLDOWN: Partial<Record<ReactionName, number>> = {
   wakeUp: 15000,
   musicStart: 30000,
   charge: 10000,
+  notice: 2500,
 };
 const lastPlayed = new Map<ReactionName, number>();
 
@@ -34,6 +36,7 @@ const lastPlayed = new Map<ReactionName, number>();
 const PRIORITY: Record<ReactionName, number> = {
   pet: 1,
   musicStart: 2,
+  notice: 2,
   shy: 2,
   yawn: 2,
   annoyed: 3,
@@ -49,6 +52,8 @@ const PRIORITY: Record<ReactionName, number> = {
   squeeze: 5,
   release: 5,
 };
+const NOTICE = new Set<Banner["kind"]>(["message", "code", "meeting", "call", "missedCall", "away", "ashleyConfirm"]);
+
 let current: { name: ReactionName; id: number } | null = null;
 let playSeq = 0;
 /** Browser preview only: which reactions played (for tests). */
@@ -70,6 +75,7 @@ const FX_FOR: Partial<Record<ReactionName, FxName>> = {
   gulp: "squish",
   charge: "jump",
   greet: "bounce",
+  notice: "bounce",
 };
 
 const PARTICLES_FOR: Partial<Record<ReactionName, [ParticleKind, number]>> = {
@@ -282,16 +288,15 @@ function maybeGreet() {
   const date = new Date(now).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
   const next = salah?.slots.find((x) => x.prayer !== "sunrise" && x.at > now);
   const name = next ? next.prayer[0].toUpperCase() + next.prayer.slice(1) : null;
-  localBanner({
-    key: "greeting",
-    kind: "greeting",
-    title: greeting(now, s.personality.name),
-    subtitle: next && name ? `${date} · ${name} at ${timeOfDay(next.at, salah?.timezone)}` : date,
-    image: null,
-    accent: null,
-    priority: "normal",
-    durationMs: 4500,
-  });
+  localBanner(
+    makeBanner({
+      key: "greeting",
+      kind: "greeting",
+      title: greeting(now, s.personality.name),
+      subtitle: next && name ? `${date} · ${name} at ${timeOfDay(next.at, salah?.timezone)}` : date,
+      durationMs: 4500,
+    }),
+  );
   react("greet");
 }
 
@@ -316,6 +321,12 @@ export function startPersonality(opts: { banner: (b: Banner) => void }) {
   useUi.subscribe((s, prev) => {
     if (s.cursor !== prev.cursor || s.inside !== prev.inside) onCursor(s.cursor, s.inside);
     if (s.mode !== prev.mode) recognizer.reset();
+    // Someone messaged (or another one arrived in the thread on screen): notice it.
+    const b = s.banner;
+    if (b && b !== prev.banner && NOTICE.has(b.kind) && (b.id !== prev.banner?.id || b.count > (prev.banner?.count ?? 0))) {
+      react("notice");
+    }
+    if (b && b !== prev.banner && b.kind === "ashley" && b.title.startsWith("Sent")) react("gulp");
   });
 
   useData.subscribe((s, prev) => {

@@ -1,4 +1,6 @@
 // A Live Activity banner: the pill expands briefly to say something.
+// Plain banners are one line; messages, codes, meetings, calls and Ashley's
+// "about to send" card grow taller with a preview and buttons.
 
 import {
   Bell,
@@ -14,18 +16,28 @@ import {
   HardDrive,
   Inbox,
   Info,
+  KeyRound,
+  MessageCircle,
   Moon,
   Music,
+  Phone,
+  PhoneMissed,
+  Send,
   Sparkles,
   Sun,
+  Video,
   Wifi,
   WifiOff,
   type LucideIcon,
 } from "lucide-react";
 import { motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
 import type { BannerKind } from "@/bindings/BannerKind";
 import { content } from "@/lib/springs";
-import { useUi } from "@/store/ui";
+import { onBannerAction } from "@/overlay/controller";
+import { isRichBanner } from "@/overlay/layout";
+import { useUi, type ShownBanner } from "@/store/ui";
+import { AppBadge } from "./ui/AppBadge";
 
 const ICONS: Record<BannerKind, LucideIcon> = {
   media: Music,
@@ -47,32 +59,110 @@ const ICONS: Record<BannerKind, LucideIcon> = {
   countdown: CalendarClock,
   focus: Target,
   info: Info,
+  message: MessageCircle,
+  code: KeyRound,
+  meeting: Video,
+  call: Phone,
+  missedCall: PhoneMissed,
+  away: Inbox,
+  ashleyConfirm: Send,
 };
+
+/** Seconds left on Ashley's countdown; holds while the cursor rests on the pill. */
+function useCountdown(totalMs: number) {
+  const inside = useUi((s) => s.inside);
+  const left = useRef(totalMs);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (inside) return;
+    const start = performance.now();
+    const from = left.current;
+    const id = window.setInterval(() => {
+      left.current = Math.max(0, from - (performance.now() - start));
+      tick((n) => n + 1);
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [inside]);
+  return { left: left.current, held: inside };
+}
+
+function ConfirmCountdown({ totalMs }: { totalMs: number }) {
+  const { left, held } = useCountdown(totalMs);
+  const secs = Math.ceil(left / 1000);
+  return (
+    <>
+      <div className="banner__sub">{held ? "Holding while you look" : secs > 0 ? `Sending in ${secs}s` : "Sending…"}</div>
+      <div className="banner__progress" style={{ transform: `scaleX(${totalMs ? left / totalMs : 0})` }} />
+    </>
+  );
+}
+
+function Lead({ banner }: { banner: ShownBanner }) {
+  const Icon = ICONS[banner.kind] ?? Info;
+  if (banner.image) {
+    return (
+      <span className="banner__lead">
+        <img className="banner__image banner__image--round" src={banner.image} alt="" />
+        {banner.badge ? <AppBadge name={banner.badge} accent={banner.accent} size={16} className="banner__corner" /> : null}
+      </span>
+    );
+  }
+  if (banner.badge && banner.kind !== "ashleyConfirm") {
+    return (
+      <span className="banner__lead">
+        <AppBadge name={banner.badge} accent={banner.accent} size={38} icon={banner.kind === "message" ? undefined : Icon} />
+      </span>
+    );
+  }
+  return (
+    <span className="banner__icon" style={banner.accent ? { color: banner.accent } : undefined}>
+      <Icon size={17} strokeWidth={2} />
+    </span>
+  );
+}
 
 export function BannerContent() {
   const banner = useUi((s) => s.banner);
   if (!banner) return null;
-  const Icon = ICONS[banner.kind] ?? Info;
   const alert = banner.priority === "alert";
+  const rich = isRichBanner(banner);
+  const confirm = banner.kind === "ashleyConfirm";
+  const actions = banner.actions ?? [];
   return (
     <motion.div
       layout="position"
-      className={`banner${alert ? " banner--alert" : ""}`}
+      className={`banner${alert ? " banner--alert" : ""}${rich ? " banner--rich" : ""} banner--${banner.kind}`}
       initial={{ opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0, transition: { ...content, delay: 0.06 } }}
       exit={{ opacity: 0, transition: { duration: 0.1 } }}
     >
-      {banner.image ? (
-        <img className="banner__image" src={banner.image} alt="" />
-      ) : (
-        <span className="banner__icon" style={banner.accent ? { color: banner.accent } : undefined}>
-          <Icon size={17} strokeWidth={2} />
-        </span>
-      )}
+      <Lead banner={banner} />
       <div className="banner__text">
-        <div className="banner__title">{banner.title}</div>
-        {banner.subtitle ? <div className="banner__sub">{banner.subtitle}</div> : null}
+        <div className="banner__row">
+          <span className="banner__title">{banner.title}</span>
+          {banner.count > 1 ? <span className="banner__count">{banner.count}</span> : null}
+          {confirm && banner.badge ? <span className="banner__app">{banner.badge}</span> : null}
+        </div>
+        {confirm ? <ConfirmCountdown totalMs={banner.durationMs} /> : null}
+        {!confirm && banner.subtitle ? <div className="banner__sub">{banner.subtitle}</div> : null}
+        {banner.body ? <div className="banner__body">{confirm ? `“${banner.body}”` : banner.body}</div> : null}
       </div>
+      {actions.length > 0 ? (
+        <div className="banner__actions">
+          {actions.map((a) => (
+            <button
+              key={a.id}
+              className={`bbtn${a.primary ? " bbtn--primary" : ""}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onBannerAction(a.id);
+              }}
+            >
+              {a.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </motion.div>
   );
 }

@@ -10,6 +10,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::notifications::AppRule;
 use crate::salah::{CalcMethod, HighLatitudeRule, Madhab};
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
@@ -26,6 +27,7 @@ pub struct Settings {
     pub personality: PersonalitySettings,
     pub focus: FocusSettings,
     pub reminders: ReminderSettings,
+    pub notifications: NotificationSettings,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -322,6 +324,42 @@ impl Default for ReminderSettings {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct NotificationSettings {
+    /// Show messages from other apps (read from Windows' notification centre).
+    pub enabled: bool,
+    /// Per-app choices; apps without one use their default (known chat apps
+    /// on, mail and calendar for important things only, everything else off).
+    pub rules: Vec<AppRule>,
+    /// Spot sign-in codes and offer to copy them.
+    pub codes: bool,
+    /// "Starting now" cards with a Join button.
+    pub meetings: bool,
+    /// Incoming and missed calls.
+    pub calls: bool,
+    /// While you're away (idle, locked, or Ash hidden), collect messages and
+    /// show one summary when you're back.
+    pub away_summary: bool,
+    /// Let Ashley ask for recent messages (for "what did I miss?").
+    pub share_with_ashley: bool,
+}
+
+impl Default for NotificationSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            rules: vec![],
+            codes: true,
+            meetings: true,
+            calls: true,
+            away_summary: true,
+            share_with_ashley: false,
+        }
+    }
+}
+
 /// Why loading settings fell back to defaults (shown in the log, not to the user).
 #[derive(Debug)]
 pub enum LoadIssue {
@@ -404,6 +442,13 @@ impl Settings {
         let p = &mut self.personality;
         p.liveliness = clamp_f32(p.liveliness, 0.5, 1.5, 1.0);
         p.name = p.name.trim().chars().take(32).collect();
+        let n = &mut self.notifications;
+        let mut seen = std::collections::HashSet::new();
+        n.rules.retain(|r| !r.app.trim().is_empty() && r.app.len() <= 512 && seen.insert(r.app.clone()));
+        n.rules.truncate(200);
+        for r in &mut n.rules {
+            r.name = r.name.trim().chars().take(60).collect();
+        }
         if self.ashley.port < 1024 {
             self.ashley.port = AshleySettings::default().port;
         }
@@ -456,6 +501,20 @@ mod tests {
         assert_eq!(s.activity.idle_minutes, 1);
         assert_eq!(s.salah.latitude, 21.1702);
         assert_eq!(s.salah.timezone, "Asia/Kolkata");
+    }
+
+    #[test]
+    fn notification_rules_are_deduped() {
+        use crate::notifications::{AppRule, NotifyMode};
+        let mut s = Settings::default();
+        let rule = |app: &str, mode| AppRule { app: app.into(), name: "  X  ".into(), mode };
+        s.notifications.rules = vec![rule("whatsapp", NotifyMode::Sender), rule("whatsapp", NotifyMode::Off), rule(" ", NotifyMode::Full)];
+        s.sanitize();
+        assert_eq!(s.notifications.rules.len(), 1);
+        assert_eq!(s.notifications.rules[0].mode, NotifyMode::Sender);
+        assert_eq!(s.notifications.rules[0].name, "X");
+        let old: Settings = serde_json::from_str(r#"{"general":{}}"#).unwrap();
+        assert!(old.notifications.enabled && old.notifications.codes && !old.notifications.share_with_ashley);
     }
 
     #[test]

@@ -10,6 +10,7 @@ pub mod msgloop;
 pub mod network;
 pub mod power;
 pub mod resources;
+pub mod shell;
 pub mod smtc;
 pub mod sound;
 pub mod window;

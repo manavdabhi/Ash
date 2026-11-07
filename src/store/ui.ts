@@ -5,8 +5,8 @@ import { create } from "zustand";
 import type { Banner } from "@/bindings/Banner";
 
 export type Mode = "collapsed" | "hover" | "expanded" | "banner" | "catch";
-export type ModuleId = "today" | "activity" | "media" | "shelf" | "salah" | "system";
-export const MODULES: ModuleId[] = ["today", "activity", "media", "shelf", "salah", "system"];
+export type ModuleId = "today" | "inbox" | "activity" | "media" | "shelf" | "salah" | "system";
+export const MODULES: ModuleId[] = ["today", "inbox", "activity", "media", "shelf", "salah", "system"];
 
 export interface ShownBanner extends Banner {
   id: number;

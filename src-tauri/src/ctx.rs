@@ -13,7 +13,7 @@ use parking_lot::{Mutex, RwLock};
 use tauri::AppHandle;
 
 use crate::overlay::OverlayState;
-use crate::services::{activity, clipboard, media, mood, reminders, salah, shelf, system, timer};
+use crate::services::{activity, clipboard, media, mood, notifications, reminders, salah, shelf, system, timer};
 
 /// Where Ash keeps its files: `%APPDATA%\Ash\…`.
 #[derive(Debug, Clone)]
@@ -80,6 +80,7 @@ pub struct AppCtx {
     pub salah: salah::SalahHandle,
     pub timer: timer::TimerHandle,
     pub reminders: reminders::RemindersHandle,
+    pub notifications: notifications::NotifService,
 }
 
 static CTX: OnceLock<Arc<AppCtx>> = OnceLock::new();
@@ -109,6 +110,7 @@ impl AppCtx {
             system: live.system,
             salah: live.salah,
             timer: live.timer,
+            unread: crate::services::notifications::unread(self),
             visible: self.overlay.is_visible(),
             version: env!("CARGO_PKG_VERSION").to_string(),
         }

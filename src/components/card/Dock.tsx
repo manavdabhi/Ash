@@ -1,12 +1,14 @@
-// Bottom icon row: Today · Activity · Media · Shelf · Salah · System.
+// Bottom icon row: Today · Inbox · Activity · Media · Shelf · Salah · System.
 
-import { Activity, CalendarDays, Cpu, Layers, Moon, Music, type LucideIcon } from "lucide-react";
+import { Activity, CalendarDays, Cpu, Layers, MessageCircle, Moon, Music, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { showModule } from "@/overlay/controller";
+import { useData } from "@/store/data";
 import { MODULES, useUi, type ModuleId } from "@/store/ui";
 
 export const MODULE_META: Record<ModuleId, { label: string; icon: LucideIcon }> = {
   today: { label: "Today", icon: CalendarDays },
+  inbox: { label: "Inbox", icon: MessageCircle },
   activity: { label: "Activity", icon: Activity },
   media: { label: "Media", icon: Music },
   shelf: { label: "Shelf", icon: Layers },
@@ -16,6 +18,7 @@ export const MODULE_META: Record<ModuleId, { label: string; icon: LucideIcon }> 
 
 export function Dock() {
   const active = useUi((s) => s.module);
+  const unread = useData((s) => s.unread);
   return (
     <nav className="dock" aria-label="Modules">
       {MODULES.map((id, i) => {
@@ -37,6 +40,7 @@ export function Dock() {
               />
             )}
             <Icon size={17} strokeWidth={on ? 2.2 : 1.8} />
+            {id === "inbox" && unread > 0 && !on ? <span className="dock__dot" /> : null}
           </button>
         );
       })}

@@ -43,3 +43,14 @@ button {
 ::selection {
   background: rgba(139, 92, 246, 0.45);
 }
+
+/* Round app badge (overlay and settings). */
+.appbadge {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  flex: none;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}

@@ -99,6 +99,34 @@ pub struct Banner {
     pub accent: Option<String>,
     pub priority: BannerPriority,
     pub duration_ms: u32,
+    /// Longer text under the title (a message preview), up to two lines.
+    pub body: Option<String>,
+    /// Small app badge: the app's name (its first letter is drawn) …
+    pub badge: Option<String>,
+    /// … and the number of messages it stands for (shown when > 1).
+    #[serde(default)]
+    pub count: u32,
+    /// Buttons; clicking one calls `banner_action(key, id)`.
+    #[serde(default)]
+    pub actions: Vec<BannerAction>,
+    /// What clicking the banner itself does (an action id), if not "open the card".
+    pub click: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BannerAction {
+    pub id: String,
+    pub label: String,
+    /// The main button (filled).
+    pub primary: bool,
+}
+
+impl BannerAction {
+    pub fn new(id: &str, label: &str, primary: bool) -> Self {
+        BannerAction { id: id.into(), label: label.into(), primary }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -124,6 +152,18 @@ pub enum BannerKind {
     Countdown,
     Focus,
     Info,
+    /// A message from another app (WhatsApp, Discord, …).
+    Message,
+    /// A sign-in code, ready to copy.
+    Code,
+    Meeting,
+    /// Someone is calling now.
+    Call,
+    MissedCall,
+    /// "While you were away" summary.
+    Away,
+    /// Ashley is about to send something: Cancel / Send now.
+    AshleyConfirm,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
@@ -147,7 +187,29 @@ impl Banner {
             accent: None,
             priority: BannerPriority::Normal,
             duration_ms: 4000,
+            body: None,
+            badge: None,
+            count: 0,
+            actions: Vec::new(),
+            click: None,
         }
+    }
+    pub fn body(mut self, s: Option<String>) -> Self {
+        self.body = s;
+        self
+    }
+    pub fn badge(mut self, app: impl Into<String>, count: u32) -> Self {
+        self.badge = Some(app.into());
+        self.count = count;
+        self
+    }
+    pub fn action(mut self, a: BannerAction) -> Self {
+        self.actions.push(a);
+        self
+    }
+    pub fn click(mut self, action: &str) -> Self {
+        self.click = Some(action.into());
+        self
     }
     pub fn subtitle(mut self, s: impl Into<String>) -> Self {
         self.subtitle = Some(s.into());
@@ -616,6 +678,8 @@ pub struct Snapshot {
     pub system: SystemState,
     pub salah: Option<SalahDay>,
     pub timer: TimerState,
+    /// Unread messages in the inbox.
+    pub unread: u32,
     pub visible: bool,
     pub version: String,
 }

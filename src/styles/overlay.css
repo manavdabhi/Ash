@@ -1472,3 +1472,328 @@ body.overlay {
   color: var(--ash-text);
   background: rgba(91, 33, 182, 0.6);
 }
+
+/* ───────────────────────── messages from other apps ───────────────────────── */
+
+/* collapsed pill: a quiet dot while something is unread */
+.pill__unread {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--ash-glow);
+  box-shadow: 0 0 8px var(--ash-purple);
+  z-index: 2;
+}
+.dock__dot {
+  position: absolute;
+  top: 6px;
+  right: 11px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ash-glow);
+  box-shadow: 0 0 6px var(--ash-purple);
+  z-index: 2;
+}
+.line__unread {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 0 7px;
+  height: 18px;
+  border-radius: 9px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ash-lilac);
+  background: rgba(139, 92, 246, 0.22);
+  flex: none;
+}
+
+/* rich banners */
+.banner--rich {
+  inset: 0 16px 0 70px;
+  gap: 12px;
+}
+.banner__lead {
+  position: relative;
+  flex: none;
+  display: grid;
+}
+.banner__image--round {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+}
+.banner__corner {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  box-shadow: 0 0 0 2px #0f0e16 !important;
+}
+.banner--rich .banner__text {
+  flex: 1;
+  gap: 2px;
+}
+.banner__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.banner__row .banner__title {
+  min-width: 0;
+}
+.banner__count {
+  flex: none;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  color: var(--ash-text);
+  background: rgba(139, 92, 246, 0.4);
+}
+.banner__app {
+  flex: none;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 6px;
+  color: var(--ash-lilac);
+  background: rgba(139, 92, 246, 0.18);
+}
+.banner__body {
+  font-size: 12px;
+  line-height: 1.32;
+  color: rgba(244, 242, 255, 0.86);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.banner--code.banner--rich .banner__title {
+  font-family: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  font-size: 19px;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+}
+.banner__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+}
+.bbtn {
+  height: 26px;
+  min-width: 66px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 13px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--ash-text-2);
+  background: rgba(139, 92, 246, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.22);
+  transition: background 0.15s, color 0.15s, transform 0.12s;
+}
+.bbtn:hover {
+  color: var(--ash-text);
+  background: rgba(139, 92, 246, 0.24);
+}
+.bbtn:active {
+  transform: scale(0.96);
+}
+.bbtn--primary {
+  color: #fff;
+  background: linear-gradient(180deg, #8b5cf6, #6d28d9);
+  box-shadow:
+    inset 0 0 0 1px rgba(221, 214, 254, 0.25),
+    0 0 14px rgba(139, 92, 246, 0.45);
+}
+.bbtn--primary:hover {
+  background: linear-gradient(180deg, #9d74f8, #7c3aed);
+}
+.banner__progress {
+  position: absolute;
+  left: -54px;
+  right: -2px;
+  bottom: 7px;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, var(--ash-deep), var(--ash-glow));
+  transform-origin: left center;
+  transition: transform 0.1s linear;
+  opacity: 0.8;
+}
+
+/* inbox card */
+.inbox {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.inbox__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 26px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(167, 139, 250, 0.25) transparent;
+}
+.inbox__clear {
+  position: absolute;
+  top: -2px;
+  right: -6px;
+  width: 26px;
+  height: 26px;
+}
+.msg {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  flex: none;
+  cursor: pointer;
+  position: relative;
+}
+.msg:hover {
+  background: rgba(139, 92, 246, 0.1);
+}
+.msg--unread::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 50%;
+  background: var(--ash-glow);
+  box-shadow: 0 0 6px var(--ash-purple);
+}
+.msg__lead {
+  position: relative;
+  display: grid;
+  flex: none;
+}
+.msg__avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.msg__corner {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  box-shadow: 0 0 0 2px #110f19 !important;
+  font-size: 7px !important;
+}
+.msg__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.msg__top {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+}
+.msg__sender {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.msg__group {
+  font-size: 11px;
+  color: var(--ash-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.msg__count {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 7px;
+  background: rgba(139, 92, 246, 0.32);
+  flex: none;
+}
+.msg__time {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--ash-text-3);
+  white-space: nowrap;
+  flex: none;
+}
+.msg__older {
+  font-size: 11px;
+  color: var(--ash-text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.msg__text {
+  font-size: 11.5px;
+  color: var(--ash-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.msg__text svg {
+  color: var(--ash-glow);
+  flex: none;
+}
+.msg--unread .msg__text {
+  color: rgba(244, 242, 255, 0.86);
+}
+.msg__code {
+  font-family: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  letter-spacing: 0.06em;
+  color: var(--ash-lilac);
+}
+.msg__btns {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.msg__btns .chip {
+  height: 22px;
+  font-size: 11px;
+  padding: 0 8px;
+  align-self: center;
+}
+.msg__icon {
+  width: 24px;
+  height: 24px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.msg:hover .msg__icon {
+  opacity: 1;
+}

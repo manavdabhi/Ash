@@ -12,9 +12,10 @@ A quiet, alive pill at the top centre of your screen. Two glowing eyes that blin
 |---|---|
 | Idle | Small pill, two eyes that blink every 3–7 s and glance around. A tiny equaliser while music plays. |
 | Hover | Springs wider, light sweeps across, eyes follow the cursor, a live line shows the song or app + focus time. |
-| Click / **F3** | Morphs into the card: **Today · Activity · Media · Shelf · Salah · System**. Esc or click outside to close. |
+| Click / **F3** | Morphs into the card: **Today · Inbox · Activity · Media · Shelf · Salah · System** (keys 1–7). Esc or click outside to close. |
 | Scroll on it | Sets a focus timer (scroll to choose minutes, click or wait to start). |
 | Live Activities | Song change, salah time, battery, Wi-Fi, downloads, files copied, break nudge: one at a time, 3–5 s. |
+| Messages | WhatsApp, Discord, Telegram, Teams, Phone Link…: sender, preview, codes to copy, meetings to join, calls. |
 | Drag onto it | Opens wide to catch files, links, text or images onto the shelf. |
 | Right-click | Settings. |
 
@@ -94,7 +95,11 @@ Run `npm run tauri dev`, then go through these. Logs are in `%APPDATA%\Ash\logs\
 
 Default: Surat (21.1702° N, 72.8311° E, Asia/Kolkata), University of Islamic Sciences Karachi, Hanafi Asr. Change the city with the offline search in Settings → Salah, or type coordinates.
 
-**8. Settings, Ashley hook.** Right-click the pill. Every change saves and applies instantly. Data → Export JSON, clear data, open the data folder. Ashley & About shows the hook and Quit.
+**8. Messages.** Have someone message you on WhatsApp / Discord / Telegram (desktop app or web). A taller banner shows the sender, their picture and the text; the eyes glance at it. Click it to open the chat. Card → Inbox (key 2) lists recent conversations. Send yourself an OTP by SMS through Phone Link: "551 204 · Copy". Settings → Messages has per-app choices. If Settings → Messages says it can't read Windows notifications, the reason is in the log.
+
+**9. Ashley confirm.** `powershell -ExecutionPolicy Bypass -File scripts\ashley-confirm.ps1` → "To Family · Sending in 6s" with Cancel / Send now. Hovering the pill holds the countdown. The script prints your decision and then shows "Sent ✓".
+
+**10. Settings, Ashley hook.** Right-click the pill. Every change saves and applies instantly. Data → Export JSON, clear data, open the data folder. Ashley & About shows the hook and Quit.
 
 No special Windows permissions are needed for any of this. Ash never asks for admin.
 
@@ -153,6 +158,30 @@ A preview under the box shows what Ash understood before you press Enter. If the
 
 ---
 
+## Messages from other apps
+
+Ash shows messages from the chat apps on your PC in its own way: WhatsApp, Discord, Telegram, Teams, Phone Link (your phone's SMS and calls), Instagram, Messenger, Slack, Signal and others, including their web versions in Chrome, Edge, Brave or Firefox. Apps you install later work too.
+
+**How.** Every app's notifications go into Windows' notification centre. Ash watches that store's folder and reads only the new entries, **read-only**, the moment Windows writes them (`%LOCALAPPDATA%\Microsoft\Windows\Notifications\wpndatabase.db`). No hooks into other apps, no screen reading, no network.
+
+| Arrives | Ash shows |
+|---|---|
+| A message | Sender, picture and a two-line preview; more from the same chat stack up ("Ammi · 3"). Click: opens the app (or the site, for web chats). |
+| A sign-in code (OTP) | "551 204" with **Copy**. The copy is kept out of Windows' clipboard history (and Ash's) and wiped after about a minute if it's still there. |
+| A meeting starting (Teams, Zoom, Outlook, Google Calendar) | The meeting name with **Join**. Only links to known meeting hosts are ever opened. |
+| A call / missed call | "Sara is calling" (jumps the queue) / "Missed call · Abbu" with **Call back**. |
+| Messages while you're away | Idle, locked, or in a fullscreen game or film: Ash collects them and shows one card when you're back: "While you were away · 5 messages from Family, Sara +1 · 1 missed call". |
+
+During a focus session, messages wait; codes, meetings and calls still come through. A small dot on the pill means something is unread; the Inbox card (key 2) has the last 100 conversations. The inbox is kept in memory only and is empty after a restart.
+
+**Per app** (Settings → Messages): *Sender + message*, *Sender only* (no text shown), *Codes, meetings & calls*, or *Off*. Known chat apps start on *Sender + message*, mail and calendar on *Codes, meetings & calls*, and every other app **off**. An app that's off isn't even read; it's only listed so you can turn it on.
+
+**Double pop-ups.** Windows still shows its own pop-up too. To see only Ash's: Windows Settings → System → Notifications → the app → turn off *Show notification banners*, but keep *Show notifications in notification centre* on (that's where Ash reads them). Settings → Messages has a button that opens the page.
+
+**Limits.** Ash can only see what an app puts in its notification: if WhatsApp is set to hide message previews, Ash gets "New message" too. If Windows ever changes the store's format, Ash says so in Settings → Messages and simply stops showing messages; nothing else is affected.
+
+---
+
 ## Privacy
 
 | Data | Stored | Never stored |
@@ -161,6 +190,7 @@ A preview under the box shows what Ash understood before you press Enter. If the
 | Clipboard | last N entries, pins | anything a password manager marks private, copies from excluded apps |
 | Shelf | file *references*; copies of dropped text/images | — |
 | Salah | which prayers you ticked, when | — |
+| Messages | nothing (the inbox is in memory only); your per-app choices in `settings.json` | message text, senders, codes |
 
 Everything lives in `%APPDATA%\Ash` (`ash.db`, `settings.json`, `clips\`, `shelf\`, `icons\`, `logs\`). Ash makes no network requests. Its "online / offline" status comes from Windows' own connectivity check. WebView2's background networking is switched off too.
 
@@ -168,19 +198,33 @@ Everything lives in `%APPDATA%\Ash` (`ash.db`, `settings.json`, `clips\`, `shelf
 
 ## Ashley hook
 
-Ash listens on `ws://127.0.0.1:47653` (loopback only). Send one JSON message per state change:
+Ash listens on `ws://127.0.0.1:47653` (loopback only). One JSON object per message; Ash answers each with `{"ok":true}` or `{"ok":false,"error":"…"}`.
 
-```json
-{"state": "listening"}      // listening | thinking | working | done | idle
-```
+| Ashley sends | Ash does |
+|---|---|
+| `{"state": "listening"}` (`listening` · `thinking` · `working` · `done` · `idle`) | The eyes follow along. `done` gives a short happy look. If Ashley goes quiet for 2 minutes mid-state, the eyes return to normal by themselves. |
+| `{"confirm": {"id": "m1", "title": "Family", "text": "Reached home", "app": "WhatsApp", "timeout_ms": 6000}}` | Shows "To Family · Sending in 6s" with the text, **Cancel** and **Send now**. Hovering holds the countdown. When you decide (or it runs out), Ash sends `{"confirm_result": {"id": "m1", "decision": "send"}}` on the same connection. `decision` is `send`, `cancel`, or `unseen` (Ash is hidden behind a fullscreen app, or you never saw it: ask out loud instead). `timeout_ms` is 2,000–30,000 (default 5,000). |
+| `{"done": {"id": "m1", "ok": true, "text": "Message to Family"}}` | "Sent ✓" and a happy gulp (`"ok": false` → a calm "Couldn't send"). |
+| `{"notify": {"title": "Timer set", "text": "10 minutes"}}` | A plain Ashley banner. |
+| `{"get": "messages"}` | `{"ok": true, "messages": [{"app", "from", "group", "lines", "count", "kind", "at", "unread"}, …]}`, the last 20 conversations, so Ashley can answer "what did I miss?". Only when Settings → Messages → *Let Ashley read recent messages* is on (off by default). |
 
-Ash replies `{"ok":true}` (or `{"ok":false,"error":"…"}`). `done` gives a short happy look, then back to normal. If Ashley goes quiet for 2 minutes mid-state, the eyes return to normal by themselves. Connections that carry a browser `Origin` header are refused, so web pages can't drive Ash's eyes.
+Ash does the showing and confirming; actually sending the message is Ashley's job. So "Ashley, tell Family I reached home" becomes: Ashley works out the chat, sends `confirm`, waits for `send`, sends the message, then `done`. Connections that carry a browser `Origin` header are refused, so web pages can't use the hook. `scripts\ashley-confirm.ps1` walks through the confirm round-trip.
 
 ```python
 # Python: pip install websocket-client
 from websocket import create_connection
 ash = create_connection("ws://127.0.0.1:47653")
 ash.send('{"state": "thinking"}'); print(ash.recv())
+
+# Confirm before sending, then report back.
+import json
+ash.send(json.dumps({"confirm": {"id": "m1", "title": "Family", "text": "Reached home", "app": "WhatsApp"}}))
+print(ash.recv())                                   # {"ok":true}
+while "confirm_result" not in (msg := ash.recv()):  # wait for the click / countdown
+    pass
+if json.loads(msg)["confirm_result"]["decision"] == "send":
+    # … send it in WhatsApp …
+    ash.send(json.dumps({"done": {"id": "m1", "ok": True, "text": "Message to Family"}})); ash.recv()
 ```
 
 ---
@@ -199,13 +243,15 @@ crates/ash-core/     Everything that doesn't need Windows; unit-tested on any OS
   reminders.rs       reminder/countdown scheduling (repeats, missed, "Today: …")
   salah/             Rust port of the Adhan prayer-time algorithm
   cities.rs          offline city search (data/cities.tsv)
+  notifications.rs   toast XML parsing, app recognition, codes/meetings/calls, inbox threads
+  wpn.rs             read-only reader for Windows' notification store
   clipboard.rs  imaging.rs  ashley.rs  types.rs (IPC types → src/bindings/*.ts)
 src-tauri/src/
   lib.rs             startup: plugins, services, windows
   overlay.rs         the overlay window, DPI placement, click-through cursor watch
-  services/          one per feature: mood, activity, media, clipboard, shelf, system, salah, timer, reminders, ashley
+  services/          one per feature: mood, activity, media, clipboard, shelf, system, salah, timer, reminders, notifications, ashley
   win/               Win32/WinRT wrappers: msgloop (event thread), foreground, smtc,
-                     clipboard, drop (OLE drop target), icons, power, network, resources, sound
+                     clipboard, drop (OLE drop target), icons, power, network, resources, sound, shell
   commands.rs  events.rs  hotkey.rs  tray.rs  settings_window.rs
 src/
   overlay/           controller (hover intent, banners queue, catch, hit area), layout
@@ -231,7 +277,7 @@ npm run typecheck
 npm run dev                 # UI in a normal browser with a demo backend: http://127.0.0.1:1420
 ```
 
-In the browser preview, the console has `__ash.banner("media" | "battery" | "salah" | "network" | "download" | "nudge")`, `__ash.mood("happy" | "sleepy" | "focused" | "alert" | "thinking" | …)`, `__ash.drop("enter" | "drop")` and `__ash.media(true | false)`.
+In the browser preview, the console has `__ash.banner("media" | "battery" | "salah" | "network" | "download" | "nudge")`, `__ash.mood("happy" | "sleepy" | "focused" | "alert" | "thinking" | …)`, `__ash.drop("enter" | "drop")`, `__ash.media(true | false)` and `__ash.message("whatsapp" | "discord" | "group" | "long" | "private" | "code" | "meeting" | "call" | "missed" | "away" | "confirm" | "sent")`.
 
 Data helpers: `scripts/build-cities.py` (city list), `scripts/gen-salah-fixtures.mjs` (prayer-time reference data), `scripts/make-chime.py` (the chime), `design/icon.svg` (app icon; `npx tauri icon design/icon.png -o src-tauri/icons`).
 
@@ -242,6 +288,7 @@ Data helpers: `scripts/build-cities.py` (city list), `scripts/gen-salah-fixtures
 - **Nothing happens on F3.** Another app may own F3. Pick another key in Settings → General; the log says if a key couldn't be registered. F3 is also "Find next" in browsers and editors while Ash holds it.
 - **The pill is in the wrong place after changing displays.** It follows the *primary* monitor; this updates on display changes. Settings → General has vertical/horizontal offsets.
 - **No media.** Ash sees whatever appears in Windows' own media flyout (volume keys). If that flyout doesn't show the player, Ash can't either.
+- **No messages show up.** Settings → Messages says whether Ash can read Windows' notification centre. The app must be allowed to send notifications in Windows (System → Notifications), and *Show notifications in notification centre* must stay on for it. Apps Ash doesn't know start *Off*: turn them on in Settings → Messages once they've posted something.
 - **Prayer times differ from the mosque.** Check the method and Asr setting, then use the per-prayer minute adjustments.
 
 ## Credits

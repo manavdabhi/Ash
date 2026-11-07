@@ -169,6 +169,17 @@ export const reactions = {
     await t.sleep(700);
   },
 
+  /** A message arrived: perk up and glance at it, then a blink. */
+  notice: (): ReactionFn => async (e, t) => {
+    e.pose({ open: 1.16, top: 1.08, bottom: 1.04, lookX: 0.75, lookY: 0.2, glow: 1.45 }, { stiffness: 520, damping: 20 });
+    e.kick("scale", 1.6);
+    if (!(await t.sleep(700))) return;
+    e.blink();
+    if (!(await t.sleep(260))) return;
+    e.pose({ lookX: 0.35, lookY: 0.1, glow: 1 }, { stiffness: 220, damping: 22 });
+    await t.sleep(300);
+  },
+
   /** The daily greeting. */
   greet: (): ReactionFn => async (e, t) => {
     e.pose({ ...HAPPY, blush: 0.35, sparkle: 0.6 }, POP);

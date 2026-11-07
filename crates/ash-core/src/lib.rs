@@ -20,10 +20,12 @@ pub mod db;
 pub mod focus;
 pub mod imaging;
 pub mod mood;
+pub mod notifications;
 pub mod reminders;
 pub mod salah;
 pub mod settings;
 pub mod time;
 pub mod types;
+pub mod wpn;
 
 pub use settings::Settings;
