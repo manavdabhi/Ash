@@ -21,6 +21,8 @@ pub const CLIPBOARD: &str = "ash://clipboard";
 pub const SHELF: &str = "ash://shelf";
 pub const DROP: &str = "ash://drop";
 pub const SETTINGS: &str = "ash://settings";
+pub const TIMER: &str = "ash://timer";
+pub const REMINDERS: &str = "ash://reminders";
 
 pub const OVERLAY: &str = "overlay";
 pub const SETTINGS_WINDOW: &str = "settings";

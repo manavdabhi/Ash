@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { duration } from "@/lib/format";
 import { content } from "@/lib/springs";
 import { useData } from "@/store/data";
+import { useUi } from "@/store/ui";
+import { fmtRemaining, TimerRing, useTimerRemaining } from "./ui/timer";
 import { useAppIcon } from "./ui/useAppIcon";
 import { Equalizer } from "./Equalizer";
 
@@ -25,13 +27,37 @@ function Clock() {
   );
 }
 
+function TimerLine() {
+  const t = useData((s) => s.timer);
+  const remaining = useTimerRemaining(1000);
+  return (
+    <>
+      <TimerRing progress={t.totalMs ? 1 - remaining / t.totalMs : 0} size={16} paused={t.paused} />
+      <span className="line__main">{t.label}</span>
+      <span className="line__meta">{t.paused ? `Paused · ${fmtRemaining(remaining)}` : `${fmtRemaining(remaining)} left`}</span>
+    </>
+  );
+}
+
 export function HoverLine() {
   const media = useData((s) => s.media);
   const activity = useData((s) => s.activity);
+  const timerActive = useData((s) => s.timer.active);
+  const draft = useUi((s) => s.timerDraft);
   const icon = useAppIcon(activity.app?.id ?? null);
 
   let body: React.ReactNode;
-  if (media.active && media.title && media.playing) {
+  if (draft !== null) {
+    body = (
+      <>
+        <TimerRing progress={draft / 180} size={16} />
+        <span className="line__main line__draft">{draft} min focus</span>
+        <span className="line__meta">scroll · click to start</span>
+      </>
+    );
+  } else if (timerActive) {
+    body = <TimerLine />;
+  } else if (media.active && media.title && media.playing) {
     body = (
       <>
         {media.art ? <img className="line__art" src={media.art} alt="" /> : null}

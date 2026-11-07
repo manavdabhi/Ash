@@ -120,6 +120,9 @@ pub enum BannerKind {
     Nudge,
     Ashley,
     Greeting,
+    Reminder,
+    Countdown,
+    Focus,
     Info,
 }
 
@@ -492,6 +495,113 @@ pub struct CityResult {
     pub population: u32,
 }
 
+// ──────────────────────── focus timer / reminders ───────────────────
+
+/// The focus timer, pushed whenever it changes.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TimerState {
+    /// A session exists (running or paused).
+    pub active: bool,
+    pub paused: bool,
+    pub label: String,
+    #[ts(type = "number")]
+    pub started_at: i64,
+    /// When it ends if it keeps running (Unix ms).
+    #[ts(type = "number")]
+    pub ends_at: i64,
+    pub total_ms: u32,
+    /// Remaining time when sampled (exact while paused).
+    pub remaining_ms: u32,
+    /// Focus time recorded today, in seconds (finished and stopped sessions).
+    pub focus_today_secs: u32,
+    pub sessions_today: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum ReminderKind {
+    /// Fires at a time.
+    Reminder,
+    /// A date to count down to.
+    Countdown,
+}
+
+impl ReminderKind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            ReminderKind::Reminder => "reminder",
+            ReminderKind::Countdown => "countdown",
+        }
+    }
+    pub fn parse(s: &str) -> ReminderKind {
+        if s == "countdown" {
+            ReminderKind::Countdown
+        } else {
+            ReminderKind::Reminder
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum Repeat {
+    None,
+    Daily,
+    Weekly,
+    Yearly,
+}
+
+impl Repeat {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Repeat::None => "none",
+            Repeat::Daily => "daily",
+            Repeat::Weekly => "weekly",
+            Repeat::Yearly => "yearly",
+        }
+    }
+    pub fn parse(s: &str) -> Repeat {
+        match s {
+            "daily" => Repeat::Daily,
+            "weekly" => Repeat::Weekly,
+            "yearly" => Repeat::Yearly,
+            _ => Repeat::None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Reminder {
+    #[ts(type = "number")]
+    pub id: i64,
+    pub kind: ReminderKind,
+    pub title: String,
+    /// Reminder: when it fires. Countdown: local midnight of the day.
+    #[ts(type = "number")]
+    pub due_at: i64,
+    pub repeat: Repeat,
+    /// Reminder: already fired. Countdown: already announced today.
+    pub done: bool,
+}
+
+/// A reminder or countdown typed into the Today card (parsed in the UI).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct NewReminder {
+    pub kind: ReminderKind,
+    pub title: String,
+    #[ts(type = "number")]
+    pub due_at: i64,
+    pub repeat: Repeat,
+}
+
 // ───────────────────────────── snapshot ─────────────────────────────
 
 /// Everything the overlay needs to render immediately after it loads.
@@ -505,6 +615,7 @@ pub struct Snapshot {
     pub activity: ActivityNow,
     pub system: SystemState,
     pub salah: Option<SalahDay>,
+    pub timer: TimerState,
     pub visible: bool,
     pub version: String,
 }

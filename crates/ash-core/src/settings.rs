@@ -24,6 +24,8 @@ pub struct Settings {
     pub system: SystemSettings,
     pub ashley: AshleySettings,
     pub personality: PersonalitySettings,
+    pub focus: FocusSettings,
+    pub reminders: ReminderSettings,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -286,6 +288,40 @@ impl Default for PersonalitySettings {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct FocusSettings {
+    /// Minutes offered first when you scroll on the pill.
+    pub default_minutes: u32,
+    /// Hold quiet banners (songs, downloads…) until the session ends.
+    pub hold_banners: bool,
+    /// Soft chime when a session finishes.
+    pub chime: bool,
+}
+
+impl Default for FocusSettings {
+    fn default() -> Self {
+        Self { default_minutes: 25, hold_banners: true, chime: true }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct ReminderSettings {
+    /// Soft chime with reminder banners.
+    pub chime: bool,
+    /// Hour of the morning a countdown announces "Today: …".
+    pub countdown_hour: u32,
+}
+
+impl Default for ReminderSettings {
+    fn default() -> Self {
+        Self { chime: true, countdown_hour: 9 }
+    }
+}
+
 /// Why loading settings fell back to defaults (shown in the log, not to the user).
 #[derive(Debug)]
 pub enum LoadIssue {
@@ -363,6 +399,8 @@ impl Settings {
         ] {
             *v = (*v).clamp(-60, 60);
         }
+        self.focus.default_minutes = self.focus.default_minutes.clamp(5, 180);
+        self.reminders.countdown_hour = self.reminders.countdown_hour.min(23);
         let p = &mut self.personality;
         p.liveliness = clamp_f32(p.liveliness, 0.5, 1.5, 1.0);
         p.name = p.name.trim().chars().take(32).collect();

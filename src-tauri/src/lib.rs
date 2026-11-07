@@ -25,7 +25,7 @@ use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 use crate::ctx::{AppCtx, Live, Paths};
-use crate::services::{activity, clipboard, media, mood, salah, shelf, system};
+use crate::services::{activity, clipboard, media, mood, reminders, salah, shelf, system, timer};
 
 pub fn run() {
     let paths = Paths::resolve();
@@ -86,6 +86,14 @@ pub fn run() {
             commands::app_info,
             commands::open_data_folder,
             commands::preview_chime,
+            commands::timer_start,
+            commands::timer_pause,
+            commands::timer_resume,
+            commands::timer_stop,
+            commands::timer_add,
+            commands::reminders_list,
+            commands::reminder_add,
+            commands::reminder_delete,
             commands::quit,
         ])
         .setup(move |app| {
@@ -103,6 +111,8 @@ pub fn run() {
             let (clip_s, clip_rx) = clipboard::ClipboardService::channel();
             let (sys_h, sys_rx) = system::SystemHandle::channel();
             let (salah_h, salah_rx) = salah::SalahHandle::channel();
+            let (timer_h, timer_rx) = timer::TimerHandle::channel();
+            let (rem_h, rem_rx) = reminders::RemindersHandle::channel();
 
             let ctx = Arc::new(AppCtx {
                 app: handle.clone(),
@@ -118,6 +128,8 @@ pub fn run() {
                 shelf: Default::default(),
                 system: sys_h,
                 salah: salah_h,
+                timer: timer_h,
+                reminders: rem_h,
             });
             ctx::install(ctx.clone());
             app.manage(ctx.clone());
@@ -129,6 +141,8 @@ pub fn run() {
             clipboard::start(ctx.clone(), clip_rx);
             system::start(ctx.clone(), sys_rx);
             salah::start(ctx.clone(), salah_rx);
+            timer::start(ctx.clone(), timer_rx);
+            reminders::start(ctx.clone(), rem_rx);
             services::ashley::start(ctx.clone());
             win::msgloop::start();
             overlay::start_cursor_watch(ctx.clone());

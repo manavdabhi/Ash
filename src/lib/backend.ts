@@ -7,8 +7,10 @@ import type { CityResult } from "@/bindings/CityResult";
 import type { ClearScope } from "@/bindings/ClearScope";
 import type { ClipItem } from "@/bindings/ClipItem";
 import type { MediaAction } from "@/bindings/MediaAction";
+import type { NewReminder } from "@/bindings/NewReminder";
 import type { Prayer } from "@/bindings/Prayer";
 import type { Rect } from "@/bindings/Rect";
+import type { Reminder } from "@/bindings/Reminder";
 import type { SalahHistoryDay } from "@/bindings/SalahHistoryDay";
 import type { Settings } from "@/bindings/Settings";
 import type { ShelfItem } from "@/bindings/ShelfItem";
@@ -87,6 +89,8 @@ export const EV = {
   shelf: "ash://shelf",
   drop: "ash://drop",
   settings: "ash://settings",
+  timer: "ash://timer",
+  reminders: "ash://reminders",
 } as const;
 
 export interface AppInfo {
@@ -128,5 +132,13 @@ export const api = {
   appInfo: () => call<AppInfo>("app_info"),
   openDataFolder: () => call<void>("open_data_folder"),
   previewChime: () => call<void>("preview_chime"),
+  timerStart: (minutes: number, label?: string) => call<void>("timer_start", { minutes, label: label ?? null }),
+  timerPause: () => call<void>("timer_pause"),
+  timerResume: () => call<void>("timer_resume"),
+  timerStop: () => call<void>("timer_stop"),
+  timerAdd: (minutes: number) => call<void>("timer_add", { minutes }),
+  remindersList: () => call<Reminder[]>("reminders_list"),
+  reminderAdd: (reminder: NewReminder) => call<Reminder>("reminder_add", { reminder }),
+  reminderDelete: (id: number) => call<void>("reminder_delete", { id }),
   quit: () => call<void>("quit"),
 };

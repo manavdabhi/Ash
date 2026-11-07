@@ -13,10 +13,12 @@ import { MediaCard } from "../modules/MediaCard";
 import { SalahCard } from "../modules/SalahCard";
 import { ShelfCard } from "../modules/ShelfCard";
 import { SystemCard } from "../modules/SystemCard";
+import { TodayCard } from "../modules/TodayCard";
 import { Dock, MODULE_META } from "./Dock";
 import { useCardSubtitle } from "./useCardSubtitle";
 
 const VIEWS: Record<ModuleId, () => React.ReactElement> = {
+  today: TodayCard,
   activity: ActivityCard,
   media: MediaCard,
   shelf: ShelfCard,

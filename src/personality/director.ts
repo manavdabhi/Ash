@@ -24,7 +24,6 @@ const COOLDOWN: Partial<Record<ReactionName, number>> = {
   startled: 45000,
   annoyed: 4000,
   shy: 25000,
-  giggle: 3000,
   wakeUp: 15000,
   musicStart: 30000,
   charge: 10000,
@@ -34,7 +33,6 @@ const lastPlayed = new Map<ReactionName, number>();
 /** A reaction can't be cut short by a less important one. */
 const PRIORITY: Record<ReactionName, number> = {
   pet: 1,
-  giggle: 2,
   musicStart: 2,
   shy: 2,
   yawn: 2,
@@ -57,7 +55,7 @@ let playSeq = 0;
 const log: ReactionName[] = [];
 
 /** Gesture-driven reactions need "playful" on; event reactions don't. */
-const PLAYFUL: ReactionName[] = ["pet", "love", "dizzy", "startled", "annoyed", "shy", "squeeze", "release", "giggle"];
+const PLAYFUL: ReactionName[] = ["pet", "love", "dizzy", "startled", "annoyed", "shy", "squeeze", "release"];
 
 const FX_FOR: Partial<Record<ReactionName, FxName>> = {
   pet: "squish",
@@ -67,7 +65,6 @@ const FX_FOR: Partial<Record<ReactionName, FxName>> = {
   annoyed: "headshake",
   squeeze: "squeeze",
   release: "unsqueeze",
-  giggle: "jiggle",
   yawn: "stretchY",
   wakeUp: "stretchX",
   gulp: "squish",
@@ -165,7 +162,7 @@ function onCursor(cursor: { x: number; y: number } | null, inside: boolean) {
   }
 }
 
-// ───────────── press & hold (squeeze), scroll (look / giggle) ─────────────
+// ───────────── press & hold (squeeze), scroll (glance) ─────────────
 
 let pressing = false;
 let squeezing = false;
@@ -201,29 +198,19 @@ export function consumeSuppressedClick(): boolean {
   return s;
 }
 
-let wheelLook = { x: 0, y: 0 };
+let wheelLookY = 0;
 let wheelReset: number | undefined;
-const wheelTimes: number[] = [];
 
-export function onWheel(dx: number, dy: number) {
-  if (!engine || !playfulMode() || !(settings()?.personality.playful ?? true)) return;
-  wheelLook = {
-    x: Math.max(-0.8, Math.min(0.8, wheelLook.x + Math.sign(dx) * 0.25)),
-    y: Math.max(-0.8, Math.min(0.8, wheelLook.y + Math.sign(dy) * 0.25)),
-  };
-  engine.setGaze(wheelLook.x, wheelLook.y);
+/** Scrolling on the pill sets the focus timer; the eyes glance up/down with it. */
+export function glanceWithWheel(dy: number) {
+  if (!engine || !playfulMode()) return;
+  wheelLookY = Math.max(-0.8, Math.min(0.8, wheelLookY + Math.sign(dy) * 0.25));
+  engine.setGaze(0, wheelLookY);
   window.clearTimeout(wheelReset);
   wheelReset = window.setTimeout(() => {
-    wheelLook = { x: 0, y: 0 };
+    wheelLookY = 0;
     engine?.setGaze(0, 0);
   }, 900);
-  const now = Date.now();
-  wheelTimes.push(now);
-  while (wheelTimes.length && now - wheelTimes[0] > 1200) wheelTimes.shift();
-  if (wheelTimes.length >= 10) {
-    wheelTimes.length = 0;
-    react("giggle");
-  }
 }
 
 // ───────────── ambient (time of day, tiredness) ─────────────
@@ -342,6 +329,11 @@ export function startPersonality(opts: { banner: (b: Banner) => void }) {
     if (s.system.battery?.plugged && prev.system.battery && !prev.system.battery.plugged) react("charge");
     if (s.salah && prev.salah && s.salah.date === prev.salah.date && s.salah.prayedCount > prev.salah.prayedCount) {
       react("bloom");
+    }
+    // A focus session ran to the end (not stopped early): a proud little bloom.
+    if (prev.timer.active && !s.timer.active && s.timer.sessionsToday > prev.timer.sessionsToday) {
+      const ranOut = prev.timer.endsAt - Date.now() < 5000;
+      if (ranOut) react("bloom");
     }
     if (
       s.settings !== prev.settings ||

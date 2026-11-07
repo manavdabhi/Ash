@@ -5,8 +5,8 @@ import { create } from "zustand";
 import type { Banner } from "@/bindings/Banner";
 
 export type Mode = "collapsed" | "hover" | "expanded" | "banner" | "catch";
-export type ModuleId = "activity" | "media" | "shelf" | "salah" | "system";
-export const MODULES: ModuleId[] = ["activity", "media", "shelf", "salah", "system"];
+export type ModuleId = "today" | "activity" | "media" | "shelf" | "salah" | "system";
+export const MODULES: ModuleId[] = ["today", "activity", "media", "shelf", "salah", "system"];
 
 export interface ShownBanner extends Banner {
   id: number;
@@ -26,17 +26,20 @@ export interface UiState {
   banner: ShownBanner | null;
   /** Something is being dragged over the pill. */
   drag: { kinds: string[]; caught: number } | null;
+  /** Minutes being chosen by scrolling on the pill (null = not choosing). */
+  timerDraft: number | null;
   set: (patch: Partial<UiState>) => void;
 }
 
 export const useUi = create<UiState>((set) => ({
   mode: "collapsed",
-  module: "activity",
+  module: "today",
   direction: 1,
   shelfTab: "shelf",
   inside: false,
   cursor: null,
   banner: null,
   drag: null,
+  timerDraft: null,
   set: (patch) => set(patch),
 }));

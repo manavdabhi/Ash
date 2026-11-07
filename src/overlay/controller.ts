@@ -10,7 +10,7 @@ import { api, EV, on } from "@/lib/backend";
 import { useData } from "@/store/data";
 import { MODULES, useUi, type Mode, type ModuleId } from "@/store/ui";
 import { startPersonality } from "@/personality/director";
-import { dequeue, enqueue, type Queued } from "./banners";
+import { breaksFocus, dequeue, enqueue, type Queued } from "./banners";
 import { catchRect, hitRect, sizeFor } from "./layout";
 
 const HOVER_INTENT_MS = 80;
@@ -18,6 +18,8 @@ const LEAVE_DELAY_MS = 400;
 const BANNER_GAP_MS = 380;
 
 let queue: Queued[] = [];
+/** Quiet banners held back during a focus session (latest per key). */
+let held: Queued[] = [];
 let hoverTimer: number | undefined;
 let leaveTimer: number | undefined;
 let bannerTimer: number | undefined;
@@ -73,11 +75,61 @@ export function stepModule(delta: 1 | -1) {
   setUi({ module: MODULES[next], direction: delta });
 }
 
-/** Click on the pill (any compact state) opens the card. */
+/** Click on the pill (any compact state) opens the card, or starts a drafted timer. */
 export function onPillClick() {
-  const { mode, banner } = ui();
+  const { mode, banner, timerDraft } = ui();
   if (mode === "expanded" || mode === "catch") return;
+  if (timerDraft !== null) {
+    commitDraft();
+    return;
+  }
   expand(banner ? moduleForBanner(banner) : undefined);
+}
+
+// ───────────── focus timer: scroll on the pill to set minutes ─────────────
+
+const STEP_MIN = 5;
+let draftTimer: number | undefined;
+let wheelAcc = 0;
+let lastAdjust = 0;
+
+function focusActive() {
+  const t = useData.getState().timer;
+  return t.active;
+}
+
+function commitDraft() {
+  window.clearTimeout(draftTimer);
+  const minutes = ui().timerDraft;
+  setUi({ timerDraft: null });
+  if (minutes !== null) api.timerStart(minutes).catch(() => {});
+}
+
+/** Wheel over the compact pill: choose minutes, or adjust a running session. */
+export function onPillWheel(deltaY: number) {
+  // Touchpads send many small deltas; a mouse notch is ~100.
+  wheelAcc += deltaY;
+  if (Math.abs(wheelAcc) < 40) return;
+  const dir = wheelAcc < 0 ? 1 : -1; // scroll up = more time
+  wheelAcc = 0;
+  if (focusActive()) {
+    const now = Date.now();
+    if (now - lastAdjust < 90) return;
+    lastAdjust = now;
+    api.timerAdd(dir * STEP_MIN).catch(() => {});
+    return;
+  }
+  const base = useData.getState().settings?.focus.defaultMinutes ?? 25;
+  const cur = ui().timerDraft;
+  const next = cur === null ? base : cur + dir * STEP_MIN;
+  window.clearTimeout(draftTimer);
+  if (next < STEP_MIN) {
+    setUi({ timerDraft: null });
+    return;
+  }
+  setUi({ timerDraft: Math.min(180, next) });
+  // Stop scrolling for a moment and it starts.
+  draftTimer = window.setTimeout(commitDraft, 1800);
 }
 
 function moduleForBanner(b: Banner): ModuleId | undefined {
@@ -88,8 +140,12 @@ function moduleForBanner(b: Banner): ModuleId | undefined {
     case "salahSoon":
       return "salah";
     case "nudge":
-    case "greeting":
       return "activity";
+    case "greeting":
+    case "reminder":
+    case "countdown":
+    case "focus":
+      return "today";
     case "clipboard":
     case "shelf":
       return "shelf";
@@ -157,9 +213,21 @@ function schedulePump(delay: number) {
   pumpTimer = window.setTimeout(pump, delay);
 }
 
+function holdingBanners() {
+  const { timer, settings } = useData.getState();
+  return timer.active && !timer.paused && (settings?.focus.holdBanners ?? true);
+}
+
 function pump() {
-  const { mode, inside } = ui();
-  if (mode !== "collapsed" || inside || !useData.getState().visible) return;
+  const { mode, inside, timerDraft } = ui();
+  if (mode !== "collapsed" || inside || timerDraft !== null || !useData.getState().visible) return;
+  // During focus, quiet banners wait until the session is over.
+  if (holdingBanners()) {
+    for (const q of queue.filter((q) => !breaksFocus(q.banner))) {
+      held = held.filter((h) => h.banner.key !== q.banner.key).concat(q).slice(-5);
+    }
+    queue = queue.filter((q) => breaksFocus(q.banner));
+  }
   const [next, rest] = dequeue(queue, Date.now());
   queue = rest;
   if (!next) return;
@@ -231,10 +299,10 @@ let lastRect = "";
 
 function reportHitRect() {
   const { mode } = ui();
-  const { settings, media } = useData.getState();
+  const { settings, media, timer } = useData.getState();
   const scale = settings?.appearance.pillScale ?? 1;
   const offsetY = settings?.general.offsetY ?? 8;
-  const size = sizeFor(mode, scale, media.playing);
+  const size = sizeFor(mode, scale, media.playing || timer.active);
   const rect = hitRect(size, offsetY);
   const key = JSON.stringify(rect);
   if (key === lastRect) return;
@@ -290,6 +358,8 @@ export function startOverlay() {
     useData.setState({ settings });
     reportHitRect();
   });
+  on(EV.timer, (timer) => useData.setState({ timer: timer as never }));
+  on(EV.reminders, () => useData.setState((s) => ({ remindersVersion: s.remindersVersion + 1 })));
   on(EV.clipboard, () => useData.setState((s) => ({ clipVersion: s.clipVersion + 1 })));
   on(EV.shelf, () => useData.setState((s) => ({ shelfVersion: s.shelfVersion + 1 })));
 
@@ -297,15 +367,24 @@ export function startOverlay() {
     if (s.mode !== prev.mode) reportHitRect();
   });
   useData.subscribe((s, prev) => {
-    if (s.media.playing !== prev.media.playing) reportHitRect();
+    if (s.media.playing !== prev.media.playing || s.timer.active !== prev.timer.active) reportHitRect();
+    // Focus over: let the held banners through (song changes are stale by now).
+    if (prev.timer.active && !s.timer.active && held.length) {
+      const now = Date.now();
+      for (const h of held.filter((h) => h.banner.priority !== "low")) queue = enqueue(queue, h.banner, now);
+      held = [];
+      schedulePump(1200);
+    }
   });
 
   window.addEventListener("keydown", (e) => {
     if (ui().mode !== "expanded") return;
+    // Typing in a field (e.g. adding a reminder) mustn't switch cards.
+    if ((e.target as HTMLElement | null)?.closest?.("input, textarea")) return;
     if (e.key === "Escape") collapse();
     else if (e.key === "ArrowRight") stepModule(1);
     else if (e.key === "ArrowLeft") stepModule(-1);
-    else if (/^[1-5]$/.test(e.key)) showModule(MODULES[Number(e.key) - 1]);
+    else if (/^[1-6]$/.test(e.key)) showModule(MODULES[Number(e.key) - 1]);
   });
   window.addEventListener("blur", () => {
     // In Tauri the focus event from Rust handles this; in a browser preview, use blur.

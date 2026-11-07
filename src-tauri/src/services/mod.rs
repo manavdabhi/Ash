@@ -9,9 +9,11 @@ pub mod ashley;
 pub mod clipboard;
 pub mod media;
 pub mod mood;
+pub mod reminders;
 pub mod salah;
 pub mod shelf;
 pub mod system;
+pub mod timer;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 

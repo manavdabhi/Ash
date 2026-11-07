@@ -7,17 +7,19 @@
 //   __ash.drop("enter" | "drop" | "leave")
 //   __ash.media(true | false)        // play / stop the demo track
 //   __ashReact("pet" | "love" | "dizzy" | "startled" | "annoyed" | "shy" | "squeeze" | "release"
-//              | "giggle" | "yawn" | "wakeUp" | "boot" | "gulp" | "bloom" | "charge" | "musicStart" | "greet")
+//              | "yawn" | "wakeUp" | "boot" | "gulp" | "bloom" | "charge" | "musicStart" | "greet")
 
 import type { Banner } from "@/bindings/Banner";
 import type { ClipItem } from "@/bindings/ClipItem";
 import type { MediaState } from "@/bindings/MediaState";
 import type { Mood } from "@/bindings/Mood";
 import type { Rect } from "@/bindings/Rect";
+import type { Reminder } from "@/bindings/Reminder";
 import type { SalahDay } from "@/bindings/SalahDay";
 import type { Settings } from "@/bindings/Settings";
 import type { ShelfItem } from "@/bindings/ShelfItem";
 import type { Snapshot } from "@/bindings/Snapshot";
+import type { TimerState } from "@/bindings/TimerState";
 
 type Listener = (payload: unknown) => void;
 
@@ -80,6 +82,8 @@ const defaultSettings: Settings = {
   system: { batteryBanners: true, networkBanners: true, downloadBanners: true, diskWarning: true, mediaBanners: true, clipboardFileBanners: true },
   ashley: { enabled: true, port: 47653 },
   personality: { name: "Zain", playful: true, greet: true, ambient: true, vibeToMusic: true, liveliness: 1 },
+  focus: { defaultMinutes: 25, holdBanners: true, chime: true },
+  reminders: { chime: true, countdownHour: 9 },
 };
 
 function todayAt(h: number, m: number): number {
@@ -150,6 +154,47 @@ export function createMockBackend() {
     { id: 4, kind: "text", name: "Shopping: dates, milk, bread", path: null, text: "Shopping: dates, milk, bread", thumb: null, size: null, exists: true, createdAt: Date.now() - 400_000 },
   ];
 
+  // ── focus timer
+  let timer: TimerState = {
+    active: false,
+    paused: false,
+    label: "",
+    startedAt: 0,
+    endsAt: 0,
+    totalMs: 0,
+    remainingMs: 0,
+    focusTodaySecs: 50 * 60,
+    sessionsToday: 2,
+  };
+  let timerEnd: number | undefined;
+  const pushTimer = () => emit("ash://timer", { ...timer });
+  const armTimer = () => {
+    window.clearTimeout(timerEnd);
+    if (timer.active && !timer.paused) {
+      timerEnd = window.setTimeout(() => {
+        timer = { ...timer, active: false, focusTodaySecs: timer.focusTodaySecs + timer.totalMs / 1000, sessionsToday: timer.sessionsToday + 1 };
+        pushTimer();
+        emit("ash://mood", "happy");
+        emit("ash://banner", { key: "focus", kind: "focus", title: "Focus done", subtitle: `${Math.round(timer.totalMs / 60000)} min of focus — nice work`, image: null, accent: null, priority: "high", durationMs: 5500 });
+        window.setTimeout(() => emit("ash://mood", "calm"), 2600);
+      }, Math.max(0, timer.endsAt - Date.now()));
+    }
+    emit("ash://mood", timer.active && !timer.paused ? "focused" : "calm");
+  };
+
+  // ── reminders & countdowns
+  const midnight = (days: number) => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days).getTime();
+  };
+  let reminderSeq = 10;
+  let reminders: Reminder[] = [
+    { id: 1, kind: "reminder", title: "Drink water", dueAt: Date.now() + 18 * 60_000, repeat: "none", done: false },
+    { id: 2, kind: "reminder", title: "Call Ammi", dueAt: Date.now() + 3 * 3_600_000, repeat: "none", done: false },
+    { id: 3, kind: "countdown", title: "Exam", dueAt: midnight(13), repeat: "none", done: false },
+    { id: 4, kind: "countdown", title: "Ali's birthday", dueAt: midnight(40), repeat: "yearly", done: false },
+  ];
+
   const snapshot = (): Snapshot => ({
     settings,
     mood: "calm",
@@ -166,6 +211,7 @@ export function createMockBackend() {
     },
     system: { battery: { percent: 76, charging: true, plugged: true, minutesLeft: null }, network: { online: true, connected: true, wifi: true }, disk: { drive: "C:", freeBytes: 121e9, totalBytes: 476e9 } },
     salah: salah(),
+    timer,
     visible: true,
     version: "0.1.0-preview",
   });
@@ -307,6 +353,52 @@ export function createMockBackend() {
           settings = a.settings;
           emit("ash://settings", settings);
           return settings as T;
+        case "timer_start": {
+          const total = (a.minutes as number) * 60_000;
+          const now = Date.now();
+          timer = { ...timer, active: true, paused: false, label: (a.label as string) || "Focus", startedAt: now, endsAt: now + total, totalMs: total, remainingMs: total };
+          armTimer();
+          pushTimer();
+          return undefined as T;
+        }
+        case "timer_pause":
+          timer = { ...timer, paused: true, remainingMs: Math.max(0, timer.endsAt - Date.now()) };
+          armTimer();
+          pushTimer();
+          return undefined as T;
+        case "timer_resume":
+          timer = { ...timer, paused: false, endsAt: Date.now() + timer.remainingMs };
+          armTimer();
+          pushTimer();
+          return undefined as T;
+        case "timer_stop":
+          timer = { ...timer, active: false, paused: false };
+          armTimer();
+          pushTimer();
+          return undefined as T;
+        case "timer_add": {
+          const delta = (a.minutes as number) * 60_000;
+          const ref = timer.paused ? timer.endsAt - timer.remainingMs : Date.now();
+          const remaining = Math.max(60_000, timer.endsAt - ref + delta);
+          const change = remaining - (timer.endsAt - ref);
+          timer = { ...timer, endsAt: timer.endsAt + change, totalMs: timer.totalMs + change, remainingMs: timer.paused ? remaining : timer.remainingMs };
+          armTimer();
+          pushTimer();
+          return undefined as T;
+        }
+        case "reminders_list":
+          return [...reminders].sort((x, y) => x.dueAt - y.dueAt) as T;
+        case "reminder_add": {
+          const r = a.reminder as unknown as Omit<Reminder, "id" | "done">;
+          const saved: Reminder = { ...r, id: ++reminderSeq, done: false };
+          reminders = [...reminders, saved];
+          emit("ash://reminders", null);
+          return saved as T;
+        }
+        case "reminder_delete":
+          reminders = reminders.filter((r) => r.id !== a.id);
+          emit("ash://reminders", null);
+          return undefined as T;
         case "app_info":
           return { version: "0.1.0-preview", dataDir: "C:\\Users\\Zain\\AppData\\Roaming\\Ash", ashleyPort: 47653, trackingPaused: false } as T;
         default:

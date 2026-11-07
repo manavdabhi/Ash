@@ -9,6 +9,7 @@ import type { SalahDay } from "@/bindings/SalahDay";
 import type { Settings } from "@/bindings/Settings";
 import type { Snapshot } from "@/bindings/Snapshot";
 import type { SystemState } from "@/bindings/SystemState";
+import type { TimerState } from "@/bindings/TimerState";
 
 export interface DataState {
   ready: boolean;
@@ -20,11 +21,13 @@ export interface DataState {
   system: SystemState;
   resources: ResourceSample | null;
   salah: SalahDay | null;
+  timer: TimerState;
   /** False while a fullscreen app hides Ash. */
   visible: boolean;
   /** Bumped when clipboard / shelf contents change (lists refetch). */
   clipVersion: number;
   shelfVersion: number;
+  remindersVersion: number;
   applySnapshot: (s: Snapshot) => void;
 }
 
@@ -57,6 +60,18 @@ export const emptyActivity: ActivityNow = {
   sampledAt: 0,
 };
 
+export const emptyTimer: TimerState = {
+  active: false,
+  paused: false,
+  label: "",
+  startedAt: 0,
+  endsAt: 0,
+  totalMs: 0,
+  remainingMs: 0,
+  focusTodaySecs: 0,
+  sessionsToday: 0,
+};
+
 export const useData = create<DataState>((set) => ({
   ready: false,
   version: "",
@@ -67,9 +82,11 @@ export const useData = create<DataState>((set) => ({
   system: { battery: null, network: { online: true, connected: true, wifi: false }, disk: null },
   resources: null,
   salah: null,
+  timer: emptyTimer,
   visible: true,
   clipVersion: 0,
   shelfVersion: 0,
+  remindersVersion: 0,
   applySnapshot: (s) =>
     set({
       ready: true,
@@ -80,6 +97,7 @@ export const useData = create<DataState>((set) => ({
       activity: s.activity,
       system: s.system,
       salah: s.salah,
+      timer: s.timer,
       visible: s.visible,
     }),
 }));

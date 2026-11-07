@@ -5,8 +5,9 @@ import type { Mood } from "./Mood";
 import type { SalahDay } from "./SalahDay";
 import type { Settings } from "./Settings";
 import type { SystemState } from "./SystemState";
+import type { TimerState } from "./TimerState";
 
 /**
  * Everything the overlay needs to render immediately after it loads.
  */
-export type Snapshot = { settings: Settings, mood: Mood, media: MediaState, activity: ActivityNow, system: SystemState, salah: SalahDay | null, visible: boolean, version: string, };
+export type Snapshot = { settings: Settings, mood: Mood, media: MediaState, activity: ActivityNow, system: SystemState, salah: SalahDay | null, timer: TimerState, visible: boolean, version: string, };

@@ -12,7 +12,8 @@ A quiet, alive pill at the top centre of your screen. Two glowing eyes that blin
 |---|---|
 | Idle | Small pill, two eyes that blink every 3–7 s and glance around. A tiny equaliser while music plays. |
 | Hover | Springs wider, light sweeps across, eyes follow the cursor, a live line shows the song or app + focus time. |
-| Click / **F3** | Morphs into the card: **Activity · Media · Shelf · Salah · System**. Esc or click outside to close. |
+| Click / **F3** | Morphs into the card: **Today · Activity · Media · Shelf · Salah · System**. Esc or click outside to close. |
+| Scroll on it | Sets a focus timer (scroll to choose minutes, click or wait to start). |
 | Live Activities | Song change, salah time, battery, Wi-Fi, downloads, files copied, break nudge: one at a time, 3–5 s. |
 | Drag onto it | Opens wide to catch files, links, text or images onto the shelf. |
 | Right-click | Settings. |
@@ -111,7 +112,6 @@ Ash reacts to you. Each reaction is just the eyes and the pill moving, and each 
 | Shake the cursor near it | `>_<` and a little head-shake |
 | Rest the cursor on it | Looks away, blushing, then peeks back |
 | Press and hold the pill | Squeezed `>_<`; let go and it bounces back (a squeeze never opens the card) |
-| Scroll on the pill | Its eyes follow the scroll; scroll a lot and it giggles |
 
 It also has moments of its own:
 - Eyes open slowly when Windows starts, and it looks around.
@@ -126,6 +126,30 @@ The glow follows the time of day (dawn lilac, golden hour, deep night violet), u
 Settings → **Personality** turns each of these on or off, sets your name and how lively Ash is. Reduce motion (Settings → Appearance) keeps the expressions but drops the bouncing.
 
 In the browser preview, `__ashReact("love" | "dizzy" | "shy" | "yawn" | "bloom" | …)` plays any reaction by hand.
+
+---
+
+## Today, focus timer, reminders
+
+**Today** is the first card: the date and Hijri date, the next prayer, screen time and focus time so far, battery, the focus timer, and your reminders and countdowns.
+
+**Focus timer.**
+- Hover over the pill and scroll up to choose minutes (it starts at 25 and moves in 5-minute steps). Click, or just stop scrolling, to start.
+- The compact pill shows a small ring and the minutes left. Scroll on it to add or remove 5 minutes. Pause and stop are in the Today card.
+- While it runs, the eyes look focused. Quiet banners (songs, downloads, nudges) wait until you're done; prayer times, reminders and battery alerts still come through.
+- At the end: a soft chime, a happy face and "Focus done". Every session is recorded locally.
+
+**Reminders & countdowns.** Type them into the Today card. Plain rules (no AI) understand phrases like:
+
+| You type | Ash makes |
+|---|---|
+| `call Ammi at 6pm` | a reminder today at 6:00 PM (a bare `at 6` means the evening) |
+| `drink water in 20 min`, `stand up in an hour` | a reminder that many minutes from now |
+| `stretch every day at 11am`, `jummah prep friday 12:30pm` | a daily or weekday reminder |
+| `exam on 20 Nov`, `trip Dec 3rd`, `results 15/12` | a countdown ("in 13 days"); on the day: "Today: Exam" at 9 AM |
+| `Ali's birthday 3 March yearly` | a countdown that comes back every year |
+
+A preview under the box shows what Ash understood before you press Enter. If the PC was off when a reminder was due, it shows "Missed at 6:00 PM" the next time Ash runs. Settings → **Focus & reminders** has the default minutes, banner holding, chimes and the countdown hour.
 
 ---
 
@@ -171,13 +195,15 @@ crates/ash-core/     Everything that doesn't need Windows; unit-tested on any OS
   db/                SQLite: migrations + one file per feature
   mood.rs            rule-based mood engine (priorities, pulses, Ashley states)
   activity.rs        screen-time sessions, focus, idle, break nudge
+  focus.rs           focus-timer state machine
+  reminders.rs       reminder/countdown scheduling (repeats, missed, "Today: …")
   salah/             Rust port of the Adhan prayer-time algorithm
   cities.rs          offline city search (data/cities.tsv)
   clipboard.rs  imaging.rs  ashley.rs  types.rs (IPC types → src/bindings/*.ts)
 src-tauri/src/
   lib.rs             startup: plugins, services, windows
   overlay.rs         the overlay window, DPI placement, click-through cursor watch
-  services/          one per feature: mood, activity, media, clipboard, shelf, system, salah, ashley
+  services/          one per feature: mood, activity, media, clipboard, shelf, system, salah, timer, reminders, ashley
   win/               Win32/WinRT wrappers: msgloop (event thread), foreground, smtc,
                      clipboard, drop (OLE drop target), icons, power, network, resources, sound
   commands.rs  events.rs  hotkey.rs  tray.rs  settings_window.rs
@@ -185,6 +211,7 @@ src/
   overlay/           controller (hover intent, banners queue, catch, hit area), layout
   components/        Pill, PillFx (body language + particles), eyes/ (engine, renderer, reactions, moods), card/, modules/
   personality/       gesture recognizer, time-of-day ambient, the director that picks reactions
+  today/             reminder phrase parser
   settings/          settings window
   lib/               typed backend bridge (+ demo backend for browser previews)
 ```
@@ -199,7 +226,7 @@ src/
 
 ```powershell
 cargo test -p ash-core      # core unit tests, incl. prayer times vs adhan-js (2,766 days, to the second)
-npm test                    # UI logic (banner queue, gesture recognizer, time-of-day phases)
+npm test                    # UI logic (banner queue, gestures, time-of-day phases, reminder phrases)
 npm run typecheck
 npm run dev                 # UI in a normal browser with a demo backend: http://127.0.0.1:1420
 ```

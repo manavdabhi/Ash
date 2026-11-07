@@ -7,13 +7,13 @@ use std::sync::{Arc, OnceLock};
 
 use ash_core::db::Db;
 use ash_core::mood::Mood;
-use ash_core::types::{ActivityNow, MediaState, SalahDay, Snapshot, SystemState};
+use ash_core::types::{ActivityNow, MediaState, SalahDay, Snapshot, SystemState, TimerState};
 use ash_core::Settings;
 use parking_lot::{Mutex, RwLock};
 use tauri::AppHandle;
 
 use crate::overlay::OverlayState;
-use crate::services::{activity, clipboard, media, mood, salah, shelf, system};
+use crate::services::{activity, clipboard, media, mood, reminders, salah, shelf, system, timer};
 
 /// Where Ash keeps its files: `%APPDATA%\Ash\…`.
 #[derive(Debug, Clone)]
@@ -61,6 +61,7 @@ pub struct Live {
     pub activity: ActivityNow,
     pub system: SystemState,
     pub salah: Option<SalahDay>,
+    pub timer: TimerState,
 }
 
 pub struct AppCtx {
@@ -77,6 +78,8 @@ pub struct AppCtx {
     pub shelf: shelf::ShelfService,
     pub system: system::SystemHandle,
     pub salah: salah::SalahHandle,
+    pub timer: timer::TimerHandle,
+    pub reminders: reminders::RemindersHandle,
 }
 
 static CTX: OnceLock<Arc<AppCtx>> = OnceLock::new();
@@ -105,6 +108,7 @@ impl AppCtx {
             activity: live.activity,
             system: live.system,
             salah: live.salah,
+            timer: live.timer,
             visible: self.overlay.is_visible(),
             version: env!("CARGO_PKG_VERSION").to_string(),
         }

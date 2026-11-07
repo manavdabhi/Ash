@@ -8,9 +8,9 @@ import { api } from "@/lib/backend";
 import { mixHex, rgba } from "@/lib/format";
 import * as springs from "@/lib/springs";
 import { sizeFor, type Size } from "@/overlay/layout";
-import { onPillClick } from "@/overlay/controller";
+import { onPillClick, onPillWheel } from "@/overlay/controller";
 import { PHASES } from "@/personality/ambient";
-import { consumeSuppressedClick, onPressEnd, onPressStart, onWheel } from "@/personality/director";
+import { consumeSuppressedClick, glanceWithWheel, onPressEnd, onPressStart } from "@/personality/director";
 import { usePersonality } from "@/personality/store";
 import { useData } from "@/store/data";
 import { useUi, type Mode } from "@/store/ui";
@@ -21,6 +21,7 @@ import { Equalizer } from "./Equalizer";
 import { Eyes } from "./eyes/Eyes";
 import { HoverLine } from "./HoverLine";
 import { Particles, PillFx } from "./PillFx";
+import { TimerChip } from "./ui/timer";
 
 /** Where the eyes sit (centre point, px from the pill's top-left) and how big. */
 function eyesPlacement(mode: Mode, size: Size, playing: boolean, scale: number) {
@@ -43,6 +44,8 @@ export function Pill() {
   const bannerId = useUi((s) => s.banner?.id ?? 0);
   const settings = useData((s) => s.settings);
   const playing = useData((s) => s.media.playing);
+  const timerActive = useData((s) => s.timer.active);
+  const wide = playing || timerActive;
   const accent = useData((s) => s.media.accent);
   const bannerAccent = useUi((s) => s.banner?.accent ?? null);
   const visible = useData((s) => s.visible);
@@ -55,7 +58,7 @@ export function Pill() {
   const glowIntensity = settings?.appearance.glowIntensity ?? 1;
   const glass = settings?.appearance.glassOpacity ?? 0.92;
 
-  const size = sizeFor(mode, scale, playing);
+  const size = sizeFor(mode, scale, wide);
   const transition = reduce
     ? springs.reduced
     : mode === "collapsed"
@@ -80,7 +83,7 @@ export function Pill() {
     ["--ash-glass" as string]: glass,
   };
 
-  const eyes = eyesPlacement(mode, size, playing, scale);
+  const eyes = eyesPlacement(mode, size, wide, scale);
   const pillRef = useRef<HTMLDivElement>(null);
   const vibing = vibeSetting && playing && !reduce && (mode === "collapsed" || mode === "hover");
 
@@ -92,7 +95,10 @@ export function Pill() {
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       const m = useUi.getState().mode;
-      if (m !== "expanded" && m !== "catch") onWheel(e.deltaX, e.deltaY);
+      if (m !== "expanded" && m !== "catch") {
+        onPillWheel(e.deltaY);
+        glanceWithWheel(e.deltaY);
+      }
     };
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);
@@ -148,7 +154,8 @@ export function Pill() {
         </motion.div>
 
         <AnimatePresence initial={false} mode="popLayout">
-          {mode === "collapsed" && playing && <Equalizer key="eq" />}
+          {mode === "collapsed" && timerActive && <TimerChip key="timer" />}
+          {mode === "collapsed" && playing && !timerActive && <Equalizer key="eq" />}
           {mode === "hover" && <HoverLine key="hover" />}
           {mode === "banner" && <BannerContent key={`banner-${bannerId}`} />}
           {mode === "catch" && <CatchContent key="catch" />}

@@ -12,7 +12,6 @@ export type FxName =
   | "headshake"
   | "squeeze"
   | "unsqueeze"
-  | "jiggle"
   | "stretchY"
   | "stretchX";
 

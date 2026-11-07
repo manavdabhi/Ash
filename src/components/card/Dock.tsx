@@ -1,11 +1,12 @@
-// Bottom icon row: Activity · Media · Shelf · Salah · System.
+// Bottom icon row: Today · Activity · Media · Shelf · Salah · System.
 
-import { Activity, Cpu, Layers, Moon, Music, type LucideIcon } from "lucide-react";
+import { Activity, CalendarDays, Cpu, Layers, Moon, Music, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { showModule } from "@/overlay/controller";
 import { MODULES, useUi, type ModuleId } from "@/store/ui";
 
 export const MODULE_META: Record<ModuleId, { label: string; icon: LucideIcon }> = {
+  today: { label: "Today", icon: CalendarDays },
   activity: { label: "Activity", icon: Activity },
   media: { label: "Media", icon: Music },
   shelf: { label: "Shelf", icon: Layers },

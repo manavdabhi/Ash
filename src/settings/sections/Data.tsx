@@ -43,6 +43,9 @@ export function Data() {
         <Row label="Shelf">
           <ConfirmButton label="Clear" onConfirm={() => clear("shelf", "Shelf")} />
         </Row>
+        <Row label="Reminders & focus history">
+          <ConfirmButton label="Clear" onConfirm={() => clear("reminders", "Reminders & focus history")} />
+        </Row>
         <Row label="Prayer record">
           <ConfirmButton label="Clear" onConfirm={() => clear("salah", "Prayer record")} />
         </Row>

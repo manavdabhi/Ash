@@ -1,6 +1,9 @@
 // A Live Activity banner: the pill expands briefly to say something.
 
 import {
+  Bell,
+  CalendarClock,
+  Target,
   BatteryFull,
   BatteryLow,
   BatteryWarning,
@@ -40,6 +43,9 @@ const ICONS: Record<BannerKind, LucideIcon> = {
   nudge: Coffee,
   ashley: Sparkles,
   greeting: Sun,
+  reminder: Bell,
+  countdown: CalendarClock,
+  focus: Target,
   info: Info,
 };
 

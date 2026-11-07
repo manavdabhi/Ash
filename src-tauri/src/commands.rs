@@ -8,14 +8,16 @@ use std::sync::Arc;
 use ash_core::db::ClearScope;
 use ash_core::salah::Prayer;
 use ash_core::types::{
-    ActivityStats, CityResult, ClipItem, MediaAction, Rect, SalahHistoryDay, ShelfItem, Snapshot,
+    ActivityStats, CityResult, ClipItem, MediaAction, NewReminder, Rect, Reminder, SalahHistoryDay, ShelfItem,
+    Snapshot,
 };
 use ash_core::Settings;
 use serde::Serialize;
 use tauri::AppHandle;
 
 use crate::ctx::{self, AppCtx};
-use crate::services::{activity, clipboard, salah, shelf, system};
+use crate::services::timer::TimerCmd;
+use crate::services::{activity, clipboard, reminders, salah, shelf, system};
 use crate::{events, hotkey, overlay, settings_window, tray};
 
 type Res<T> = Result<T, String>;
@@ -244,6 +246,57 @@ pub async fn app_info() -> Res<AppInfo> {
 pub async fn open_data_folder() -> Res<()> {
     let c = ctx()?;
     std::process::Command::new("explorer.exe").arg(&c.paths.root).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+// ───────────── focus timer ─────────────
+
+#[tauri::command]
+pub async fn timer_start(minutes: u32, label: Option<String>) -> Res<()> {
+    ctx()?.timer.send(TimerCmd::Start { minutes, label: label.unwrap_or_default() });
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn timer_pause() -> Res<()> {
+    ctx()?.timer.send(TimerCmd::Pause);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn timer_resume() -> Res<()> {
+    ctx()?.timer.send(TimerCmd::Resume);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn timer_stop() -> Res<()> {
+    ctx()?.timer.send(TimerCmd::Stop);
+    Ok(())
+}
+
+/// Add (or with a negative number, remove) minutes from the running session.
+#[tauri::command]
+pub async fn timer_add(minutes: i32) -> Res<()> {
+    ctx()?.timer.send(TimerCmd::Add(minutes.clamp(-180, 180)));
+    Ok(())
+}
+
+// ───────────── reminders & countdowns ─────────────
+
+#[tauri::command]
+pub async fn reminders_list() -> Res<Vec<Reminder>> {
+    Ok(reminders::list(ctx()?))
+}
+
+#[tauri::command]
+pub async fn reminder_add(reminder: NewReminder) -> Res<Reminder> {
+    reminders::add(ctx()?, reminder)
+}
+
+#[tauri::command]
+pub async fn reminder_delete(id: i64) -> Res<()> {
+    reminders::delete(ctx()?, id);
     Ok(())
 }
 

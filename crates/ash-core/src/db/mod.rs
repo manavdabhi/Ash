@@ -5,6 +5,7 @@
 
 mod activity;
 mod clipboard;
+mod reminders;
 mod salah;
 mod shelf;
 
@@ -79,6 +80,29 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY (date, prayer)
     );
     "#,
+    // v2: reminders/countdowns and focus sessions
+    r#"
+    CREATE TABLE reminders (
+        id         INTEGER PRIMARY KEY,
+        kind       TEXT NOT NULL,            -- reminder | countdown
+        title      TEXT NOT NULL,
+        due_ms     INTEGER NOT NULL,
+        repeat     TEXT NOT NULL DEFAULT 'none',
+        done       INTEGER NOT NULL DEFAULT 0,
+        created_ms INTEGER NOT NULL
+    );
+    CREATE INDEX idx_reminders_due ON reminders(due_ms);
+
+    CREATE TABLE focus_sessions (
+        id         INTEGER PRIMARY KEY,
+        label      TEXT NOT NULL,
+        start_ms   INTEGER NOT NULL,
+        end_ms     INTEGER NOT NULL,
+        planned_ms INTEGER NOT NULL,
+        completed  INTEGER NOT NULL
+    );
+    CREATE INDEX idx_focus_start ON focus_sessions(start_ms);
+    "#,
 ];
 
 impl Db {
@@ -125,6 +149,8 @@ impl Db {
             ("clipboard", "id, kind, text, color, image_path, source_app, created_ms, pinned"),
             ("shelf", "id, kind, name, path, text, size, created_ms"),
             ("prayer_log", "date, prayer, prayed_ms"),
+            ("reminders", "id, kind, title, due_ms, repeat, done, created_ms"),
+            ("focus_sessions", "id, label, start_ms, end_ms, planned_ms, completed"),
         ] {
             let mut stmt = self.conn.prepare(&format!("SELECT {cols} FROM {table}"))?;
             let names: Vec<String> = stmt.column_names().map(|s| s.to_string()).collect();
@@ -176,8 +202,17 @@ impl Db {
             ClearScope::Salah => {
                 self.conn.execute("DELETE FROM prayer_log", [])?;
             }
+            ClearScope::Reminders => {
+                self.conn.execute_batch("DELETE FROM reminders; DELETE FROM focus_sessions;")?;
+            }
             ClearScope::All => {
-                for s in [ClearScope::Activity, ClearScope::Clipboard, ClearScope::Shelf, ClearScope::Salah] {
+                for s in [
+                    ClearScope::Activity,
+                    ClearScope::Clipboard,
+                    ClearScope::Shelf,
+                    ClearScope::Salah,
+                    ClearScope::Reminders,
+                ] {
                     files.extend(self.clear(s)?);
                 }
                 self.conn.execute_batch("VACUUM;")?;
@@ -195,6 +230,7 @@ pub enum ClearScope {
     Clipboard,
     Shelf,
     Salah,
+    Reminders,
     All,
 }
 

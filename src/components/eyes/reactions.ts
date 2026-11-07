@@ -87,16 +87,6 @@ export const reactions = {
     await t.sleep(500);
   },
 
-  /** Tickled with the scroll wheel: a giggle. */
-  giggle: (): ReactionFn => async (e, t) => {
-    e.pose({ ...HAPPY, blush: 0.55 }, POP);
-    for (let i = 0; i < 3; i++) {
-      e.kick("scale", 1.5);
-      if (!(await t.sleep(140))) return;
-    }
-    await t.sleep(600);
-  },
-
   /** Sleepy: a slow yawn. */
   yawn: (): ReactionFn => async (e, t) => {
     e.pose({ open: 0.08, top: 0.15, bottom: 1.1, lookY: -0.2 }, SLOW);

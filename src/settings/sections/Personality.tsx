@@ -10,7 +10,7 @@ export function Personality() {
       <Section title="Play" hint="Ash reacts to the cursor. It's only ever the eyes and the pill moving — no sounds, no popups.">
         <Row
           label="Playful reactions"
-          hint="Stroke the pill to pet it, circle the eyes to make it dizzy, press and hold to squeeze, scroll on it to move its gaze, rest the cursor on it and it gets shy."
+          hint="Stroke the pill to pet it, circle the eyes to make it dizzy, press and hold to squeeze it, rest the cursor on it and it gets shy."
         >
           <Toggle value={p.playful} onChange={(v) => update((x) => void (x.personality.playful = v))} />
         </Row>

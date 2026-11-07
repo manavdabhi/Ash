@@ -47,10 +47,6 @@ function run(name: FxName, v: { x: Mv; y: Mv; rotate: Mv; sx: Mv; sy: Mv }) {
       spring(v.sx, 1, -2, 520, 8);
       spring(v.sy, 1, 3, 520, 8);
       break;
-    case "jiggle":
-      spring(v.rotate, 0, 90, 600, 7);
-      hit(v.sx, 1.05, 1, 600, 10);
-      break;
     case "stretchY":
       spring(v.sy, 1.14, 0, 60, 12);
       spring(v.sx, 0.97, 0, 60, 12);

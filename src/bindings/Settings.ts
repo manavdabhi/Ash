@@ -3,9 +3,11 @@ import type { ActivitySettings } from "./ActivitySettings";
 import type { AppearanceSettings } from "./AppearanceSettings";
 import type { AshleySettings } from "./AshleySettings";
 import type { ClipboardSettings } from "./ClipboardSettings";
+import type { FocusSettings } from "./FocusSettings";
 import type { GeneralSettings } from "./GeneralSettings";
 import type { PersonalitySettings } from "./PersonalitySettings";
+import type { ReminderSettings } from "./ReminderSettings";
 import type { SalahSettings } from "./SalahSettings";
 import type { SystemSettings } from "./SystemSettings";
 
-export type Settings = { general: GeneralSettings, appearance: AppearanceSettings, activity: ActivitySettings, clipboard: ClipboardSettings, salah: SalahSettings, system: SystemSettings, ashley: AshleySettings, personality: PersonalitySettings, };
+export type Settings = { general: GeneralSettings, appearance: AppearanceSettings, activity: ActivitySettings, clipboard: ClipboardSettings, salah: SalahSettings, system: SystemSettings, ashley: AshleySettings, personality: PersonalitySettings, focus: FocusSettings, reminders: ReminderSettings, };
