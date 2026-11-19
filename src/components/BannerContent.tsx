@@ -33,7 +33,8 @@ import {
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import type { BannerKind } from "@/bindings/BannerKind";
-import { content } from "@/lib/springs";
+import { blurIn } from "@/lib/springs";
+import { useData } from "@/store/data";
 import { onBannerAction } from "@/overlay/controller";
 import { isRichBanner } from "@/overlay/layout";
 import { useUi, type ShownBanner } from "@/store/ui";
@@ -123,6 +124,7 @@ function Lead({ banner }: { banner: ShownBanner }) {
 
 export function BannerContent() {
   const banner = useUi((s) => s.banner);
+  const reduce = useData((s) => s.settings?.appearance.reduceMotion ?? false);
   if (!banner) return null;
   const alert = banner.priority === "alert";
   const rich = isRichBanner(banner);
@@ -132,9 +134,7 @@ export function BannerContent() {
     <motion.div
       layout="position"
       className={`banner${alert ? " banner--alert" : ""}${rich ? " banner--rich" : ""} banner--${banner.kind}`}
-      initial={{ opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0, transition: { ...content, delay: 0.06 } }}
-      exit={{ opacity: 0, transition: { duration: 0.1 } }}
+      {...blurIn(reduce, { delay: 0.02, y: 3 })}
     >
       <Lead banner={banner} />
       <div className="banner__text">

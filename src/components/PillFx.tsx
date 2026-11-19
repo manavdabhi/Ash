@@ -55,6 +55,15 @@ function run(name: FxName, v: { x: Mv; y: Mv; rotate: Mv; sx: Mv; sy: Mv }) {
         spring(v.sx, 1, 0, 220, 14);
       }, 1300);
       break;
+    // Pressed: lifts a touch towards you (the reference island's anticipation).
+    case "press":
+      spring(v.sx, 1.035, 0, 900, 40);
+      spring(v.sy, 1.035, 0, 900, 40);
+      break;
+    case "unpress":
+      spring(v.sx, 1, 0, 700, 32);
+      spring(v.sy, 1, 0, 700, 32);
+      break;
     case "stretchX":
       hit(v.sx, 1.1, 1, 300, 9);
       hit(v.sy, 0.94, 1, 300, 9);

@@ -5,7 +5,7 @@ import { MessageCircle } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { duration } from "@/lib/format";
-import { content } from "@/lib/springs";
+import { blurIn } from "@/lib/springs";
 import { useData } from "@/store/data";
 import { useUi } from "@/store/ui";
 import { fmtRemaining, TimerRing, useTimerRemaining } from "./ui/timer";
@@ -47,6 +47,7 @@ export function HoverLine() {
   const draft = useUi((s) => s.timerDraft);
   const icon = useAppIcon(activity.app?.id ?? null);
   const unread = useData((s) => s.unread);
+  const reduce = useData((s) => s.settings?.appearance.reduceMotion ?? false);
 
   let body: React.ReactNode;
   if (draft !== null) {
@@ -86,9 +87,7 @@ export function HoverLine() {
     <motion.div
       layout="position"
       className="line"
-      initial={{ opacity: 0, x: -6 }}
-      animate={{ opacity: 1, x: 0, transition: { ...content, delay: 0.05 } }}
-      exit={{ opacity: 0, transition: { duration: 0.08 } }}
+      {...blurIn(reduce, { delay: 0.03, x: -5, scale: 0.98, blur: 4 })}
     >
       {body}
       {unread > 0 && draft === null ? (

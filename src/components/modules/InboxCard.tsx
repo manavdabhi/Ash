@@ -3,12 +3,14 @@
 
 import { Copy, ExternalLink, Inbox, KeyRound, PhoneMissed, Phone, Trash2, Video, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { NotifItem } from "@/bindings/NotifItem";
 import type { NotifStatus } from "@/bindings/NotifStatus";
 import { api } from "@/lib/backend";
 import { ago } from "@/lib/format";
+import { cardHeightFor } from "@/overlay/layout";
 import { useData } from "@/store/data";
+import { useUi } from "@/store/ui";
 import { AppBadge } from "../ui/AppBadge";
 
 function spaced(code: string) {
@@ -122,6 +124,22 @@ export function InboxCard() {
   const [items, setItems] = useState<NotifItem[] | null>(null);
   const [status, setStatus] = useState<NotifStatus | null>(null);
   const [now, setNow] = useState(Date.now());
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // The card grows with the conversations (up to four rows, then it scrolls).
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    // Measure the rows themselves (scrollHeight never drops below the box).
+    const rows = list ? Array.from(list.children) as HTMLElement[] : [];
+    const content =
+      items && items.length > 0 && rows.length > 0
+        ? Math.max(...rows.map((r) => r.offsetTop + r.offsetHeight)) - (list?.offsetTop ?? 0)
+        : 120;
+    const h = cardHeightFor(Math.min(212, Math.max(120, content + 4)));
+    if (useUi.getState().cardHeights.inbox !== h) {
+      useUi.setState((st) => ({ cardHeights: { ...st.cardHeights, inbox: h } }));
+    }
+  }, [items]);
 
   useEffect(() => {
     let alive = true;
@@ -164,7 +182,7 @@ export function InboxCard() {
   }
   return (
     <div className="inbox">
-      <div className="inbox__list">
+      <div className="inbox__list" ref={listRef}>
         <AnimatePresence initial={false}>
           {items.map((it) => (
             <Row key={it.id} item={it} now={now} />

@@ -266,7 +266,14 @@ src/
 
 **Click-through.** The overlay is a fixed 800×480 transparent window, so it never resizes mid-animation. A cursor-watch thread polls the cursor (~120 Hz near the pill, ~16 Hz far away) and switches mouse capture on only inside the area the UI reports.
 
-**Motion.** The pill is one element morphing size and corner radius with Motion's transform-based layout springs. The eyes are a small canvas drawn from spring-driven parameters (openness, lid shape, tilt, gaze, glow). That lets a mood morph round → flat lid → ^ ^, and nothing is redrawn at rest.
+**Motion.** The pill is one element morphing size and corner radius with Motion's transform-based layout springs, tuned against a frame-by-frame reading of a reference island UI:
+- The shape reaches ~90 % of its new size in ~75 ms and settles by ~170 ms with about 1 % overshoot (`src/lib/springs.ts`). Collapsing is firmer, with no bounce.
+- Content fades in from a soft blur *while* the shape is still growing, then the filter is removed so text stays crisp at rest. With Reduce motion it's a plain quick fade.
+- Each card has its own size (Media and System are compact, the Inbox grows with its conversations). Switching fades the old card out in ~70 ms, the island resizes, and the new card blurs in.
+- Pressing the pill lifts and dims it for a beat before it opens.
+- A wash of colour sits behind the content: the album art on the Media card and while hovering with music on, and the app's colour on message banners.
+
+The eyes are a small canvas drawn from spring-driven parameters (openness, lid shape, tilt, gaze, glow), stepped by real frame time, so they run at the screen's full refresh rate (e.g. 144 Hz). That lets a mood morph round → flat lid → ^ ^, and nothing is redrawn at rest.
 
 ### Tests and previews
 

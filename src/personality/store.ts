@@ -13,7 +13,9 @@ export type FxName =
   | "squeeze"
   | "unsqueeze"
   | "stretchY"
-  | "stretchX";
+  | "stretchX"
+  | "press"
+  | "unpress";
 
 export type ParticleKind = "z" | "note" | "spark" | "heart" | "zap";
 

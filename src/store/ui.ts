@@ -28,6 +28,8 @@ export interface UiState {
   drag: { kinds: string[]; caught: number } | null;
   /** Minutes being chosen by scrolling on the pill (null = not choosing). */
   timerDraft: number | null;
+  /** Cards that size themselves to their content (e.g. the inbox). */
+  cardHeights: Partial<Record<ModuleId, number>>;
   set: (patch: Partial<UiState>) => void;
 }
 
@@ -41,5 +43,6 @@ export const useUi = create<UiState>((set) => ({
   banner: null,
   drag: null,
   timerDraft: null,
+  cardHeights: {},
   set: (patch) => set(patch),
 }));

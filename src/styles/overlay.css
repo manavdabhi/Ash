@@ -1797,3 +1797,30 @@ body.overlay {
 .msg:hover .msg__icon {
   opacity: 1;
 }
+
+/* ───────────────────────── motion overhaul ───────────────────────── */
+/* Colour wash behind the content (album art on Media, app colour on messages). */
+.pill__tint {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 0.32s ease;
+}
+/* Pressed: dims for a beat before it opens. */
+.pill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity 0.16s ease;
+}
+.pill:not(.pill--expanded):active::before {
+  opacity: 0.26;
+  transition-duration: 0.05s;
+}

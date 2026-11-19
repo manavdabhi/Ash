@@ -36,7 +36,7 @@ export function Dock() {
               <motion.span
                 layoutId="dock-active"
                 className="dock__active"
-                transition={{ type: "spring", stiffness: 520, damping: 38 }}
+                transition={{ type: "spring", stiffness: 1100, damping: 58 }}
               />
             )}
             <Icon size={17} strokeWidth={on ? 2.2 : 1.8} />

@@ -11,7 +11,7 @@ import { useData } from "@/store/data";
 import { MODULES, useUi, type Mode, type ModuleId } from "@/store/ui";
 import { startPersonality } from "@/personality/director";
 import { breaksFocus, dequeue, enqueue, type Queued } from "./banners";
-import { catchRect, hitRect, isRichBanner, sizeFor } from "./layout";
+import { cardSize, catchRect, hitRect, isRichBanner, sizeFor } from "./layout";
 
 const HOVER_INTENT_MS = 80;
 const LEAVE_DELAY_MS = 400;
@@ -380,7 +380,8 @@ function reportHitRect() {
   const { settings, media, timer } = useData.getState();
   const scale = settings?.appearance.pillScale ?? 1;
   const offsetY = settings?.general.offsetY ?? 8;
-  const size = sizeFor(mode, scale, media.playing || timer.active, isRichBanner(ui().banner));
+  const { banner, module, cardHeights } = ui();
+  const size = sizeFor(mode, scale, media.playing || timer.active, isRichBanner(banner), cardSize(module, cardHeights));
   const rect = hitRect(size, offsetY);
   const key = JSON.stringify(rect);
   if (key === lastRect) return;
@@ -452,7 +453,9 @@ export function startOverlay() {
   on(EV.shelf, () => useData.setState((s) => ({ shelfVersion: s.shelfVersion + 1 })));
 
   useUi.subscribe((s, prev) => {
-    if (s.mode !== prev.mode || s.banner !== prev.banner) reportHitRect();
+    if (s.mode !== prev.mode || s.banner !== prev.banner || s.module !== prev.module || s.cardHeights !== prev.cardHeights) {
+      reportHitRect();
+    }
   });
   useData.subscribe((s, prev) => {
     if (s.media.playing !== prev.media.playing || s.timer.active !== prev.timer.active) reportHitRect();

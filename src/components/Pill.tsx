@@ -7,7 +7,7 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import { api } from "@/lib/backend";
 import { mixHex, rgba } from "@/lib/format";
 import * as springs from "@/lib/springs";
-import { isRichBanner, sizeFor, type Size } from "@/overlay/layout";
+import { cardSize, isRichBanner, sizeFor, type Size } from "@/overlay/layout";
 import { onPillClick, onPillWheel } from "@/overlay/controller";
 import { PHASES } from "@/personality/ambient";
 import { consumeSuppressedClick, glanceWithWheel, onPressEnd, onPressStart } from "@/personality/director";
@@ -49,6 +49,8 @@ export function Pill() {
   const accent = useData((s) => s.media.accent);
   const bannerAccent = useUi((s) => s.banner?.accent ?? null);
   const rich = useUi((s) => isRichBanner(s.banner));
+  const module = useUi((s) => s.module);
+  const cardH = useUi((s) => s.cardHeights[s.module]);
   const unread = useData((s) => s.unread);
   const visible = useData((s) => s.visible);
   const phase = usePersonality((s) => s.phase);
@@ -60,7 +62,21 @@ export function Pill() {
   const glowIntensity = settings?.appearance.glowIntensity ?? 1;
   const glass = settings?.appearance.glassOpacity ?? 0.92;
 
-  const size = sizeFor(mode, scale, wide, rich);
+  const size = sizeFor(mode, scale, wide, rich, cardSize(module, cardH ? { [module]: cardH } : undefined));
+
+  // A wash of colour behind the content: the album art on the Media card,
+  // the app's colour on a message banner (theme stays black and purple).
+  const tintColor =
+    mode === "expanded" && module === "media" && accent
+      ? accent
+      : mode === "banner" && bannerAccent && rich
+        ? bannerAccent
+        : mode === "hover" && playing && accent && !timerActive
+          ? accent
+          : null;
+  const lastTint = useRef<string>("#8b5cf6");
+  if (tintColor) lastTint.current = tintColor;
+  const tintStrength = mode === "expanded" ? 0.34 : 0.2;
   const transition = reduce
     ? springs.reduced
     : mode === "collapsed"
@@ -128,6 +144,13 @@ export function Pill() {
           api.openSettings().catch(() => {});
         }}
       >
+        <div
+          className="pill__tint"
+          style={{
+            opacity: tintColor ? 1 : 0,
+            background: `radial-gradient(120% 150% at 16% -10%, ${rgba(lastTint.current, tintStrength)}, transparent 62%), radial-gradient(90% 120% at 100% 110%, ${rgba(mixHex(lastTint.current, "#8b5cf6", 0.5), tintStrength * 0.45)}, transparent 70%)`,
+          }}
+        />
         <div className="pill__rim" />
         <AnimatePresence>
           {mode === "hover" && !reduce && (

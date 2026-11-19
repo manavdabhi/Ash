@@ -178,6 +178,7 @@ let suppressClick = false;
 export function onPressStart() {
   if (!playfulMode()) return;
   pressing = true;
+  if (!reduceMotion()) playFx("press");
   window.clearTimeout(pressTimer);
   pressTimer = window.setTimeout(() => {
     if (pressing && react("squeeze")) {
@@ -188,12 +189,15 @@ export function onPressStart() {
 }
 
 export function onPressEnd() {
+  const wasPressing = pressing;
   pressing = false;
   window.clearTimeout(pressTimer);
   if (squeezing) {
     squeezing = false;
     lastPlayed.delete("release");
     react("release");
+  } else if (wasPressing && !reduceMotion()) {
+    playFx("unpress");
   }
 }
 
