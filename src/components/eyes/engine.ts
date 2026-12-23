@@ -53,8 +53,6 @@ export class EyesEngine {
   /** 0 = fresh … 1 = tired (long session without a break). */
   tired = 0;
   reduceMotion = false;
-  /** Nobody near: 60 frames a second are plenty, whatever the display can do. */
-  resting = true;
   private spiralAngle = 0;
   private ratio = 1;
   private raf = 0;
@@ -116,10 +114,6 @@ export class EyesEngine {
   }
 
   private frame = (t: number) => {
-    if (this.resting && this.last && t - this.last < 14) {
-      this.raf = requestAnimationFrame(this.frame);
-      return;
-    }
     const dt = this.last ? Math.min(0.05, (t - this.last) / 1000) : 1 / 60;
     this.last = t;
     let moving = false;

@@ -24,8 +24,15 @@ pub fn set_live(ctx: &Arc<AppCtx>, on: bool) {
         let ctx = ctx.clone();
         ctx::spawn("sound", move || {
             win::init_winrt_mta();
-            let _off = Off;
-            follow(&ctx);
+            loop {
+                let off = Off;
+                follow(&ctx);
+                drop(off);
+                // Asked for again just as it was ending?
+                if !wanted() || RUNNING.swap(true, Ordering::SeqCst) {
+                    return;
+                }
+            }
         });
     }
 }

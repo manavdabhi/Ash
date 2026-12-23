@@ -1,20 +1,16 @@
 // A small starburst that stands for Claude at work, and its running clock.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ClaudeSession } from "@/bindings/ClaudeSession";
-import { useBeat, useCalm } from "@/lib/beat";
 import { clock } from "@/lib/format";
+import { useStill } from "@/lib/music";
 
 export const CLAUDE_COLOR = "#e08a5f";
 
 export function ClaudeMark({ size = 16, spin = false, color = CLAUDE_COLOR }: { size?: number; spin?: boolean; color?: string }) {
-  const calm = useCalm();
-  const beat = useBeat(spin && !calm);
-  // When it stops, it stays as it is rather than winding all the way back.
-  const turn = useRef(0);
-  if (beat) turn.current = beat;
+  const still = useStill();
   return (
-    <svg className="cmark" style={{ transform: `rotate(${turn.current * 45}deg)` }} width={size} height={size} viewBox="-12 -12 24 24" fill="none" stroke={color} strokeWidth="3.1" strokeLinecap="round">
+    <svg className="cmark" data-spin={(spin && !still) || undefined} width={size} height={size} viewBox="-12 -12 24 24" fill="none" stroke={color} strokeWidth="3.1" strokeLinecap="round">
       {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
         <line key={a} x1="0" y1="-3" x2="0" y2={a % 90 ? -8.6 : -10} transform={`rotate(${a})`} />
       ))}

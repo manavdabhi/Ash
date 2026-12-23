@@ -19,9 +19,13 @@ body.overlay {
   transition: opacity 0.25s;
 }
 
-/* Nodding along while music plays: one short nod per beat (lib/beat.ts). */
+/* Nodding along while music plays: moved on every frame by lib/music.ts. */
 .eyes-vibe {
-  transition: transform 0.18s cubic-bezier(0.34, 1.4, 0.64, 1);
+  transition: transform 0.3s ease-out;
+}
+.eyes-vibe.is-vibing {
+  transition: none;
+  will-change: transform;
 }
 
 /* Floating particles (Zz, notes, sparks, hearts, zap). */
@@ -80,8 +84,12 @@ body.overlay {
   border-radius: 2px;
   background: var(--eq, #a78bfa);
   transform-origin: bottom;
-  transition: transform 0.18s cubic-bezier(0.3, 0.8, 0.4, 1);
-  box-shadow: 0 0 6px var(--eq, #a78bfa);
+  will-change: transform;
+}
+.eq span.is-off,
+.spectrum span.is-off {
+  transform: scaleY(0.2);
+  transition: transform 0.3s ease-out;
 }
 
 /* ───────────────────────── hover line ───────────────────────── */

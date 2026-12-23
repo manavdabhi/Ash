@@ -8,6 +8,7 @@
 //   __ash.mood("happy" | "sleepy" | "focused" | "alert" | "listening" | "thinking" | "working" | "calm")
 //   __ash.drop("enter" | "drop" | "leave")
 //   __ash.media(true | false)        // play / stop the demo track
+//   __ash.sound("on" | "off")        // what the speakers play: a beat, or nothing to hear
 //   __ash.message("whatsapp" | "discord" | "group" | "long" | "private" | "code" | "meeting"
 //                 | "call" | "missed" | "away" | "confirm" | "sent")   // messages from other apps
 //   __ashReact("pet" | "love" | "dizzy" | "startled" | "annoyed" | "shy" | "squeeze" | "release"
@@ -73,7 +74,8 @@ const defaultSettings: Settings = {
   clipboard: { enabled: true, historySize: 50, excludeApps: ["KeePass.exe", "1Password.exe", "Bitwarden.exe"], keepAfterRestart: true },
   claude: { enabled: true, port: 47654, permissions: true, doneBanner: true, askModel: "sonnet" },
   ask: { engine: "local", model: "llama3.2:3b", port: 11434 },
-  media: { onlineLyrics: false },
+  apps: { claude: false, chatgpt: false, gemini: false, antigravity: false },
+  media: { findLyrics: true, wirelessDelay: 180 },
   bluetooth: { enabled: true, buds: true, connectBanner: true, lowBanner: true },
   system: { efficiency: "auto", batteryBanners: true, networkBanners: true, downloadBanners: true, diskWarning: true, mediaBanners: true, clipboardFileBanners: true, volumeHud: true },
   ashley: { enabled: true, port: 47653 },
@@ -93,6 +95,27 @@ export function createMockBackend() {
   let hit: Rect = { x: 417, y: 5, w: 126, h: 38 };
   let catchRect: Rect = { x: 120, y: 2, w: 400, h: 140 };
   let live = false;
+  // A demo song: 120 beats a minute, as Rust would hear it. `__ash.sound("off")` for silence.
+  let hearing = 0;
+  let audible = true;
+  const soundLive = (on: boolean) => {
+    window.clearInterval(hearing);
+    hearing = 0;
+    if (!on) return;
+    let n = 0;
+    hearing = window.setInterval(() => {
+      if (!audible) return;
+      n++;
+      const t = n / 50;
+      const since = t % 0.5;
+      const bands = Array.from({ length: 16 }, (_, i) => {
+        const kick = i < 5 ? Math.exp(-since * 9) * (1 - i * 0.12) : 0;
+        const tune = 0.42 + 0.3 * Math.sin(t * (4 + i * 0.7) + i * 1.3) * Math.sin(t * 2.1 + i);
+        return Math.round(100 * Math.min(1, Math.max(kick, i < 3 ? 0.25 : tune)));
+      });
+      emit("ash://sound", { bands, level: 50, beat: n % 25 === 1 ? 85 : 0 });
+    }, 20);
+  };
   const icons = [appIcon("#2563eb", "C"), appIcon("#16a34a", "S"), appIcon("#ea580c", "F"), appIcon("#7c3aed", "O")];
 
   const media: MediaState = {
@@ -247,6 +270,8 @@ export function createMockBackend() {
       media.sampledAt = Date.now();
       emit("ash://media", { ...media });
     },
+    sound: (what: string) => void (audible = what !== "off"),
+    hearing: () => hearing > 0,
     cursor: (x: number, y: number, isIn: boolean) => emit("ash://cursor", { x, y, inside: isIn, near: true, dragging: false }),
     hit: () => hit,
     message: (kind: string) => messages.message(kind),
@@ -326,6 +351,9 @@ export function createMockBackend() {
         case "shelf_clear":
           shelf = [];
           emit("ash://shelf", null);
+          return undefined as T;
+        case "sound_live":
+          soundLive(args?.on as boolean);
           return undefined as T;
         case "doze":
           return true as never;

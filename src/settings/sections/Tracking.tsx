@@ -92,11 +92,11 @@ export function System() {
   return (
     <>
     <Section title="Power" hint="Tucked away, behind a fullscreen app, or with the screen off or locked, Ash always sleeps.">
-      <Row label="Save power" hint="Leaves out what only looks nice: glances, nodding to music, the moving equaliser. &quot;On battery&quot; includes battery saver and PCs with little memory.">
+      <Row label="Save power" hint="Fewer frames and glances, and Ash slows down while you leave it alone. Nothing freezes: the bars and eyes still follow the music. &quot;Automatic&quot; means in Windows' battery saver and on PCs with little memory.">
         <Select
           value={y.efficiency}
           options={[
-            { value: "auto", label: "On battery" },
+            { value: "auto", label: "Automatic" },
             { value: "always", label: "Always" },
             { value: "off", label: "Never" },
           ]}
@@ -104,9 +104,9 @@ export function System() {
         />
       </Row>
     </Section>
-    <Section title="Music">
-      <Row label="Look lyrics up online" hint="Sends the song's title and artist to lrclib.net and keeps what it finds. Off, Ash only uses .lrc files in its lyrics folder. This is the only thing Ash itself sends to the internet.">
-        <Toggle value={s.media.onlineLyrics} onChange={(v) => update((x) => void (x.media.onlineLyrics = v))} />
+    <Section title="Music" hint="While a song plays, Ash listens to what your speakers play (never the microphone) so the bars and eyes follow it. The sound is used that instant and never kept.">
+      <Row label="Find lyrics online" hint="Sends the song's title and artist to lrclib.net and keeps what it finds. Only while the Music card is open. Off, Ash only uses .lrc files in its lyrics folder. This is the only thing Ash itself sends to the internet.">
+        <Toggle value={s.media.findLyrics} onChange={(v) => update((x) => void (x.media.findLyrics = v))} />
       </Row>
     </Section>
     <Section title="Bluetooth" hint="Only paired devices, only on this PC. Ash reads their names and charge, never sound.">

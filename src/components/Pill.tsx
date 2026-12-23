@@ -6,8 +6,8 @@
 import { animate, AnimatePresence, motion, useMotionTemplate, useMotionValue, useTransform, type MotionValue, type Transition } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, type PointerEvent as RPointerEvent } from "react";
 import { api } from "@/lib/backend";
-import { useBeat, useCalm } from "@/lib/beat";
 import { mixHex, rgba } from "@/lib/format";
+import { useMusic, useStill } from "@/lib/music";
 import * as springs from "@/lib/springs";
 import { isHidden, onPillClick, onPillWheel, onSlideEnd, onSlideMove, onSlideStart } from "@/overlay/controller";
 import { followY, ZONE_HINT } from "@/overlay/dock";
@@ -170,11 +170,20 @@ export function Pill() {
   const strength = (mode === "collapsed" ? 0.26 : mode === "hover" ? 0.46 : full ? 0.5 : 0.36) * glow * (notch ? 0.8 : 1);
   const spread = mode === "collapsed" ? 16 : full ? 52 : 32;
 
-  // ── what keeps moving at rest, on a shared beat
-  const calm = useCalm();
-  const nod = playing && !calm && mode !== "expanded" && (settings?.personality.vibeToMusic ?? true);
-  const breathing = !!ring && claude === "working" && !calm;
-  const beat = useBeat(nod || breathing);
+  // ── the eyes nod, lean and squash with the music
+  const still = useStill();
+  const nod = playing && !still && (settings?.personality.vibeToMusic ?? true);
+  const vibe = useRef<HTMLDivElement>(null);
+  useMusic(nod, (m) => {
+    const el = vibe.current;
+    if (!el) return;
+    const y = m.nod * 3.1;
+    const squash = Math.max(0, m.nod) * 0.13;
+    el.style.transform = `translate3d(${(m.lean * 0.9).toFixed(2)}px, ${y.toFixed(2)}px, 0) rotate(${(m.lean * 3.2).toFixed(2)}deg) scale(${(1 + squash * 0.7).toFixed(3)}, ${(1 - squash).toFixed(3)})`;
+  });
+  useEffect(() => {
+    if (!nod && vibe.current) vibe.current.style.transform = "";
+  }, [nod]);
 
   // ── a soft light that follows the cursor over the open card
   const isle = useRef<HTMLDivElement>(null);
@@ -278,11 +287,11 @@ export function Pill() {
               }}
             />
             {mode === "expanded" && !reduce ? <motion.div className="isle__light" style={{ background: light }} /> : null}
-            <div className="isle__rim" style={{ ["--ring" as string]: ring ?? "transparent" }} data-ring={ring ? (claude === "working" ? "run" : "on") : undefined} data-low={breathing && beat % 4 < 2 ? "" : undefined} />
+            <div className="isle__rim" style={{ ["--ring" as string]: ring ?? "transparent" }} data-ring={ring ? (claude === "working" && !still ? "run" : "on") : undefined} />
 
             <motion.div className="face" style={{ x: ex, y: ey, width: face, height: face, opacity: faceOpacity }} />
             <motion.div className="eyes-slot" style={{ x: ex, y: ey, scale: es }}>
-              <div className="eyes-vibe" style={nod ? { transform: beat % 2 ? "translateY(0.9px) rotate(1.4deg)" : "translateY(-0.7px) rotate(-1.4deg)" } : undefined}>
+              <div ref={vibe} className={nod ? "eyes-vibe is-vibing" : "eyes-vibe"}>
                 <Eyes />
               </div>
             </motion.div>

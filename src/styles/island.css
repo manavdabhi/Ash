@@ -77,10 +77,8 @@
     inset 0 0 14px -4px var(--ring);
 }
 .isle__rim[data-ring="run"]::after {
-  transition: opacity 0.6s ease-in-out;
-}
-.isle__rim[data-ring="run"][data-low]::after {
-  opacity: 0.5;
+  animation: ring 1.5s ease-in-out infinite alternate;
+  will-change: opacity;
 }
 @keyframes ring {
   from {
@@ -190,8 +188,9 @@
   border-radius: 6px;
   object-fit: cover;
 }
-.cmark {
-  transition: transform 0.36s cubic-bezier(0.5, 0, 0.3, 1);
+.cmark[data-spin] {
+  animation: spin 5.5s linear infinite;
+  will-change: transform;
 }
 @keyframes spin {
   to {
@@ -1232,6 +1231,26 @@
   gap: 15px;
   perspective: 700px;
 }
+.media__cover {
+  flex: none;
+  will-change: transform;
+}
+/* The song, live: sixteen bars from low to high. */
+.spectrum {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 22px;
+  margin-top: 9px;
+}
+.spectrum span {
+  width: 4px;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #fff, rgba(255, 255, 255, 0.55));
+  transform-origin: bottom;
+  will-change: transform;
+}
 .media__art {
   width: 98px;
   height: 98px;
@@ -1319,6 +1338,120 @@
   color: #0a0a0f;
   background: #fff;
 }
+.lyrics-pos {
+  position: relative;
+  min-height: 0;
+}
+.lyrics-pos .lyrics {
+  height: 100%;
+}
+.lyrics__find {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(10, 10, 15, 0.45);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.lyrics-pos:hover .lyrics__find,
+.lyrics__find:focus-visible {
+  opacity: 0.9;
+}
+.lyrics--plain {
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 26px 0;
+}
+.lyrics.lyrics--plain p {
+  height: auto;
+  min-height: 12px;
+  padding: 3px 0;
+  opacity: 0.88;
+}
+.finder {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.finder form {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 6px 0 10px;
+  height: 32px;
+  flex: none;
+  border-radius: 16px;
+  color: rgba(255, 255, 255, 0.75);
+  background: rgba(10, 10, 15, 0.4);
+}
+.finder input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-size: 12.5px;
+  color: #fff;
+  background: none;
+}
+.finder form button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: none;
+}
+.finder__list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.finder__list small {
+  padding: 6px 10px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.65);
+}
+.finder__list button {
+  flex: none;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 11px;
+  text-align: left;
+  color: #fff;
+  background: none;
+}
+.finder__list button:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+.finder__list b,
+.finder__list span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.finder__list b {
+  font-size: 12.5px;
+}
+.finder__list span {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.65);
+}
 .lyrics {
   position: relative;
   overflow: hidden;
@@ -1334,6 +1467,13 @@
   font-weight: 650;
   line-height: 1.25;
   transform-origin: 0 50%;
+  transform: scale(0.94);
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s cubic-bezier(0.3, 1.2, 0.5, 1);
+}
+.lyrics p.is-on {
+  transform: none;
 }
 .lyrics--none {
   display: grid;

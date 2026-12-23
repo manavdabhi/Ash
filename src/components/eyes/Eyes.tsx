@@ -78,7 +78,6 @@ export function Eyes({ className }: { className?: string }) {
     // ── gaze follows the cursor while it's near or inside
     const unsubUi = useUi.subscribe((st, prev) => {
       if (st.cursor !== prev.cursor) {
-        e.resting = !st.cursor;
         if (st.cursor) {
           const c = e.center();
           e.setGaze(

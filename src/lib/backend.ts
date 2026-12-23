@@ -5,6 +5,7 @@
 import type { ActivityStats } from "@/bindings/ActivityStats";
 import type { ClaudeState } from "@/bindings/ClaudeState";
 import type { Lyrics } from "@/bindings/Lyrics";
+import type { LyricsHit } from "@/bindings/LyricsHit";
 import type { Note } from "@/bindings/Note";
 import type { PermissionChoice } from "@/bindings/PermissionChoice";
 import type { PhoneShare } from "@/bindings/PhoneShare";
@@ -100,6 +101,7 @@ export const EV = {
   volume: "ash://volume",
   phone: "ash://phone",
   lyrics: "ash://lyrics",
+  sound: "ash://sound",
   clipboard: "ash://clipboard",
   shelf: "ash://shelf",
   drop: "ash://drop",
@@ -154,6 +156,9 @@ export const api = {
   openBluetoothSettings: () => call<void>("open_bluetooth_settings"),
   askStop: () => call<void>("ask_stop"),
   setVolume: (volume: VolumeState) => call<void>("set_volume", { volume }),
+  soundLive: (on: boolean) => call<void>("sound_live", { on }),
+  lyricsSearch: (query: string) => call<LyricsHit[]>("lyrics_search", { query }),
+  lyricsPick: (id: number) => call<void>("lyrics_pick", { id }),
   lyrics: (retry = false) => call<Lyrics>("lyrics", { retry }),
   phoneShare: (ids: number[]) => call<PhoneShare>("phone_share", { ids }),
   phoneStop: () => call<void>("phone_stop"),

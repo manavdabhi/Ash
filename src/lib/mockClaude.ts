@@ -96,8 +96,8 @@ export function createMockClaude(emit: Emit) {
   };
 
   const LINES = ["Streetlights hum a quiet tune", "Paper boats beneath the moon", "We were running out of night", "Chasing every little light", "Midnight city, carry me", "Over rooftops, over sea", "Midnight city, hold me near", "Nothing but the evening here"];
-  let online = false;
-  const lyricsFor = (key: string): Lyrics => ({ key, searching: false, lines: online ? LINES.concat(LINES, LINES, LINES).map((text, i) => ({ atMs: 70_000 + i * 4200, text })) : [] });
+  let online = true;
+  const lyricsFor = (key: string): Lyrics => ({ key, searching: false, synced: true, lines: online ? LINES.concat(LINES, LINES, LINES).map((text, i) => ({ atMs: 70_000 + i * 4200, text })) : [] });
 
   let askTimer = 0;
   let mode = "ok";
@@ -167,8 +167,18 @@ export function createMockClaude(emit: Emit) {
         return ok();
       case "lyrics":
         return ok(lyricsFor("Midnight City Lights\u0001Nova Lane"));
+      case "lyrics_search":
+        log.push(`lyrics_search:${a.query}`);
+        return ok([
+          { id: 11, title: "Midnight City Lights", artist: "Nova Lane", secs: 214, synced: true },
+          { id: 12, title: "Midnight City Lights (Live)", artist: "Nova Lane", secs: 251, synced: false },
+        ]);
+      case "lyrics_pick":
+        log.push(`lyrics_pick:${a.id}`);
+        emit("ash://lyrics", { ...lyricsFor("Midnight City Lights\u0001Nova Lane"), synced: a.id === 11 });
+        return ok();
       case "save_settings":
-        online = (a.settings as { media: { onlineLyrics: boolean } }).media.onlineLyrics;
+        online = (a.settings as { media: { findLyrics: boolean } }).media.findLyrics;
         return { handled: false };
       case "phone_share": {
         const n = 25;
