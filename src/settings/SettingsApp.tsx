@@ -86,18 +86,10 @@ export function SettingsApp() {
         </nav>
         <main className="s-main">
           {error ? <div className="s-error">{error}</div> : null}
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={page}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ type: "spring", stiffness: 500, damping: 40 }}
-            >
-              <h2>{current.label}</h2>
-              {settings ? <View /> : <div className="s-hint">Loading…</div>}
-            </motion.div>
-          </AnimatePresence>
+          <motion.div key={page} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 600, damping: 42 }}>
+            <h2>{current.label}</h2>
+            {settings ? <View /> : <div className="s-hint">Loading…</div>}
+          </motion.div>
         </main>
       </div>
       <AnimatePresence>

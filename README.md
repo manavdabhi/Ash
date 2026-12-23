@@ -1,23 +1,60 @@
 # Ash
 
-A quiet, alive pill at the top centre of your screen. Two glowing eyes that blink, follow your cursor and react to what's happening on your PC. It keeps you updated without being a chatbot. Ashley's sibling.
+A quiet, alive island at the top of your screen. Two glowing eyes that blink, follow your cursor and react to what's happening on your PC. Ashley's sibling.
 
-- **Fully offline.** No network calls, no cloud, no accounts. Everything is stored in `%APPDATA%\Ash`.
-- **Light.** Event-driven Rust core; the UI only renders state that is pushed to it. Nothing animates at rest.
+- **Yours.** Everything is stored in `%APPDATA%\Ash`. No account, no tracking. Only two things go online, and only if you use them: **Ask** (through your own Claude Code) and **online lyrics** (off by default). See [Privacy](#privacy).
+- **Light.** Event-driven Rust core; the UI only renders state that is pushed to it.
 - **Purple and black.** Black glass, purple glow. Red only ever means a real alert.
 
-![Ash: idle, hover, a banner, and the five cards (browser preview with demo data)](design/preview.png)
+![Ash: the island and its cards (browser preview with demo data)](design/preview.png)
 
 | State | What it does |
 |---|---|
-| Idle | Small pill, two eyes that blink every 3–7 s and glance around. A tiny equaliser while music plays. |
-| Hover | Springs wider, light sweeps across, eyes follow the cursor, a live line shows the song or app + focus time. |
-| Click / **F3** | Morphs into the card: **Today · Inbox · Activity · Media · Shelf · Salah · System** (keys 1–7). Esc or click outside to close. |
+| Resting | The eyes, with what's going on beside them: the song, the timer, or what Claude is doing. A second thing gets its own bubble. |
+| Hover | Springs wider, eyes follow the cursor, a live line shows the details. |
+| Click / **F3** | Opens the card: **Home · Claude · Music · Ask · Focus · Inbox · Calendar · Tray · Clips** (keys 1–9), then Notes · Activity · System. Start typing to ask. Esc or a click outside closes it. |
+| Hold and slide | Moves it: floating, a notch at the edge, or tucked away (below). |
 | Scroll on it | Sets a focus timer (scroll to choose minutes, click or wait to start). |
-| Live Activities | Song change, salah time, battery, Wi-Fi, downloads, files copied, break nudge: one at a time, 3–5 s. |
+| Live Activities | Claude finished, song change, battery, Wi-Fi, downloads, files copied, break nudge: one at a time. The volume bar shows when the volume changes. |
 | Messages | WhatsApp, Discord, Telegram, Teams, Phone Link…: sender, preview, codes to copy, meetings to join, calls. |
-| Drag onto it | Opens wide to catch files, links, text or images onto the shelf. |
+| Drag onto it | Opens wide to catch files, links, text or images into the tray. |
 | Right-click | Settings. |
+
+### Floating, notch, tucked away
+
+Press the island, hold, and slide:
+
+| Slide | It becomes |
+|---|---|
+| Up a little | a **notch** hanging from the top edge |
+| Up to the edge | **tucked away** above the screen, so it never covers tabs or title bars. Only a hair of light marks its place, and clicks there go to the app below. |
+| Down | back out; pull a notch down and it **floats** again |
+
+While it's tucked, rest the cursor at the very top of the screen, at its place, and it peeks out. Move away and it goes back. Messages, reminders and Claude's questions still come out; songs and other small news don't. The same choices are in Settings → General.
+
+---
+
+## Claude Code on the island
+
+Open the **Claude** card and press **Connect Claude Code** once. From then on, in every project, the island shows what Claude reads, edits and runs as it happens: the file, the changed lines, the command and its output, and four steps that tick off (Read, Edit, Run, Done). When it finishes, the eyes cheer and a card shows Claude's closing words. Several sessions at once each get their own tab.
+
+**Allow or Deny.** When Claude Code asks for permission, the island opens with the exact command or file and **Allow**, **Deny**, **Always allow** and **In terminal**. The terminal asks as well; whichever you answer first counts. *Always allow* only saves the rule Claude Code itself suggests. If Ash is hidden or closed, the terminal asks as usual.
+
+**How.** Connecting adds entries to Claude Code's own *hooks* in `%USERPROFILE%\.claude\settings.json` (your other settings stay, and a backup `settings.json.before-ash` is kept). For each event Claude Code starts `ash.exe --claude-hook`, which hands it to the running Ash over 127.0.0.1 with a private token and exits. When Ash isn't running it exits silently, so Claude Code isn't affected. Settings → Claude → **Disconnect** removes the entries. If you move or reinstall Ash to another folder, connect again.
+
+**Ask.** Type a question in the Ask card, or use *Explain*, *Check spelling*, *Translate* or *Summarize* on what you last copied. It runs your installed `claude` command with your own login, so it counts towards your Claude plan. It has no tools: it can't read or change your files. Sums (`1500 × 12%`) are worked out on the spot, without Claude.
+
+---
+
+## The cards
+
+- **Home** has four looks: clock, dials, colours, all apps. The palette icon at the top right chooses.
+- **Music** takes its colour from the album art. Lyrics follow the song: from `.lrc` files in `%APPDATA%\Ash\lyrics`, or from lrclib.net once you press *Show lyrics*.
+- **Focus** has a dial to turn, quick presets, and the time you'll be done.
+- **Calendar** shows your reminders and countdowns by week or month. It doesn't connect to Google or Outlook.
+- **Tray** keeps what you drop. **Send to phone** shows a QR code: the phone downloads straight from this PC over your Wi-Fi. The link has a random address and closes after an hour or when you press Stop. It's plain HTTP, so use it on a network you trust. Windows Firewall may ask the first time: allow *private networks*.
+- **Clips** is your clipboard history as cards: click to copy, pin, or send to the tray.
+- **Notes** save as you type.
 
 ---
 
@@ -79,23 +116,21 @@ Run `npm run tauri dev`, then go through these. Logs are in `%APPDATA%\Ash\logs\
 - Test the Ashley moods: `powershell -ExecutionPolicy Bypass -File scripts\ashley-test.ps1 thinking` (also `listening`, `working`). It ends with `done`, which makes the eyes happy for a moment.
 - Banners queue one at a time; skipping several songs quickly gives just one banner.
 
-**3. Media.** Play something in Spotify, YouTube (any browser) or VLC. Equaliser beside the eyes, glow tinted by the album art, a banner on each track change. Card → Media: art, progress, play/pause/next/prev.
+**3. Media.** Play something in Spotify, YouTube (any browser) or VLC. Equaliser beside the eyes, glow tinted by the album art, a banner on each track change. Card → Music: art, progress, lyrics, play/pause/next/prev. Change the volume with the keyboard: the bar appears.
 
 **4. Activity.** Use a few apps for a while. Card → Activity: today's screen time, top apps with icons, focus time, the 7-day chart. "Pause tracking" stops recording. After 90 min without a 5-minute break: "Take a short break".
 
 **5. Shelf and clipboard**
-- Drag a file from Explorer onto the pill: it opens wide ("Drop to keep on the shelf"), catches it and the eyes look happy. Also try a link, selected text and an image from a browser.
-- Card → Shelf: drag a file tile back out into Explorer or a chat app; double-click shows it in Explorer.
-- Copy text, a link, a colour like `#8B5CF6`, an image (Win+Shift+S): Card → Shelf → Clipboard lists them; click to copy again, pin with the pin icon.
+- Drag a file from Explorer onto the pill: it opens wide ("Let go, I'll take it"), catches it and the eyes look happy. Also try a link, selected text and an image from a browser.
+- Card → Tray: drag a file tile back out into Explorer or a chat app; double-click shows it in Explorer.
+- Copy text, a link, a colour like `#8B5CF6`, an image (Win+Shift+S): Card → Clips lists them; click to copy again, pin with the pin icon.
 - Copy something from KeePass / Bitwarden / 1Password: it is **not** recorded.
 
 **6. System pulse.** Card → System: battery ring (an orbiting dot while charging), network, live CPU/RAM, disk. Turn Wi-Fi off: "Wi-Fi dropped" banner; back on: "Back online". Save a file into Downloads: "Download finished". Banners at 20 %/10 % battery and "Fully charged" at 100 %.
 
-**7. Salah.** Card → Salah: next prayer, live countdown, the sun arc with all times and the sun's position. Tick "Prayed" (only once a prayer's time has come); "This week" shows the record. A heads-up 10 min before each prayer, then "It's time for …" with a soft chime (Settings → Salah → Preview).
+**7. Claude.** Card → Claude → Connect, then start `claude` in any project and ask for a small change. The island shows the steps; when it asks to run something, answer on the island. Card → Ask: ask something.
 
-Default: Surat (21.1702° N, 72.8311° E, Asia/Kolkata), University of Islamic Sciences Karachi, Hanafi Asr. Change the city with the offline search in Settings → Salah, or type coordinates.
-
-**8. Messages.** Have someone message you on WhatsApp / Discord / Telegram (desktop app or web). A taller banner shows the sender, their picture and the text; the eyes glance at it. Click it to open the chat. Card → Inbox (key 2) lists recent conversations. Send yourself an OTP by SMS through Phone Link: "551 204 · Copy". Settings → Messages has per-app choices. If Settings → Messages says it can't read Windows notifications, the reason is in the log.
+**8. Messages.** Have someone message you on WhatsApp / Discord / Telegram (desktop app or web). A taller banner shows the sender, their picture and the text; the eyes glance at it. Click it to open the chat. Card → Inbox (key 6) lists recent conversations. Send yourself an OTP by SMS through Phone Link: "551 204 · Copy". Settings → Messages has per-app choices. If Settings → Messages says it can't read Windows notifications, the reason is in the log.
 
 **9. Ashley confirm.** `powershell -ExecutionPolicy Bypass -File scripts\ashley-confirm.ps1` → "To Family · Sending in 6s" with Cancel / Send now. Hovering the pill holds the countdown. The script prints your decision and then shows "Sent ✓".
 
@@ -123,10 +158,10 @@ It also has moments of its own:
 - A once-a-day greeting ("Good morning, Zain").
 - Blinks awake and stretches when you come back from a break.
 - Yawns (with Zz) when sleepy.
-- A gulp when it catches a file, a soft bloom when you tick a prayer, a spark when you plug in the charger.
+- A gulp when it catches a file, a spark when you plug in the charger.
 - Notes float off when music starts, and it nods along while music plays.
 
-The glow follows the time of day (dawn lilac, golden hour, deep night violet), using your prayer times. After two hours without a break, the eyes look a little tired.
+The glow follows the time of day (dawn lilac, golden hour, deep night violet). After two hours without a break, the eyes look a little tired.
 
 Settings → **Personality** turns each of these on or off, sets your name and how lively Ash is. Reduce motion (Settings → Appearance) keeps the expressions but drops the bouncing.
 
@@ -134,23 +169,21 @@ In the browser preview, `__ashReact("love" | "dizzy" | "shy" | "yawn" | "bloom" 
 
 ---
 
-## Today, focus timer, reminders
-
-**Today** is the first card: the date and Hijri date, the next prayer, screen time and focus time so far, battery, the focus timer, and your reminders and countdowns.
+## Focus timer, reminders
 
 **Focus timer.**
 - Hover over the pill and scroll up to choose minutes (it starts at 25 and moves in 5-minute steps). Click, or just stop scrolling, to start.
-- The compact pill shows a small ring and the minutes left. Scroll on it to add or remove 5 minutes. Pause and stop are in the Today card.
-- While it runs, the eyes look focused. Quiet banners (songs, downloads, nudges) wait until you're done; prayer times, reminders and battery alerts still come through.
+- The compact pill shows a small ring and the minutes left. Scroll on it to add or remove 5 minutes. Pause and stop are in the Focus card.
+- While it runs, the eyes look focused. Quiet banners (songs, downloads, nudges) wait until you're done; reminders and battery alerts still come through.
 - At the end: a soft chime, a happy face and "Focus done". Every session is recorded locally.
 
-**Reminders & countdowns.** Type them into the Today card. Plain rules (no AI) understand phrases like:
+**Reminders & countdowns.** Type them into the Calendar card. Plain rules (no AI) understand phrases like:
 
 | You type | Ash makes |
 |---|---|
 | `call Ammi at 6pm` | a reminder today at 6:00 PM (a bare `at 6` means the evening) |
 | `drink water in 20 min`, `stand up in an hour` | a reminder that many minutes from now |
-| `stretch every day at 11am`, `jummah prep friday 12:30pm` | a daily or weekday reminder |
+| `stretch every day at 11am`, `gym friday 6:30pm` | a daily or weekday reminder |
 | `exam on 20 Nov`, `trip Dec 3rd`, `results 15/12` | a countdown ("in 13 days"); on the day: "Today: Exam" at 9 AM |
 | `Ali's birthday 3 March yearly` | a countdown that comes back every year |
 
@@ -172,7 +205,7 @@ Ash shows messages from the chat apps on your PC in its own way: WhatsApp, Disco
 | A call / missed call | "Sara is calling" (jumps the queue) / "Missed call · Abbu" with **Call back**. |
 | Messages while you're away | Idle, locked, or in a fullscreen game or film: Ash collects them and shows one card when you're back: "While you were away · 5 messages from Family, Sara +1 · 1 missed call". |
 
-During a focus session, messages wait; codes, meetings and calls still come through. A small dot on the pill means something is unread; the Inbox card (key 2) has the last 100 conversations. The inbox is kept in memory only and is empty after a restart.
+During a focus session, messages wait; codes, meetings and calls still come through. A small dot on the pill means something is unread; the Inbox card (key 6) has the last 100 conversations. The inbox is kept in memory only and is empty after a restart.
 
 **Per app** (Settings → Messages): *Sender + message*, *Sender only* (no text shown), *Codes, meetings & calls*, or *Off*. Known chat apps start on *Sender + message*, mail and calendar on *Codes, meetings & calls*, and every other app **off**. An app that's off isn't even read; it's only listed so you can turn it on.
 
@@ -189,10 +222,19 @@ During a focus session, messages wait; codes, meetings and calls still come thro
 | Activity | app name, exe, time spent, window title (can be turned off) | keystrokes, screenshots, window contents |
 | Clipboard | last N entries, pins | anything a password manager marks private, copies from excluded apps |
 | Shelf | file *references*; copies of dropped text/images | — |
-| Salah | which prayers you ticked, when | — |
+| Notes, reminders | what you type | — |
+| Claude Code | nothing (sessions are in memory only) | code, commands, output |
+| Ask | nothing (the conversation is in memory only) | questions, answers |
+| Lyrics | lyrics that were found, as `.lrc` files | — |
 | Messages | nothing (the inbox is in memory only); your per-app choices in `settings.json` | message text, senders, codes |
 
-Everything lives in `%APPDATA%\Ash` (`ash.db`, `settings.json`, `clips\`, `shelf\`, `icons\`, `logs\`). Ash makes no network requests. Its "online / offline" status comes from Windows' own connectivity check. WebView2's background networking is switched off too.
+Everything lives in `%APPDATA%\Ash` (`ash.db`, `settings.json`, `clips\`, `shelf\`, `icons\`, `lyrics\`, `logs\`).
+
+**What goes online.** Nothing by itself. Two things do when you use them:
+- **Ask** sends your question to Claude through your installed Claude Code. The *Explain / Check spelling / Translate / Summarize* buttons send the text you last copied.
+- **Online lyrics** send the song's title and artist to lrclib.net, only after you turn them on.
+
+*Send to phone* stays inside your own network. Ash's "online / offline" status comes from Windows' own connectivity check, and WebView2's background networking is switched off.
 
 ---
 
@@ -241,52 +283,48 @@ crates/ash-core/     Everything that doesn't need Windows; unit-tested on any OS
   activity.rs        screen-time sessions, focus, idle, break nudge
   focus.rs           focus-timer state machine
   reminders.rs       reminder/countdown scheduling (repeats, missed, "Today: …")
-  salah/             Rust port of the Adhan prayer-time algorithm
-  cities.rs          offline city search (data/cities.tsv)
+  claude.rs          Claude Code events → sessions, permission replies, hooks in settings.json
+  relay.rs           the messenger Claude Code starts (`ash.exe --claude-hook`)
+  lyrics.rs  qr.rs   LRC parsing, QR codes
   notifications.rs   toast XML parsing, app recognition, codes/meetings/calls, inbox threads
   wpn.rs             read-only reader for Windows' notification store
   clipboard.rs  imaging.rs  ashley.rs  types.rs (IPC types → src/bindings/*.ts)
 src-tauri/src/
   lib.rs             startup: plugins, services, windows
   overlay.rs         the overlay window, DPI placement, click-through cursor watch
-  services/          one per feature: mood, activity, media, clipboard, shelf, system, salah, timer, reminders, notifications, ashley
+  services/          one per feature: mood, activity, media, clipboard, shelf, system, volume, claude, lyrics, phone, timer, reminders, notifications, ashley
   win/               Win32/WinRT wrappers: msgloop (event thread), foreground, smtc,
                      clipboard, drop (OLE drop target), icons, power, network, resources, sound, shell
   commands.rs  events.rs  hotkey.rs  tray.rs  settings_window.rs
 src/
-  overlay/           controller (hover intent, banners queue, catch, hit area), layout
+  overlay/           controller (hover, banners, catch, hit area), dock (notch/float/tuck), live (what shows at rest), layout
   components/        Pill, PillFx (body language + particles), eyes/ (engine, renderer, reactions, moods), card/, modules/
   personality/       gesture recognizer, time-of-day ambient, the director that picks reactions
-  today/             reminder phrase parser
+  today/             reminder phrase parser, calendar
   settings/          settings window
   lib/               typed backend bridge (+ demo backend for browser previews)
 ```
 
 **Event flow.** Windows events (foreground hook, 1 s tick, clipboard listener, power, display, lock) arrive on one hidden window's thread. SMTC and network changes come in as WinRT callbacks. Each service updates its state, writes to SQLite and emits a typed event. The React stores render it. The UI → Rust direction is a handful of typed commands.
 
-**Click-through.** The overlay is a fixed 800×480 transparent window, so it never resizes mid-animation. A cursor-watch thread polls the cursor (~120 Hz near the pill, ~16 Hz far away) and switches mouse capture on only inside the area the UI reports.
+**Click-through.** The overlay is a fixed 960×560 transparent window, so it never resizes mid-animation. A cursor-watch thread polls the cursor (~120 Hz near the pill, ~16 Hz far away) and switches mouse capture on only inside the area the UI reports.
 
-**Motion.** The pill is one element morphing size and corner radius with Motion's transform-based layout springs, tuned against a frame-by-frame reading of a reference island UI:
-- The shape reaches ~90 % of its new size in ~75 ms and settles by ~170 ms with about 1 % overshoot (`src/lib/springs.ts`). Collapsing is firmer, with no bounce.
-- Content fades in from a soft blur *while* the shape is still growing, then the filter is removed so text stays crisp at rest. With Reduce motion it's a plain quick fade.
-- Each card has its own size (Media and System are compact, the Inbox grows with its conversations). Switching fades the old card out in ~70 ms, the island resizes, and the new card blurs in.
-- Pressing the pill lifts and dims it for a beat before it opens.
-- A wash of colour sits behind the content: the album art on the Media card and while hovering with music on, and the app's colour on message banners.
+**Motion.** The island's width, height, corner radius and position are springs that keep their momentum, so a change of mind mid-animation never jumps (`src/lib/springs.ts`). Content is laid out at its final size and revealed as the island grows, so text never reflows. There is one pair of eyes, and it flies to its place on each card.
 
 The eyes are a small canvas drawn from spring-driven parameters (openness, lid shape, tilt, gaze, glow), stepped by real frame time, so they run at the screen's full refresh rate (e.g. 144 Hz). That lets a mood morph round → flat lid → ^ ^, and nothing is redrawn at rest.
 
 ### Tests and previews
 
 ```powershell
-cargo test -p ash-core      # core unit tests, incl. prayer times vs adhan-js (2,766 days, to the second)
-npm test                    # UI logic (banner queue, gestures, time-of-day phases, reminder phrases)
+cargo test -p ash-core      # core unit tests
+npm test                    # UI logic (banner queue, gestures, slide zones, calculator, calendar, reminder phrases)
 npm run typecheck
 npm run dev                 # UI in a normal browser with a demo backend: http://127.0.0.1:1420
 ```
 
-In the browser preview, the console has `__ash.banner("media" | "battery" | "salah" | "network" | "download" | "nudge")`, `__ash.mood("happy" | "sleepy" | "focused" | "alert" | "thinking" | …)`, `__ash.drop("enter" | "drop")`, `__ash.media(true | false)` and `__ash.message("whatsapp" | "discord" | "group" | "long" | "private" | "code" | "meeting" | "call" | "missed" | "away" | "confirm" | "sent")`.
+In the browser preview, the console has `__ash.claude("run" | "ask" | "second" | "off")`, `__ash.volume(0–100)`, `__ash.timer(25)`, `__ash.banner("media" | "battery" | "network" | "download" | "nudge")`, `__ash.mood("happy" | "sleepy" | "focused" | "alert" | "thinking" | …)`, `__ash.drop("enter" | "drop")`, `__ash.media(true | false)` and `__ash.message("whatsapp" | "discord" | "group" | "long" | "private" | "code" | "meeting" | "call" | "missed" | "away" | "confirm" | "sent")`.
 
-Data helpers: `scripts/build-cities.py` (city list), `scripts/gen-salah-fixtures.mjs` (prayer-time reference data), `scripts/make-chime.py` (the chime), `design/icon.svg` (app icon; `npx tauri icon design/icon.png -o src-tauri/icons`).
+Helpers: `cargo run -p ash-core --example hooks -- settings <path to ash.exe>` (prints what Connect adds), `scripts/make-chime.py` (the chime), `design/icon.svg` (app icon; `npx tauri icon design/icon.png -o src-tauri/icons`).
 
 ---
 
@@ -296,8 +334,10 @@ Data helpers: `scripts/build-cities.py` (city list), `scripts/gen-salah-fixtures
 - **The pill is in the wrong place after changing displays.** It follows the *primary* monitor; this updates on display changes. Settings → General has vertical/horizontal offsets.
 - **No media.** Ash sees whatever appears in Windows' own media flyout (volume keys). If that flyout doesn't show the player, Ash can't either.
 - **No messages show up.** Settings → Messages says whether Ash can read Windows' notification centre. The app must be allowed to send notifications in Windows (System → Notifications), and *Show notifications in notification centre* must stay on for it. Apps Ash doesn't know start *Off*: turn them on in Settings → Messages once they've posted something.
-- **Prayer times differ from the mosque.** Check the method and Asr setting, then use the per-prayer minute adjustments.
+- **Claude doesn't show up.** Restart the Claude Code session after connecting. If the log says it cannot listen on the port, pick another in Settings → Claude and restart Ash.
+- **"Claude Code isn't installed" in Ask.** The `claude` command must work in a new terminal window.
+- **The phone can't open the link.** It must be on the same Wi-Fi, and Windows Firewall must allow Ash on private networks. Guest Wi-Fi often blocks devices from seeing each other.
 
 ## Credits
 
-Prayer times: a Rust port of the [Adhan](https://github.com/batoulapps/adhan-js) algorithm (MIT, Batoul Apps). City data: [GeoNames](https://www.geonames.org) (CC BY 4.0) via `geonamescache`. Icons: [Lucide](https://lucide.dev) (ISC).
+Lyrics: [LRCLIB](https://lrclib.net). Icons: [Lucide](https://lucide.dev) (ISC).

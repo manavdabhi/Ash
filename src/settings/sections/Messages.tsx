@@ -56,7 +56,7 @@ export function Messages() {
             n.enabled && status && !status.available && status.message ? (
               <span className="s-warn">Can't read Windows notifications right now: {status.message}.</span>
             ) : n.enabled && status?.available ? (
-              "Working · new messages appear as Ash banners and in the Inbox card (key 2)."
+              "Working · new messages appear as Ash banners and in the Inbox card (key 6)."
             ) : undefined
           }
         >

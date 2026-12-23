@@ -115,6 +115,8 @@ pub fn start(ctx: Arc<AppCtx>) {
         return;
     }
     ctx::spawn("claude", move || {
+        // Last run's link: if the port is taken now, events must not go to whoever has it.
+        let _ = std::fs::remove_file(ctx.paths.root.join(relay::LINK_FILE));
         let server = match tiny_http::Server::http(("127.0.0.1", cfg.port)) {
             Ok(s) => s,
             Err(e) => {
