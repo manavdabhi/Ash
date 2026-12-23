@@ -43,6 +43,11 @@ const LOOK: Duration = Duration::from_millis(1100);
 const WAIT: Duration = Duration::from_secs(5);
 /// An app that used less than this since the last look showed nothing new.
 const STILL_MS: u64 = 25;
+/// Covered and minimised apps show a question at next to no cost, so after
+/// this long the slightest work is reason enough.
+const AT_LEAST: Duration = Duration::from_secs(4);
+/// Long conversations take longer to read: rest this many times as long.
+const REST: u32 = 12;
 
 struct Shown {
     window: isize,
@@ -55,7 +60,10 @@ struct Watcher {
     shown: Vec<Shown>,
     open: Vec<AiApp>,
     last_id: u32,
+    /// Processor time the apps had used at the last look.
     used: u64,
+    looked: Instant,
+    took: Duration,
     /// Look once more after an app went quiet: that's when it's waiting.
     settle: bool,
     failed: HashMap<isize, u32>,
@@ -64,7 +72,7 @@ struct Watcher {
 pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Msg>) {
     ctx::spawn("apps", move || {
         win::init_winrt_mta();
-        let mut w = Watcher { ctx, reader: None, shown: vec![], open: vec![], last_id: 0, used: 0, settle: true, failed: HashMap::new() };
+        let mut w = Watcher { ctx, reader: None, shown: vec![], open: vec![], last_id: 0, used: 0, looked: Instant::now(), took: Duration::ZERO, settle: true, failed: HashMap::new() };
         loop {
             let apps = w.connected();
             let msg = if apps.is_empty() {
@@ -116,12 +124,16 @@ impl Watcher {
     fn look(&mut self, apps: &[AiApp]) {
         let processes = uia::processes(apps);
         let used = uia::busy_ms(processes.keys().copied());
-        let worked = used.abs_diff(std::mem::replace(&mut self.used, used)) > STILL_MS;
-        let look = worked || self.settle || !self.shown.is_empty();
-        self.settle = worked;
-        if !look {
+        let since = used.abs_diff(self.used);
+        let ago = self.looked.elapsed();
+        let worked = since > STILL_MS;
+        let look = worked || self.settle || !self.shown.is_empty() || (since > 0 && ago >= AT_LEAST);
+        if !look || ago < self.took * REST {
             return;
         }
+        self.settle = worked;
+        self.used = used;
+        let began = Instant::now();
         let windows = uia::windows_of(apps, &processes);
         let mut open: Vec<AiApp> = windows.iter().map(|w| w.0).collect();
         open.dedup();
@@ -138,6 +150,9 @@ impl Watcher {
             }
             changed |= self.read(app, window);
         }
+        self.took = began.elapsed();
+        self.looked = Instant::now();
+        log::debug!("apps: looked for {} ms after {since} ms of work", self.took.as_millis());
         if changed {
             self.push();
         }

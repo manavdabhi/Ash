@@ -215,6 +215,7 @@ impl Reader {
     pub fn question(&self, h: isize) -> windows::core::Result<Option<Found>> {
         let window = unsafe { self.uia.ElementFromHandle(HWND(h as *mut c_void))? };
         let buttons = self.all(&window, &self.buttons)?;
+        log::debug!("apps: {} buttons, {} could mean yes", buttons.len(), buttons.iter().filter(|(n, _)| is_yes(n)).count());
         let mut tried = HashSet::new();
         // The newest question is the furthest down.
         for (name, button) in buttons.iter().rev().filter(|(n, _)| is_yes(n)).take(6) {

@@ -63,7 +63,11 @@ $p = Start-Process $Setup -PassThru
 Check 'over a running Ash too' ($p.WaitForExit(120000) -and $p.ExitCode -eq 0)
 Check 'a new Ash took over' (Until 20 { $n = Get-Process ash -ErrorAction SilentlyContinue; $n -and $n.Id -ne $first })
 Check 'settings stayed' ((Get-Content (Join-Path $home2 'settings.json') -Raw) -match '"claude":\s*(true|\{)')
-Start-Sleep -Seconds 8
+# Started by the installer, Ash doesn't get this script's ASH_LOG. Start it again with it.
+$exe = (Get-Process ash).Path
+Stop-Process -Name ash -Force; Start-Sleep -Seconds 2
+Start-Process $exe
+Start-Sleep -Seconds 12
 
 '── a desktop app asks'
 $env:FAKE_OUT = Join-Path $env:TEMP 'fake-out.txt'
@@ -99,12 +103,39 @@ Check 'the app got "Allow once"' (Until 8 { (Get-Content $env:FAKE_OUT -Raw) -ma
 Check 'Ash saw it was taken' (Until 6 { (LogSince $from) -match 'answered: yes' })
 Start-Sleep -Seconds 1; Shot 'answered'
 
+# What Windows itself says about the app's buttons right now.
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+function Probe {
+  $h = (Get-Process Claude | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1).MainWindowHandle
+  $root = [System.Windows.Automation.AutomationElement]::FromHandle($h)
+  $is = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::ControlTypeProperty), ([System.Windows.Automation.ControlType]::Button)
+  $names = @($root.FindAll('Descendants', $is) | ForEach-Object { $_.Current.Name })
+  "      Windows lists $($names.Count) buttons, the last: $(($names | Select-Object -Last 6) -join ' | ')"
+}
+
+'── the same, fully behind another window'
+$cover = Start-Process pwsh -PassThru -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; `$f = New-Object System.Windows.Forms.Form; `$f.Text = 'Cover'; `$f.StartPosition = 'Manual'; `$f.Location = '0,0'; `$f.WindowState = 'Maximized'; `$f.TopMost = `$true; `$f.Add_Shown({ `$f.Activate(); `$f.TopMost = `$false }); [System.Windows.Forms.Application]::Run(`$f)"
+Start-Sleep -Seconds 6
+Set-Content $env:FAKE_OUT ''
+$from = LogCount
+Set-Content $env:FAKE_IN 'commit'
+Check 'also when the app is covered' (Until 12 { (LogSince $from) -match 'apps: Claude asks' })
+Probe
+Start-Sleep -Seconds 1; Shot 'covered'
+Click ($mid + 170) 124
+Check 'the covered app got "Commit"' (Until 8 { (Get-Content $env:FAKE_OUT -Raw) -match 'Commit' })
+Stop-Process -Id $cover.Id -Force
+Set-Content $env:FAKE_IN ''; Start-Sleep -Seconds 3
+Set-Content $env:FAKE_OUT ''
+
+'── and minimised'
 $from = LogCount
 Set-Content $env:FAKE_IN 'minimize commit'
 Check 'also when the app is minimised' (Until 12 { (LogSince $from) -match 'apps: Claude asks' })
+Probe
 Start-Sleep -Seconds 1; Shot 'minimised'
 Click ($mid + 170) 124
-Check 'the app got "Commit"' (Until 8 { (Get-Content $env:FAKE_OUT -Raw) -match 'Commit' })
+Check 'the minimised app got "Commit"' (Until 8 { (Get-Content $env:FAKE_OUT -Raw) -match 'Commit' })
 
 $from = LogCount
 Start-Sleep -Seconds 12
@@ -122,7 +153,9 @@ $beats = @($sound | ForEach-Object { if ($_ -match 'sound: (\d+) beats in (\d+) 
 if (Get-CimInstance Win32_SoundDevice) { Check 'the beat is heard' (@($beats | Where-Object { $_ -gt 100 -and $_ -lt 140 }).Count -gt 0) } else { '      (no sound device here)' }
 
 '── log'
-LogSince 0 | Select-Object -Last 80
+LogSince 0 | Where-Object { $_ -notmatch 'apps: (looked|\d+ buttons)' } | Select-Object -Last 60
+'── how it looked'
+LogSince 0 | Where-Object { $_ -match 'apps:' } | Select-Object -Last 90
 Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
 "$($script:bad) failed"
 if ($script:bad) { exit 1 }
