@@ -169,9 +169,9 @@ Ash is meant to sit there all day, on battery too.
 
 | On Windows, left alone | 0.2 | 0.3 |
 |---|---|---|
-| Wake-ups per second, pill showing | 752 | about 15 |
-| Wake-ups per second, tucked away | 445 | 0.1–0.8 |
-| CPU (of one core), pill showing | 0.5 % | 0.3–0.5 % |
+| Wake-ups per second, pill showing | 752 | 11–16 |
+| Wake-ups per second, tucked away | 445 | 0.1–1.3 |
+| CPU (of one core), pill showing | 0.5 % | 0.3–0.6 % |
 | CPU (of one core), tucked away | 0.9 % | 0–0.05 % |
 | Memory in RAM, pill showing | 72 MB | 19 MB |
 | Memory in RAM, tucked away | 73 MB | 16 MB |
