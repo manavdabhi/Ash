@@ -15,6 +15,7 @@ import { AskCard } from "../modules/AskCard";
 import { CalendarCard } from "../modules/CalendarCard";
 import { ClaudeCard } from "../modules/ClaudeCard";
 import { ClipsCard } from "../modules/ClipsCard";
+import { DevicesCard } from "../modules/DevicesCard";
 import { FocusCard } from "../modules/FocusCard";
 import { HomeCard } from "../modules/HomeCard";
 import { InboxCard } from "../modules/InboxCard";
@@ -36,6 +37,7 @@ const VIEWS: Record<ModuleId, () => React.ReactElement | null> = {
   clips: ClipsCard,
   notes: NotesCard,
   activity: ActivityCard,
+  devices: DevicesCard,
   system: SystemCard,
 };
 

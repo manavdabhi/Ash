@@ -10,6 +10,8 @@ import type { PermissionChoice } from "@/bindings/PermissionChoice";
 import type { PhoneShare } from "@/bindings/PhoneShare";
 import type { VolumeState } from "@/bindings/VolumeState";
 import type { ClearScope } from "@/bindings/ClearScope";
+import type { AskStatus } from "@/bindings/AskStatus";
+import type { AskTurn } from "@/bindings/AskTurn";
 import type { ClipItem } from "@/bindings/ClipItem";
 import type { MediaAction } from "@/bindings/MediaAction";
 import type { NewReminder } from "@/bindings/NewReminder";
@@ -92,6 +94,8 @@ export const EV = {
   resources: "ash://resources",
   claude: "ash://claude",
   ask: "ash://ask",
+  model: "ash://model",
+  bluetooth: "ash://bluetooth",
   volume: "ash://volume",
   phone: "ash://phone",
   lyrics: "ash://lyrics",
@@ -137,7 +141,14 @@ export const api = {
   claudeDisconnect: () => call<ClaudeState>("claude_disconnect"),
   claudeDecide: (id: number, choice: PermissionChoice) => call<boolean>("claude_decide", { id, choice }),
   claudeForget: (id: string) => call<void>("claude_forget", { id }),
-  askClaude: (id: number, prompt: string) => call<void>("ask_claude", { id, prompt }),
+  ask: (id: number, prompt: string, history: AskTurn[]) => call<void>("ask", { id, prompt, history }),
+  askWarm: () => call<void>("ask_warm"),
+  askStatus: () => call<AskStatus>("ask_status"),
+  askPull: () => call<void>("ask_pull"),
+  getOllama: () => call<void>("get_ollama"),
+  btConnect: (id: string, on: boolean) => call<void>("bt_connect", { id, on }),
+  btRefresh: () => call<void>("bt_refresh"),
+  openBluetoothSettings: () => call<void>("open_bluetooth_settings"),
   askStop: () => call<void>("ask_stop"),
   setVolume: (volume: VolumeState) => call<void>("set_volume", { volume }),
   lyrics: (retry = false) => call<Lyrics>("lyrics", { retry }),

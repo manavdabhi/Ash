@@ -14,6 +14,7 @@
 
 pub mod activity;
 pub mod ashley;
+pub mod bluetooth;
 pub mod claude;
 pub mod clipboard;
 pub mod db;
@@ -22,6 +23,7 @@ pub mod imaging;
 pub mod lyrics;
 pub mod mood;
 pub mod notifications;
+pub mod ollama;
 pub mod qr;
 pub mod relay;
 pub mod reminders;

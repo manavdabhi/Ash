@@ -10,7 +10,7 @@ use ash_core::db::ClearScope;
 use ash_core::lyrics::Lyrics;
 use ash_core::notifications::{NotifApp, NotifItem, NotifStatus};
 use ash_core::types::{
-    ActivityStats, ClipItem, MediaAction, NewReminder, Note, PhoneShare, Rect, Reminder, ShelfItem, Snapshot,
+    ActivityStats, AskStatus, AskTurn, ClipItem, MediaAction, NewReminder, Note, PhoneShare, Rect, Reminder, ShelfItem, Snapshot,
     VolumeState,
 };
 use ash_core::Settings;
@@ -176,13 +176,45 @@ pub async fn claude_forget(id: String) -> Res<()> {
 }
 
 #[tauri::command]
-pub async fn ask_claude(id: u32, prompt: String) -> Res<()> {
-    services::claude::ask(ctx()?, id, prompt)
+pub async fn ask(id: u32, prompt: String, history: Vec<AskTurn>) -> Res<()> {
+    services::ask::ask(ctx()?, id, prompt, history)
+}
+
+#[tauri::command]
+pub async fn ask_warm() -> Res<()> {
+    services::ask::warm(ctx()?);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn ask_status() -> Res<AskStatus> {
+    Ok(services::ask::status(ctx()?))
+}
+
+#[tauri::command]
+pub async fn ask_pull() -> Res<()> {
+    services::ask::pull(ctx()?);
+    Ok(())
+}
+
+// ───────────── Bluetooth ─────────────
+
+#[tauri::command]
+pub async fn bt_connect(id: String, on: bool) -> Res<()> {
+    ctx()?.bluetooth.send(services::bluetooth::Msg::Connect { address: id, on });
+    Ok(())
+}
+
+/// The Devices card opened: look at the charge now.
+#[tauri::command]
+pub async fn bt_refresh() -> Res<()> {
+    ctx()?.bluetooth.send(services::bluetooth::Msg::Refresh);
+    Ok(())
 }
 
 #[tauri::command]
 pub async fn ask_stop() -> Res<()> {
-    services::claude::stop_ask(ctx()?);
+    services::ask::stop(ctx()?);
     Ok(())
 }
 
@@ -434,6 +466,18 @@ pub async fn banner_action(key: String, action: String) -> Res<()> {
 #[tauri::command]
 pub async fn open_notification_settings() -> Res<()> {
     crate::win::shell::open_url("ms-settings:notifications");
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn open_bluetooth_settings() -> Res<()> {
+    crate::win::shell::open_url("ms-settings:bluetooth");
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn get_ollama() -> Res<()> {
+    crate::win::shell::open_url("https://ollama.com/download/windows");
     Ok(())
 }
 

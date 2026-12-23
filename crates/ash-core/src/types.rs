@@ -135,6 +135,8 @@ pub enum BannerKind {
     Media,
     /// Claude Code finished, or needs you.
     Claude,
+    /// A Bluetooth device connected, or its battery is low.
+    Bluetooth,
     Battery,
     BatteryLow,
     Charged,
@@ -556,6 +558,109 @@ pub struct AskChunk {
     pub text: String,
     pub done: bool,
     pub error: Option<String>,
+    /// What's missing to answer, so the card can offer it.
+    #[serde(default)]
+    pub need: Option<AskNeed>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum AskNeed {
+    /// Ollama isn't installed.
+    Ollama,
+    /// The chosen model isn't downloaded yet.
+    Model,
+}
+
+/// One question and its answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AskTurn {
+    pub q: String,
+    pub a: String,
+}
+
+/// Is the local model ready?
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AskStatus {
+    pub installed: bool,
+    pub running: bool,
+    pub has_model: bool,
+    pub models: Vec<String>,
+}
+
+/// Download of a local model.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AskPull {
+    pub model: String,
+    pub percent: Option<u8>,
+    pub done: bool,
+    pub error: Option<String>,
+}
+
+// ───────────────────────────── Bluetooth ────────────────────────────
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum BtKind {
+    Earbuds,
+    Headphones,
+    Speaker,
+    Phone,
+    Computer,
+    Watch,
+    Keyboard,
+    Mouse,
+    Gamepad,
+    Pen,
+    #[default]
+    Other,
+}
+
+/// One battery.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct BtCell {
+    pub percent: u8,
+    pub charging: bool,
+}
+
+/// A paired Bluetooth device. Anything it doesn't tell is `null`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BtDevice {
+    /// The Bluetooth address, `AABBCCDDEEFF`.
+    pub id: String,
+    pub name: String,
+    pub kind: BtKind,
+    pub connected: bool,
+    /// Connecting or disconnecting right now, because you asked.
+    pub busy: bool,
+    /// The one number Windows (or an over-ear headphone) gives.
+    pub battery: Option<u8>,
+    pub charging: bool,
+    pub left: Option<BtCell>,
+    pub right: Option<BtCell>,
+    pub case: Option<BtCell>,
+    pub left_in_ear: Option<bool>,
+    pub right_in_ear: Option<bool>,
+    /// Told by the device, or worked out from how fast the charge falls.
+    pub minutes_left: Option<u16>,
+    pub firmware: Option<String>,
+    pub model: Option<String>,
+    /// Windows plays sound through it.
+    pub output: bool,
+    /// It has a sound output Ash can connect and disconnect.
+    pub can_connect: bool,
+    #[ts(type = "number | null")]
+    pub connected_at: Option<i64>,
 }
 
 // ──────────────────────── focus timer / reminders ───────────────────
@@ -679,6 +784,7 @@ pub struct Snapshot {
     pub system: SystemState,
     pub claude: crate::claude::ClaudeState,
     pub volume: VolumeState,
+    pub bluetooth: Vec<BtDevice>,
     pub timer: TimerState,
     /// Unread messages in the inbox.
     pub unread: u32,

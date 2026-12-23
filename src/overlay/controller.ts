@@ -161,8 +161,8 @@ function runBannerAction(b: Banner, action: string) {
     else finishBanner();
     return;
   }
-  if (action === "claude") {
-    expand("claude");
+  if (action === "claude" || action === "devices") {
+    expand(action);
     return;
   }
   api.bannerAction(b.key, action).catch(() => {});
@@ -667,6 +667,7 @@ export function startOverlay() {
   on<VolumeState>(EV.volume, onVolume);
   on(EV.phone, (phone) => useData.setState({ phone: phone as never }));
   on(EV.lyrics, (lyrics) => useData.setState({ lyrics: lyrics as never }));
+  on(EV.bluetooth, (bluetooth) => useData.setState({ bluetooth: bluetooth as never }));
   on(EV.mood, (mood) => useData.setState({ mood: mood as never }));
   on(EV.media, (media) => useData.setState({ media: media as never }));
   on(EV.activity, (activity) => useData.setState({ activity: activity as never }));

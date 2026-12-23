@@ -18,5 +18,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 base64 = "0.22"
 sha2 = "0.10"
 quick-xml = "0.42"
+# Talks to Ollama on 127.0.0.1 only, so no TLS here.
+ureq = { version = "3", default-features = false }
 
 [dev-dependencies]

@@ -96,6 +96,20 @@ export function System() {
         <Toggle value={s.media.onlineLyrics} onChange={(v) => update((x) => void (x.media.onlineLyrics = v))} />
       </Row>
     </Section>
+    <Section title="Bluetooth" hint="Only paired devices, only on this PC. Ash reads their names and charge, never sound.">
+      <Row label="Show Bluetooth devices">
+        <Toggle value={s.bluetooth.enabled} onChange={(v) => update((x) => void (x.bluetooth.enabled = v))} />
+      </Row>
+      <Row label="Tell me when one connects" hint="With its charge: left, right and case where the earbuds say so.">
+        <Toggle value={s.bluetooth.connectBanner} onChange={(v) => update((x) => void (x.bluetooth.connectBanner = v))} />
+      </Row>
+      <Row label="Warn when one runs low" hint="Once at 20% and once at 10%.">
+        <Toggle value={s.bluetooth.lowBanner} onChange={(v) => update((x) => void (x.bluetooth.lowBanner = v))} />
+      </Row>
+      <Row label="Read left, right and case" hint="Talks to the earbuds themselves. Turn this off if their own Windows app can't connect while Ash runs.">
+        <Toggle value={s.bluetooth.buds} onChange={(v) => update((x) => void (x.bluetooth.buds = v))} />
+      </Row>
+    </Section>
     <Section title="Live Activity banners" hint="Banners queue one at a time and never stack.">
       {rows.map(([key, label, hint]) => (
         <Row key={key} label={label} hint={hint}>

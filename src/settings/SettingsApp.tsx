@@ -1,9 +1,10 @@
 // The settings window: custom title bar, sidebar, and auto-saving sections.
 
-import { Activity as ActivityIcon, Bell, Clipboard as ClipIcon, Database, Info, MessageCircle, Minus, Palette, Settings2, Smile, Sparkles, Target, X } from "lucide-react";
+import { Activity as ActivityIcon, Bell, Clipboard as ClipIcon, Database, Info, MessageCircle, MessageCircleQuestion, Minus, Palette, Settings2, Smile, Sparkles, Target, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState, type ReactElement } from "react";
 import { isTauri } from "@/lib/backend";
+import { Ask } from "./sections/Ask";
 import { Claude } from "./sections/Claude";
 import { About, Data } from "./sections/Data";
 import { FocusReminders } from "./sections/Focus";
@@ -18,6 +19,7 @@ const PAGES: { id: string; label: string; icon: typeof Info; view: () => ReactEl
   { id: "appearance", label: "Appearance", icon: Palette, view: Appearance },
   { id: "personality", label: "Personality", icon: Smile, view: Personality },
   { id: "focus", label: "Focus & reminders", icon: Target, view: FocusReminders },
+  { id: "ask", label: "Ask", icon: MessageCircleQuestion, view: Ask },
   { id: "claude", label: "Claude", icon: Sparkles, view: Claude },
   { id: "messages", label: "Messages", icon: MessageCircle, view: Messages },
   { id: "activity", label: "Activity", icon: ActivityIcon, view: Activity },

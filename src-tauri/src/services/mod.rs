@@ -6,6 +6,8 @@
 
 pub mod activity;
 pub mod ashley;
+pub mod ask;
+pub mod bluetooth;
 pub mod claude;
 pub mod clipboard;
 pub mod lyrics;

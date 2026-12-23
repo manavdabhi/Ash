@@ -2,6 +2,8 @@
 import type { ActivitySettings } from "./ActivitySettings";
 import type { AppearanceSettings } from "./AppearanceSettings";
 import type { AshleySettings } from "./AshleySettings";
+import type { AskSettings } from "./AskSettings";
+import type { BluetoothSettings } from "./BluetoothSettings";
 import type { ClaudeSettings } from "./ClaudeSettings";
 import type { ClipboardSettings } from "./ClipboardSettings";
 import type { FocusSettings } from "./FocusSettings";
@@ -12,4 +14,4 @@ import type { PersonalitySettings } from "./PersonalitySettings";
 import type { ReminderSettings } from "./ReminderSettings";
 import type { SystemSettings } from "./SystemSettings";
 
-export type Settings = { general: GeneralSettings, appearance: AppearanceSettings, activity: ActivitySettings, clipboard: ClipboardSettings, claude: ClaudeSettings, media: MediaSettings, system: SystemSettings, ashley: AshleySettings, personality: PersonalitySettings, focus: FocusSettings, reminders: ReminderSettings, notifications: NotificationSettings, };
+export type Settings = { general: GeneralSettings, appearance: AppearanceSettings, activity: ActivitySettings, clipboard: ClipboardSettings, claude: ClaudeSettings, ask: AskSettings, media: MediaSettings, bluetooth: BluetoothSettings, system: SystemSettings, ashley: AshleySettings, personality: PersonalitySettings, focus: FocusSettings, reminders: ReminderSettings, notifications: NotificationSettings, };

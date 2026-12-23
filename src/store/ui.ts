@@ -18,8 +18,9 @@ export type ModuleId =
   | "clips"
   | "notes"
   | "activity"
+  | "devices"
   | "system";
-export const MODULES: ModuleId[] = ["home", "claude", "media", "ask", "focus", "inbox", "calendar", "shelf", "clips", "notes", "activity", "system"];
+export const MODULES: ModuleId[] = ["home", "claude", "media", "ask", "focus", "inbox", "calendar", "shelf", "clips", "notes", "activity", "devices", "system"];
 
 export interface ShownBanner extends Banner {
   id: number;

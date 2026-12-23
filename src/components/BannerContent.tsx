@@ -10,6 +10,7 @@ import {
   BatteryFull,
   BatteryLow,
   BatteryWarning,
+  Bluetooth,
   Clipboard,
   Coffee,
   Download,
@@ -38,11 +39,13 @@ import { onBannerAction } from "@/overlay/controller";
 import { isRichBanner } from "@/overlay/layout";
 import { useUi, type ShownBanner } from "@/store/ui";
 import { AppBadge } from "./ui/AppBadge";
+import { BtCells, BtIcon } from "./ui/Bluetooth";
 import { ClaudeMark } from "./ui/ClaudeMark";
 
 const ICONS: Record<BannerKind, LucideIcon> = {
   media: Music,
   claude: ClaudeMark as unknown as LucideIcon,
+  bluetooth: Bluetooth,
   battery: BatteryLow,
   batteryLow: BatteryWarning,
   charged: BatteryFull,
@@ -124,6 +127,7 @@ function Lead({ banner }: { banner: ShownBanner }) {
 export function BannerContent({ box }: { box: Box }) {
   const banner = useUi((s) => s.banner);
   const reduce = useData((s) => s.settings?.appearance.reduceMotion ?? false);
+  const device = useData((s) => (banner?.kind === "bluetooth" ? s.bluetooth.find((d) => `bt:${d.id}` === banner.key) : undefined));
   if (!banner) return null;
   const alert = banner.priority === "alert";
   const rich = isRichBanner(banner);
@@ -135,7 +139,13 @@ export function BannerContent({ box }: { box: Box }) {
       className={`in banner${alert ? " banner--alert" : ""}${rich ? " banner--rich" : ""} banner--${banner.kind}`}
       {...blurIn(reduce, { delay: 0.02, y: 3 })}
     >
-      <Lead banner={banner} />
+      {device ? (
+        <span className="banner__icon banner__icon--bt">
+          <BtIcon kind={device.kind} size={24} />
+        </span>
+      ) : (
+        <Lead banner={banner} />
+      )}
       <div className="banner__text">
         <div className="banner__row">
           <span className="banner__title">{banner.title}</span>
@@ -146,6 +156,7 @@ export function BannerContent({ box }: { box: Box }) {
         {!confirm && banner.subtitle ? <div className="banner__sub">{banner.subtitle}</div> : null}
         {banner.body ? <div className="banner__body">{confirm ? `“${banner.body}”` : banner.body}</div> : null}
       </div>
+      {device ? <BtCells device={device} size={42} /> : null}
       {actions.length > 0 ? (
         <div className="banner__actions">
           {actions.map((a) => (

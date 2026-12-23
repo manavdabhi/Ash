@@ -54,7 +54,7 @@ const PRIORITY: Record<ReactionName, number> = {
   squeeze: 5,
   release: 5,
 };
-const NOTICE = new Set<Banner["kind"]>(["message", "code", "meeting", "call", "missedCall", "away", "ashleyConfirm"]);
+const NOTICE = new Set<Banner["kind"]>(["message", "code", "meeting", "call", "missedCall", "away", "ashleyConfirm", "bluetooth"]);
 
 let current: { name: ReactionName; id: number } | null = null;
 let playSeq = 0;

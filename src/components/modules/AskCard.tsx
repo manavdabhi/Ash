@@ -1,27 +1,34 @@
-// Ask: type a question and Claude answers here (through your own Claude Code
-// login). Sums are worked out on the spot, without asking anyone. The four
+// Ask: type a question and the model on this PC answers here (through Ollama),
+// or your Claude Code if you chose that in Settings. Sums are worked out on the spot, without asking anyone. The four
 // buttons work on what you typed, or on the last text you copied.
 
-import { ArrowUp, Check, Copy, FileText, Languages, ListCollapse, RotateCcw, SpellCheck, Square } from "lucide-react";
+import { ArrowUp, Check, Copy, Download, FileText, Languages, ListCollapse, RotateCcw, SpellCheck, Square } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { AskChunk } from "@/bindings/AskChunk";
+import type { AskNeed } from "@/bindings/AskNeed";
+import type { AskPull } from "@/bindings/AskPull";
+import { translatePrompt } from "@/lib/ask";
 import { api, EV, on } from "@/lib/backend";
 import { calculate, formatNumber } from "@/lib/calc";
 import { touch } from "@/lib/springs";
+import { useData } from "@/store/data";
 import { useUi } from "@/store/ui";
 
 interface Turn {
   q: string;
+  /** What was really sent (a button adds its instruction). */
+  prompt: string;
   a: string;
   busy: boolean;
   error: string | null;
+  need: AskNeed | null;
 }
 
 const TASKS = [
   { id: "explain", label: "Explain", icon: FileText, ask: "Explain this simply:" },
   { id: "spell", label: "Check spelling", icon: SpellCheck, ask: "Fix the spelling and grammar. Reply with only the corrected text:" },
-  { id: "translate", label: "Translate", icon: Languages, ask: "Translate this to English, or to Hindi if it is already English. Reply with only the translation:" },
+  { id: "translate", label: "Translate", icon: Languages, ask: translatePrompt },
   { id: "sum", label: "Summarize", icon: ListCollapse, ask: "Summarize this in a few short lines:" },
 ];
 
@@ -29,6 +36,9 @@ let seq = 1;
 /** Kept while Ash runs, so closing the card doesn't lose the answer. */
 let kept: Turn[] = [];
 let live = 0;
+/** Download of the model, while it runs. */
+let pull: AskPull | null = null;
+let warmedAt = 0;
 const watchers = new Set<() => void>();
 const update = (fn: (t: Turn) => Turn) => {
   if (kept.length) kept = [...kept.slice(0, -1), fn(kept[kept.length - 1])];
@@ -39,7 +49,18 @@ function wire() {
   if (wired) return;
   wired = true;
   on<AskChunk>(EV.ask, (c) => {
-    if (c.id === live) update((t) => ({ ...t, a: t.a + c.text, busy: !c.done, error: c.error ?? t.error }));
+    if (c.id === live) update((t) => ({ ...t, a: t.a + c.text, busy: !c.done, error: c.error ?? t.error, need: c.need ?? t.need }));
+  });
+  on<AskPull>(EV.model, (p) => {
+    pull = p.done ? null : p;
+    const last = kept[kept.length - 1];
+    if (last?.need !== "model") return watchers.forEach((w) => w());
+    if (p.error) update((t) => ({ ...t, error: p.error }));
+    else if (p.done) {
+      // Now answer what was asked.
+      kept = kept.slice(0, -1);
+      send(last.q, last.prompt);
+    } else watchers.forEach((w) => w());
   });
 }
 
@@ -49,14 +70,63 @@ function send(shown: string, prompt: string) {
   const before = kept
     .filter((t) => t.a && !t.error)
     .slice(-3)
-    .map((t) => `User: ${t.q}\nYou: ${t.a}`)
-    .join("\n\n");
-  kept = [...kept, { q: shown, a: "", busy: true, error: null }].slice(-12);
+    .map((t) => ({ q: t.prompt, a: t.a }));
+  kept = [...kept, { q: shown, prompt, a: "", busy: true, error: null, need: null }].slice(-12);
   watchers.forEach((w) => w());
-  api.askClaude(live, before ? `Earlier in this conversation:\n${before}\n\nUser: ${prompt}` : prompt).catch((e) => update((t) => ({ ...t, busy: false, error: String(e) })));
+  api.ask(live, prompt, before).catch((e) => update((t) => ({ ...t, busy: false, error: String(e) })));
+}
+
+/** Load the model as you start typing, so the answer comes sooner. */
+function warm() {
+  if (Date.now() - warmedAt < 5 * 60_000) return;
+  warmedAt = Date.now();
+  api.askWarm().catch(() => {});
+}
+
+/** What went wrong, and a button that fixes it. */
+function Trouble({ turn }: { turn: Turn }) {
+  const again = () => {
+    kept = kept.slice(0, -1);
+    send(turn.q, turn.prompt);
+  };
+  if (turn.need === "model" && pull) {
+    return (
+      <div className="ask__pull">
+        <p>
+          Downloading {pull.model}
+          <b>{pull.percent === null ? "…" : ` ${pull.percent}%`}</b>
+        </p>
+        <span className="ask__track">
+          <i style={{ transform: `scaleX(${(pull.percent ?? 0) / 100})` }} />
+        </span>
+        <small>One time only. You can close this card.</small>
+      </div>
+    );
+  }
+  return (
+    <>
+      <p className="is-err">{turn.error}</p>
+      <div className="ask__after">
+        {turn.need === "model" ? (
+          <button className="linkbtn" onClick={() => api.askPull().catch(() => {})}>
+            <Download size={11} /> Download it
+          </button>
+        ) : null}
+        {turn.need === "ollama" ? (
+          <button className="linkbtn" onClick={() => api.getOllama().catch(() => {})}>
+            <Download size={11} /> Get Ollama
+          </button>
+        ) : null}
+        <button className="linkbtn" onClick={again}>
+          <RotateCcw size={11} /> Try again
+        </button>
+      </div>
+    </>
+  );
 }
 
 export function AskCard() {
+  const model = useData((s) => (s.settings?.ask.engine === "claude" ? "Claude" : (s.settings?.ask.model ?? "")));
   const [text, setText] = useState("");
   const [, render] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -120,7 +190,7 @@ export function AskCard() {
       return;
     }
     const short = body.replace(/\s+/g, " ").slice(0, 60);
-    send(`${t.label}: ${short}${body.length > 60 ? "…" : ""}`, `${t.ask}\n\n${body.slice(0, 20_000)}`);
+    send(`${t.label}: ${short}${body.length > 60 ? "…" : ""}`, `${typeof t.ask === "string" ? t.ask : t.ask(body)}\n\n${body.slice(0, 16_000)}`);
     setText("");
   };
 
@@ -134,7 +204,10 @@ export function AskCard() {
           placeholder={note ?? (kept.length ? "Ask a follow-up…" : "Ask anything, or type a sum")}
           maxLength={4000}
           spellCheck={false}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (e.target.value) warm();
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter") submit();
             if (e.key === "Escape") {
@@ -173,7 +246,7 @@ export function AskCard() {
       {turn ? (
         <div className="ask__answer" ref={answer}>
           <small>{turn.q}</small>
-          {turn.error ? <p className="is-err">{turn.error}</p> : turn.a ? <p>{turn.a}</p> : turn.busy ? <p className="dots"><i /><i /><i /></p> : <p className="muted">Stopped.</p>}
+          {turn.error ? <Trouble turn={turn} /> : turn.a ? <p>{turn.a}</p> : turn.busy ? <p className="dots"><i /><i /><i /></p> : <p className="muted">Stopped.</p>}
           {!turn.busy && turn.a ? (
             <div className="ask__after">
               <button className="linkbtn" onClick={() => copy(turn.a)}>
@@ -188,6 +261,7 @@ export function AskCard() {
               >
                 <RotateCcw size={11} /> New
               </button>
+              <span className="ask__model">{model}</span>
             </div>
           ) : null}
         </div>

@@ -21,7 +21,9 @@ pub struct Settings {
     pub activity: ActivitySettings,
     pub clipboard: ClipboardSettings,
     pub claude: ClaudeSettings,
+    pub ask: AskSettings,
     pub media: MediaSettings,
+    pub bluetooth: BluetoothSettings,
     pub system: SystemSettings,
     pub ashley: AshleySettings,
     pub personality: PersonalitySettings,
@@ -187,6 +189,54 @@ pub struct ClaudeSettings {
 impl Default for ClaudeSettings {
     fn default() -> Self {
         Self { enabled: true, port: 47654, permissions: true, done_banner: true, ask_model: "sonnet".into() }
+    }
+}
+
+/// Who answers in the Ask card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum AskEngine {
+    /// A model on this PC, through Ollama. Nothing leaves the PC.
+    #[default]
+    Local,
+    /// Your installed Claude Code (`claude.askModel`).
+    Claude,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct AskSettings {
+    pub engine: AskEngine,
+    /// The Ollama model, as in `ollama run <model>`.
+    pub model: String,
+    /// Ollama's port on 127.0.0.1.
+    pub port: u16,
+}
+
+impl Default for AskSettings {
+    fn default() -> Self {
+        Self { engine: AskEngine::Local, model: "llama3.2:3b".into(), port: 11434 }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct BluetoothSettings {
+    /// Watch Bluetooth devices at all.
+    pub enabled: bool,
+    /// Ask earbuds for left, right and case charge. Turn off if their own
+    /// Windows app can't connect while Ash runs.
+    pub buds: bool,
+    pub connect_banner: bool,
+    pub low_banner: bool,
+}
+
+impl Default for BluetoothSettings {
+    fn default() -> Self {
+        Self { enabled: true, buds: true, connect_banner: true, low_banner: true }
     }
 }
 
@@ -431,6 +481,15 @@ impl Settings {
         if !matches!(c.ask_model.as_str(), "haiku" | "sonnet" | "opus") {
             c.ask_model = ClaudeSettings::default().ask_model;
         }
+        let a = &mut self.ask;
+        a.model = a.model.trim().to_string();
+        let plain = |c: char| c.is_ascii_alphanumeric() || "._:/-".contains(c);
+        if a.model.is_empty() || a.model.len() > 120 || !a.model.chars().all(plain) {
+            a.model = AskSettings::default().model;
+        }
+        if a.port < 1024 {
+            a.port = AskSettings::default().port;
+        }
         self.focus.default_minutes = self.focus.default_minutes.clamp(5, 180);
         self.reminders.countdown_hour = self.reminders.countdown_hour.min(23);
         let p = &mut self.personality;
@@ -492,10 +551,13 @@ mod tests {
         s.appearance.glass_opacity = 9.0;
         s.activity.idle_minutes = 0;
         s.claude.ask_model = "--evil".into();
+        s.ask.model = "bad name".into();
+        s.ask.port = 80;
         s.sanitize();
         assert_eq!(s.appearance.glass_opacity, 1.0);
         assert_eq!(s.activity.idle_minutes, 1);
         assert_eq!(s.claude.ask_model, "sonnet");
+        assert_eq!(s.ask, AskSettings::default());
     }
 
     #[test]

@@ -100,6 +100,10 @@ export function createMockClaude(emit: Emit) {
   const lyricsFor = (key: string): Lyrics => ({ key, searching: false, lines: online ? LINES.concat(LINES, LINES, LINES).map((text, i) => ({ atMs: 70_000 + i * 4200, text })) : [] });
 
   let askTimer = 0;
+  let mode = "ok";
+  const askMode = (m: string) => {
+    mode = m;
+  };
   const call = (cmd: string, a: Record<string, unknown>): { handled: boolean; value?: unknown } => {
     const ok = (value?: unknown) => ({ handled: true, value });
     switch (cmd) {
@@ -116,14 +120,40 @@ export function createMockClaude(emit: Emit) {
         state = { ...state, sessions: state.sessions.filter((s) => s.id !== a.id) };
         push();
         return ok();
-      case "ask_claude": {
-        log.push(`ask:${a.prompt}`);
+      case "ask_warm":
+        log.push("warm");
+        return ok();
+      case "ask_status":
+        return ok({ installed: mode !== "noollama", running: mode !== "noollama", hasModel: mode === "ok", models: mode === "ok" ? ["llama3.2:3b", "qwen3:4b"] : [] });
+      case "ask_pull": {
+        let p = 0;
+        const step = window.setInterval(() => {
+          p += 10;
+          const done = p > 100;
+          if (done) {
+            window.clearInterval(step);
+            mode = "ok";
+          }
+          emit("ash://model", { model: "llama3.2:3b", percent: Math.min(p, 100), done, error: null });
+        }, 120);
+        return ok();
+      }
+      case "get_ollama":
+        log.push("get_ollama");
+        return ok();
+      case "ask": {
+        log.push(`ask:${a.prompt}|earlier:${(a.history as unknown[]).length}`);
+        if (mode !== "ok") {
+          const none = mode === "noollama";
+          emit("ash://ask", { id: a.id, text: "", done: true, error: none ? "Ollama isn't installed on this PC yet. It's free: ollama.com/download" : "llama3.2:3b isn't downloaded yet.", need: none ? "ollama" : "model" });
+          return ok();
+        }
         const words = "Rayleigh scattering: sunlight hits air molecules, and short blue waves bounce around far more than long red ones, so blue reaches your eyes from every direction.".split(" ");
         let i = 0;
         window.clearInterval(askTimer);
         askTimer = window.setInterval(() => {
           const done = i >= words.length;
-          emit("ash://ask", { id: a.id, text: done ? "" : (i ? " " : "") + words[i++], done, error: null });
+          emit("ash://ask", { id: a.id, text: done ? "" : (i ? " " : "") + words[i++], done, error: null, need: null });
           if (done) window.clearInterval(askTimer);
         }, 45);
         return ok();
@@ -182,6 +212,7 @@ export function createMockClaude(emit: Emit) {
     claude,
     done,
     log,
+    askMode,
     state: () => state,
     volume: (level?: number) => {
       if (level !== undefined) {

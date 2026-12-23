@@ -80,7 +80,14 @@ pub fn run() {
             commands::claude_disconnect,
             commands::claude_decide,
             commands::claude_forget,
-            commands::ask_claude,
+            commands::ask,
+            commands::ask_warm,
+            commands::ask_status,
+            commands::ask_pull,
+            commands::bt_connect,
+            commands::bt_refresh,
+            commands::open_bluetooth_settings,
+            commands::get_ollama,
             commands::ask_stop,
             commands::set_volume,
             commands::lyrics,
@@ -134,6 +141,7 @@ pub fn run() {
             let (clip_s, clip_rx) = clipboard::ClipboardService::channel();
             let (sys_h, sys_rx) = system::SystemHandle::channel();
             let (volume_h, volume_rx) = volume::VolumeHandle::channel();
+            let (bluetooth_h, bluetooth_rx) = services::bluetooth::BluetoothHandle::channel();
             let (timer_h, timer_rx) = timer::TimerHandle::channel();
             let (rem_h, rem_rx) = reminders::RemindersHandle::channel();
             let (notif_s, notif_rx) = notifications::NotifService::channel();
@@ -155,6 +163,8 @@ pub fn run() {
                 lyrics: Default::default(),
                 phone: Default::default(),
                 volume: volume_h,
+                ask: Default::default(),
+                bluetooth: bluetooth_h,
                 timer: timer_h,
                 reminders: rem_h,
                 notifications: notif_s,
@@ -170,6 +180,7 @@ pub fn run() {
             system::start(ctx.clone(), sys_rx);
             volume::start(ctx.clone(), volume_rx);
             services::claude::start(ctx.clone());
+            services::bluetooth::start(ctx.clone(), bluetooth_rx);
             timer::start(ctx.clone(), timer_rx);
             reminders::start(ctx.clone(), rem_rx);
             notifications::start(ctx.clone(), notif_rx);
@@ -228,7 +239,7 @@ pub fn run() {
     app.run(|_app, event| {
         if let RunEvent::Exit = event {
             if let Some(c) = ctx::get() {
-                services::claude::stop_ask(c);
+                services::ask::stop(c);
                 activity::stop(c);
             }
         }
@@ -268,6 +279,9 @@ pub(crate) fn apply_settings(ctx: &AppCtx, old: &Settings, new: &Settings) {
     }
     if old.clipboard.history_size != new.clipboard.history_size {
         clipboard::apply_settings(ctx);
+    }
+    if old.bluetooth != new.bluetooth {
+        ctx.bluetooth.send(services::bluetooth::Msg::SettingsChanged);
     }
     notifications::apply_settings(ctx, old, new);
     mood::update_late_night(ctx);

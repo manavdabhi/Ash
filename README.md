@@ -2,7 +2,7 @@
 
 A quiet, alive island at the top of your screen. Two glowing eyes that blink, follow your cursor and react to what's happening on your PC. Ashley's sibling.
 
-- **Yours.** Everything is stored in `%APPDATA%\Ash`. No account, no tracking. Only two things go online, and only if you use them: **Ask** (through your own Claude Code) and **online lyrics** (off by default). See [Privacy](#privacy).
+- **Yours.** Everything is stored in `%APPDATA%\Ash`. No account, no tracking. **Ask** answers with a model on this PC. The one thing Ash itself can send online is a song's title for **online lyrics** (off by default). See [Privacy](#privacy).
 - **Light.** Event-driven Rust core; the UI only renders state that is pushed to it.
 - **Purple and black.** Black glass, purple glow. Red only ever means a real alert.
 
@@ -12,10 +12,10 @@ A quiet, alive island at the top of your screen. Two glowing eyes that blink, fo
 |---|---|
 | Resting | The eyes, with what's going on beside them: the song, the timer, or what Claude is doing. A second thing gets its own bubble. |
 | Hover | Springs wider, eyes follow the cursor, a live line shows the details. |
-| Click / **F3** | Opens the card: **Home · Claude · Music · Ask · Focus · Inbox · Calendar · Tray · Clips** (keys 1–9), then Notes · Activity · System. Start typing to ask. Esc or a click outside closes it. |
+| Click / **F3** | Opens the card: **Home · Claude · Music · Ask · Focus · Inbox · Calendar · Tray · Clips** (keys 1–9), then Notes · Activity · Devices · System. Start typing to ask. Esc or a click outside closes it. |
 | Hold and slide | Moves it: floating, a notch at the edge, or tucked away (below). |
 | Scroll on it | Sets a focus timer (scroll to choose minutes, click or wait to start). |
-| Live Activities | Claude finished, song change, battery, Wi-Fi, downloads, files copied, break nudge: one at a time. The volume bar shows when the volume changes. |
+| Live Activities | Claude finished, song change, Bluetooth device connected, battery, Wi-Fi, downloads, files copied, break nudge: one at a time. The volume bar shows when the volume changes. |
 | Messages | WhatsApp, Discord, Telegram, Teams, Phone Link…: sender, preview, codes to copy, meetings to join, calls. |
 | Drag onto it | Opens wide to catch files, links, text or images into the tray. |
 | Right-click | Settings. |
@@ -42,9 +42,30 @@ Open the **Claude** card and press **Connect Claude Code** once. From then on, i
 
 **How.** Connecting adds entries to Claude Code's own *hooks* in `%USERPROFILE%\.claude\settings.json` (your other settings stay, and a backup `settings.json.before-ash` is kept). For each event Claude Code starts `ash.exe --claude-hook`, which hands it to the running Ash over 127.0.0.1 with a private token and exits. When Ash isn't running it exits silently, so Claude Code isn't affected. Settings → Claude → **Disconnect** removes the entries. If you move or reinstall Ash to another folder, connect again.
 
-**Ask.** Type a question in the Ask card, or use *Explain*, *Check spelling*, *Translate* or *Summarize* on what you last copied. It runs your installed `claude` command with your own login, so it counts towards your Claude plan. It has no tools: it can't read or change your files. Sums (`1500 × 12%`) are worked out on the spot, without Claude.
-
 ---
+
+## Ask: a model on this PC
+
+Type a question in the Ask card, or use *Explain*, *Check spelling*, *Translate* or *Summarize* on what you last copied. It's answered by **`llama3.2:3b`** through [Ollama](https://ollama.com/download/windows): nothing leaves the PC and it works offline.
+
+- Install Ollama once. Ash starts it by itself if it isn't running, and loads the model as you start typing. The first answer after a while takes a few seconds longer.
+- If the model isn't there yet, the card offers **Download it** (about 2 GB, once). In a terminal that's `ollama pull llama3.2:3b`.
+- Settings → Ask: choose any other Ollama model, or your Claude Code (`claude` command, counts towards your plan, no access to your files).
+- A 3B model is quick but small: good for short explanations, fixing and rewriting text; check facts that matter. Its Hindi is good, casual Hinglish less so.
+- Sums (`1500 × 12%`) are worked out on the spot, without a model.
+
+## Bluetooth devices
+
+When a paired device connects, the island shows it with its charge. The **Devices** card has the details and connects or disconnects your sound devices.
+
+| Device | What Ash can show |
+| --- | --- |
+| Earbuds with Google Fast Pair (many boAt, realme, OnePlus, Nothing, JBL, Sony, Pixel models) | left, right and case charge, charging; time left and firmware if they send it |
+| Samsung Galaxy Buds | left, right and case charge, which one is in your ear |
+| AirPods and some Beats | left, right and case charge in steps of 10, charging, in ear |
+| Everything else (headphones, mice, keyboards, controllers, …) | the one number Windows knows, if the device tells it |
+
+The case only reports while it's open or holding a bud, so its last value stays until the device reconnects. When a device doesn't say how long it lasts, Ash works it out once the charge has dropped a few percent. You get one warning at 20 % and one at 10 %. The switches are in Settings → System → Bluetooth. If your earbuds' own Windows app can't connect while Ash runs, turn off *Read left, right and case*.
 
 ## The cards
 
@@ -88,11 +109,11 @@ The first build compiles the Rust side and takes a few minutes; after that it's 
 ```powershell
 cd C:\Ash
 npm run tauri build
-# → target\release\bundle\nsis\Ash_0.1.0_x64-setup.exe   (per-user install, no admin)
-# → target\release\bundle\msi\Ash_0.1.0_x64_en-US.msi
+# → target\release\bundle\nsis\Ash_0.2.0_x64-setup.exe   (per-user install, no admin)
+# → target\release\bundle\msi\Ash_0.2.0_x64_en-US.msi
 ```
 
-Every push also builds both installers on GitHub Actions: open the repo's **Actions** tab, pick the latest **build** run and download **ash-windows-installers**. Pushing a tag like `v0.1.0` creates a draft release with them attached.
+Every push also builds both installers on GitHub Actions: open the repo's **Actions** tab, pick the latest **build** run and download **ash-windows-installers**. Pushing a tag like `v0.2.0` creates a draft release with them attached.
 
 The installers aren't code-signed, so Windows SmartScreen will say "Windows protected your PC". Click **More info → Run anyway**.
 
@@ -128,13 +149,15 @@ Run `npm run tauri dev`, then go through these. Logs are in `%APPDATA%\Ash\logs\
 
 **6. System pulse.** Card → System: battery ring (an orbiting dot while charging), network, live CPU/RAM, disk. Turn Wi-Fi off: "Wi-Fi dropped" banner; back on: "Back online". Save a file into Downloads: "Download finished". Banners at 20 %/10 % battery and "Fully charged" at 100 %.
 
-**7. Claude.** Card → Claude → Connect, then start `claude` in any project and ask for a small change. The island shows the steps; when it asks to run something, answer on the island. Card → Ask: ask something.
+**7. Claude.** Card → Claude → Connect, then start `claude` in any project and ask for a small change. The island shows the steps; when it asks to run something, answer on the island. 
 
-**8. Messages.** Have someone message you on WhatsApp / Discord / Telegram (desktop app or web). A taller banner shows the sender, their picture and the text; the eyes glance at it. Click it to open the chat. Card → Inbox (key 6) lists recent conversations. Send yourself an OTP by SMS through Phone Link: "551 204 · Copy". Settings → Messages has per-app choices. If Settings → Messages says it can't read Windows notifications, the reason is in the log.
+**8. Ask and Bluetooth.** With Ollama installed: Card → Ask, ask something. Connect your earbuds: the island shows their charge within a few seconds; click it for the Devices card.
 
-**9. Ashley confirm.** `powershell -ExecutionPolicy Bypass -File scripts\ashley-confirm.ps1` → "To Family · Sending in 6s" with Cancel / Send now. Hovering the pill holds the countdown. The script prints your decision and then shows "Sent ✓".
+**9. Messages.** Have someone message you on WhatsApp / Discord / Telegram (desktop app or web). A taller banner shows the sender, their picture and the text; the eyes glance at it. Click it to open the chat. Card → Inbox (key 6) lists recent conversations. Send yourself an OTP by SMS through Phone Link: "551 204 · Copy". Settings → Messages has per-app choices. If Settings → Messages says it can't read Windows notifications, the reason is in the log.
 
-**10. Settings, Ashley hook.** Right-click the pill. Every change saves and applies instantly. Data → Export JSON, clear data, open the data folder. Ashley & About shows the hook and Quit.
+**10. Ashley confirm.** `powershell -ExecutionPolicy Bypass -File scripts\ashley-confirm.ps1` → "To Family · Sending in 6s" with Cancel / Send now. Hovering the pill holds the countdown. The script prints your decision and then shows "Sent ✓".
+
+**11. Settings, Ashley hook.** Right-click the pill. Every change saves and applies instantly. Data → Export JSON, clear data, open the data folder. Ashley & About shows the hook and Quit.
 
 No special Windows permissions are needed for any of this. Ash never asks for admin.
 
@@ -225,13 +248,14 @@ During a focus session, messages wait; codes, meetings and calls still come thro
 | Notes, reminders | what you type | — |
 | Claude Code | nothing (sessions are in memory only) | code, commands, output |
 | Ask | nothing (the conversation is in memory only) | questions, answers |
+| Bluetooth | nothing (names and charge are in memory only) | sound, addresses |
 | Lyrics | lyrics that were found, as `.lrc` files | — |
 | Messages | nothing (the inbox is in memory only); your per-app choices in `settings.json` | message text, senders, codes |
 
 Everything lives in `%APPDATA%\Ash` (`ash.db`, `settings.json`, `clips\`, `shelf\`, `icons\`, `lyrics\`, `logs\`).
 
-**What goes online.** Nothing by itself. Two things do when you use them:
-- **Ask** sends your question to Claude through your installed Claude Code. The *Explain / Check spelling / Translate / Summarize* buttons send the text you last copied.
+**What goes online.** Nothing by itself. These do, if you choose them:
+- **Ask with Claude Code** (Settings → Ask) sends your question to Claude through your installed Claude Code. With the local model, the default, questions stay on this PC. *Download it* makes Ollama fetch the model from ollama.com.
 - **Online lyrics** send the song's title and artist to lrclib.net, only after you turn them on.
 
 *Send to phone* stays inside your own network. Ash's "online / offline" status comes from Windows' own connectivity check, and WebView2's background networking is switched off.
@@ -284,6 +308,8 @@ crates/ash-core/     Everything that doesn't need Windows; unit-tested on any OS
   focus.rs           focus-timer state machine
   reminders.rs       reminder/countdown scheduling (repeats, missed, "Today: …")
   claude.rs          Claude Code events → sessions, permission replies, hooks in settings.json
+  ollama.rs          the local model: chat, model list, download
+  bluetooth.rs       what earbuds send: Fast Pair, AirPods, Galaxy Buds
   relay.rs           the messenger Claude Code starts (`ash.exe --claude-hook`)
   lyrics.rs  qr.rs   LRC parsing, QR codes
   notifications.rs   toast XML parsing, app recognition, codes/meetings/calls, inbox threads
@@ -292,7 +318,7 @@ crates/ash-core/     Everything that doesn't need Windows; unit-tested on any OS
 src-tauri/src/
   lib.rs             startup: plugins, services, windows
   overlay.rs         the overlay window, DPI placement, click-through cursor watch
-  services/          one per feature: mood, activity, media, clipboard, shelf, system, volume, claude, lyrics, phone, timer, reminders, notifications, ashley
+  services/          one per feature: mood, activity, media, clipboard, shelf, system, volume, ask, bluetooth, claude, lyrics, phone, timer, reminders, notifications, ashley
   win/               Win32/WinRT wrappers: msgloop (event thread), foreground, smtc,
                      clipboard, drop (OLE drop target), icons, power, network, resources, sound, shell
   commands.rs  events.rs  hotkey.rs  tray.rs  settings_window.rs
@@ -322,7 +348,7 @@ npm run typecheck
 npm run dev                 # UI in a normal browser with a demo backend: http://127.0.0.1:1420
 ```
 
-In the browser preview, the console has `__ash.claude("run" | "ask" | "second" | "off")`, `__ash.volume(0–100)`, `__ash.timer(25)`, `__ash.banner("media" | "battery" | "network" | "download" | "nudge")`, `__ash.mood("happy" | "sleepy" | "focused" | "alert" | "thinking" | …)`, `__ash.drop("enter" | "drop")`, `__ash.media(true | false)` and `__ash.message("whatsapp" | "discord" | "group" | "long" | "private" | "code" | "meeting" | "call" | "missed" | "away" | "confirm" | "sent")`.
+In the browser preview, the console has `__ash.claude("run" | "ask" | "second" | "off")`, `__ash.bluetooth("buds" | "one" | "low" | "off" | "none")`, `__ash.ask("ok" | "nomodel" | "noollama")`, `__ash.volume(0–100)`, `__ash.timer(25)`, `__ash.banner("media" | "battery" | "network" | "download" | "nudge")`, `__ash.mood("happy" | "sleepy" | "focused" | "alert" | "thinking" | …)`, `__ash.drop("enter" | "drop")`, `__ash.media(true | false)` and `__ash.message("whatsapp" | "discord" | "group" | "long" | "private" | "code" | "meeting" | "call" | "missed" | "away" | "confirm" | "sent")`.
 
 Helpers: `cargo run -p ash-core --example hooks -- settings <path to ash.exe>` (prints what Connect adds), `scripts/make-chime.py` (the chime), `design/icon.svg` (app icon; `npx tauri icon design/icon.png -o src-tauri/icons`).
 
@@ -335,7 +361,9 @@ Helpers: `cargo run -p ash-core --example hooks -- settings <path to ash.exe>` (
 - **No media.** Ash sees whatever appears in Windows' own media flyout (volume keys). If that flyout doesn't show the player, Ash can't either.
 - **No messages show up.** Settings → Messages says whether Ash can read Windows' notification centre. The app must be allowed to send notifications in Windows (System → Notifications), and *Show notifications in notification centre* must stay on for it. Apps Ash doesn't know start *Off*: turn them on in Settings → Messages once they've posted something.
 - **Claude doesn't show up.** Restart the Claude Code session after connecting. If the log says it cannot listen on the port, pick another in Settings → Claude and restart Ash.
-- **"Claude Code isn't installed" in Ask.** The `claude` command must work in a new terminal window.
+- **"Ollama isn't installed" in Ask.** Install it from [ollama.com/download](https://ollama.com/download/windows), then press *Try again*.
+- **Ask is slow.** The first answer loads the model. If every answer is slow, the PC is short on memory: try `llama3.2:1b` in Settings → Ask.
+- **Earbuds show one number, or none.** They don't send left/right/case in a way Ash knows, or another program is using that channel (their Windows app). The log says what was tried.
 - **The phone can't open the link.** It must be on the same Wi-Fi, and Windows Firewall must allow Ash on private networks. Guest Wi-Fi often blocks devices from seeing each other.
 
 ## Credits

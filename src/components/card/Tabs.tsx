@@ -4,6 +4,7 @@
 import {
   Activity,
   AudioLines,
+  Bluetooth,
   CalendarDays,
   Clipboard,
   Cpu,
@@ -37,6 +38,7 @@ export const MODULE_META: Record<ModuleId, { label: string; icon: LucideIcon }> 
   clips: { label: "Clips", icon: Clipboard },
   notes: { label: "Notes", icon: NotebookPen },
   activity: { label: "Activity", icon: Activity },
+  devices: { label: "Devices", icon: Bluetooth },
   system: { label: "System", icon: Cpu },
 };
 

@@ -2098,3 +2098,233 @@ button.cal__next {
   display: inline-block;
   animation: pop-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+/* ───────────── Bluetooth ───────────── */
+.btcells {
+  display: flex;
+  gap: 10px;
+  flex: none;
+}
+.btcells--big {
+  margin: auto 0;
+  gap: 10px;
+  justify-content: center;
+}
+.btcell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: var(--ash-glow);
+}
+.btcell.is-low {
+  color: var(--ash-alert);
+}
+.btcell.is-off {
+  opacity: 0.4;
+}
+.btcell__ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.btcell__ring > svg {
+  grid-area: 1 / 1;
+}
+.btcell__ring > svg:nth-of-type(2) {
+  color: var(--ash-lilac);
+}
+.btcell__bolt {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 34%;
+  height: 34%;
+  border-radius: 50%;
+  color: #17102b;
+  background: var(--ash-lilac);
+  box-shadow: 0 0 0 2px #0f0e16;
+}
+.btcell b {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--ash-text);
+}
+.btcell b i {
+  margin-right: 3px;
+  font-style: normal;
+  color: var(--ash-text-3);
+}
+.btcells--big .btcell {
+  min-width: 74px;
+}
+.btcells--big .btcell b {
+  margin-top: 4px;
+  font-size: 15px;
+}
+.btcell small {
+  font-size: 10.5px;
+  color: var(--ash-text-3);
+}
+.banner__icon--bt {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+}
+.bt {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 208px;
+  gap: 16px;
+}
+.bt--list {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 90px;
+}
+.bt--empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--ash-glow);
+}
+.bt--empty b {
+  color: var(--ash-text);
+}
+.bt--empty .pillbtn {
+  margin-top: 6px;
+}
+.bt__main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 14px 11px;
+  border-radius: 20px;
+  background: radial-gradient(120% 130% at 50% 0%, rgba(139, 92, 246, 0.2), rgba(139, 92, 246, 0.05) 70%);
+  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.16);
+}
+.bt__main header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bt__main header > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.bt__main header b,
+.bt__main header small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bt__main header b {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.bt__main header small {
+  font-size: 11px;
+  color: var(--ash-text-2);
+}
+.bt__none {
+  margin: 0;
+  text-align: center;
+}
+.bt__main footer {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--ash-text-2);
+}
+.bt__main footer span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.bt__main footer svg {
+  color: var(--ash-glow);
+}
+.bt__rest {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding-top: 6px;
+}
+.bt__rows {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.bt__row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 31px;
+  padding: 0 9px;
+  border-radius: 11px;
+  font-size: 12px;
+  color: var(--ash-text-2);
+}
+.bt__row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.bt__row.is-on {
+  color: var(--ash-text);
+  cursor: pointer;
+}
+.bt__row svg {
+  flex: none;
+  color: var(--ash-glow);
+}
+.bt__row > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bt__row em {
+  font-style: normal;
+  font-size: 11.5px;
+}
+.bt__row .linkbtn {
+  color: var(--ash-glow);
+}
+.ask__model {
+  margin-left: auto;
+  align-self: center;
+  font-size: 10.5px;
+  color: var(--ash-text-3);
+}
+.ask__pull b {
+  color: var(--ash-lilac);
+}
+.ask__track {
+  display: block;
+  height: 5px;
+  margin: 5px 0;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(167, 139, 250, 0.14);
+}
+.ask__track i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  transform-origin: left;
+  background: linear-gradient(90deg, var(--ash-deep), var(--ash-glow));
+  transition: transform 0.3s;
+}

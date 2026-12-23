@@ -4,6 +4,7 @@
 //
 //   __ash.claude("run" | "ask" | "second" | "off" | "clear"), __ash.volume(0-100), __ash.timer(25)
 //   __ash.banner("media" | "battery" | "network" | "download" | "nudge")
+//   __ash.bluetooth("buds" | "low" | "one" | "off" | "none"), __ash.ask("ok" | "nomodel" | "noollama")
 //   __ash.mood("happy" | "sleepy" | "focused" | "alert" | "listening" | "thinking" | "working" | "calm")
 //   __ash.drop("enter" | "drop" | "leave")
 //   __ash.media(true | false)        // play / stop the demo track
@@ -23,6 +24,7 @@ import type { ShelfItem } from "@/bindings/ShelfItem";
 import type { Snapshot } from "@/bindings/Snapshot";
 import type { TimerState } from "@/bindings/TimerState";
 import { makeBanner } from "@/overlay/banners";
+import { createMockBluetooth } from "./mockBluetooth";
 import { createMockClaude } from "./mockClaude";
 import { createMockMessages } from "./mockMessages";
 
@@ -70,7 +72,9 @@ const defaultSettings: Settings = {
   activity: { enabled: true, trackTitles: true, excludeApps: [], workApps: ["Code.exe", "WindowsTerminal.exe"], idleMinutes: 5, breakNudge: true, breakMinutes: 90, focusMinutes: 25 },
   clipboard: { enabled: true, historySize: 50, excludeApps: ["KeePass.exe", "1Password.exe", "Bitwarden.exe"], keepAfterRestart: true },
   claude: { enabled: true, port: 47654, permissions: true, doneBanner: true, askModel: "sonnet" },
+  ask: { engine: "local", model: "llama3.2:3b", port: 11434 },
   media: { onlineLyrics: false },
+  bluetooth: { enabled: true, buds: true, connectBanner: true, lowBanner: true },
   system: { batteryBanners: true, networkBanners: true, downloadBanners: true, diskWarning: true, mediaBanners: true, clipboardFileBanners: true, volumeHud: true },
   ashley: { enabled: true, port: 47653 },
   personality: { name: "Zain", playful: true, greet: true, ambient: true, vibeToMusic: true, liveliness: 1 },
@@ -84,6 +88,7 @@ export function createMockBackend() {
   const emit = (event: string, payload: unknown) => listeners.get(event)?.forEach((l) => l(payload));
   const messages = createMockMessages(emit);
   const claude = createMockClaude(emit);
+  const bluetooth = createMockBluetooth(emit);
   let settings: Settings = structuredClone(defaultSettings);
   let hit: Rect = { x: 417, y: 5, w: 126, h: 38 };
   let catchRect: Rect = { x: 120, y: 2, w: 400, h: 140 };
@@ -188,6 +193,7 @@ export function createMockBackend() {
     system: { battery: { percent: 76, charging: true, plugged: true, minutesLeft: null }, network: { online: true, connected: true, wifi: true }, disk: { drive: "C:", freeBytes: 121e9, totalBytes: 476e9 } },
     claude: claude.state(),
     volume: claude.volume(),
+    bluetooth: bluetooth.list(),
     timer,
     unread: messages.unread(),
     visible: true,
@@ -248,6 +254,8 @@ export function createMockBackend() {
     claude: (what: string) => claude.claude(what),
     claudeDone: () => claude.done(),
     volume: (level: number) => claude.volume(level),
+    bluetooth: (what: string) => bluetooth.demo(what),
+    ask: (what: string) => claude.askMode(what),
     log: () => claude.log,
     settings: () => settings,
     timer: (minutes: number) => timerStart(minutes),
@@ -260,6 +268,8 @@ export function createMockBackend() {
       if (m.handled) return m.value as T;
       const c = claude.call(cmd, a);
       if (c.handled) return c.value as T;
+      const b = bluetooth.call(cmd, a);
+      if (b.handled) return b.value as T;
       switch (cmd) {
         case "get_snapshot":
           return snapshot() as T;

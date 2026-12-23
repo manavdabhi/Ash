@@ -32,6 +32,7 @@ export const CARD: Record<ModuleId, { w: number; h: number }> = {
   clips: { w: 620, h: 226 },
   notes: { w: 600, h: 262 },
   activity: { w: 600, h: 240 },
+  devices: { w: 620, h: 262 },
   system: { w: 600, h: 240 },
 };
 
@@ -40,7 +41,7 @@ export type LiveKind = "claude" | "timer" | "media" | null;
 const LIVE_W: Record<Exclude<LiveKind, null>, number> = { claude: 268, timer: 196, media: 184 };
 
 export function isRichBanner(b: Pick<Banner, "body" | "actions" | "kind"> | null | undefined): boolean {
-  return !!b && (!!b.body || (b.actions?.length ?? 0) > 0 || b.kind === "ashleyConfirm");
+  return !!b && (!!b.body || (b.actions?.length ?? 0) > 0 || b.kind === "ashleyConfirm" || b.kind === "bluetooth");
 }
 
 export interface SizeInput {

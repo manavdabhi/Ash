@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ClaudeState } from "@/bindings/ClaudeState";
 import { api } from "@/lib/backend";
-import { ConfirmButton, Row, Section, Select, Stepper, Toggle } from "../controls";
+import { ConfirmButton, Row, Section, Stepper, Toggle } from "../controls";
 import { useSettings } from "../useSettings";
 
 export function Claude() {
@@ -43,19 +43,6 @@ export function Claude() {
         </Row>
         <Row label="Tell me when it's done" hint="A card with Claude's closing words, and a cheer.">
           <Toggle value={c.doneBanner} onChange={(v) => update((x) => void (x.claude.doneBanner = v))} />
-        </Row>
-      </Section>
-      <Section title="Ask" hint="The Ask card runs your installed Claude Code with your own login, so it counts towards your Claude plan. Only what you ask is sent, and it can't touch your files.">
-        <Row label="Model">
-          <Select
-            value={c.askModel}
-            options={[
-              { value: "haiku", label: "Haiku · quickest" },
-              { value: "sonnet", label: "Sonnet · balanced" },
-              { value: "opus", label: "Opus · deepest" },
-            ]}
-            onChange={(v) => update((x) => void (x.claude.askModel = v))}
-          />
         </Row>
       </Section>
       <Section title="Connection">

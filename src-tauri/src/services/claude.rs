@@ -245,7 +245,7 @@ fn find_claude() -> Option<PathBuf> {
 }
 
 fn chunk(ctx: &AppCtx, id: u32, text: String, done: bool, error: Option<String>) {
-    events::emit_overlay(&ctx.app, events::ASK, AskChunk { id, text, done, error });
+    events::emit_overlay(&ctx.app, events::ASK, AskChunk { id, text, done, error, need: None });
 }
 
 pub fn ask(ctx: &Arc<AppCtx>, id: u32, prompt: String) -> Result<(), String> {
