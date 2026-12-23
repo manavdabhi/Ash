@@ -4,7 +4,6 @@ on:
   push:
     branches: ["**"]
     tags: ["v*"]
-    paths-ignore: ["scripts/probe/**", ".github/workflows/probe.yml"]
   pull_request:
   workflow_dispatch:
 

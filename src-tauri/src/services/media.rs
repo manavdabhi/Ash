@@ -28,6 +28,13 @@ impl MediaHandle {
     }
 }
 
+/// Windows sometimes hands out a player that keeps saying "paused" while it
+/// plays (or the other way round) and never corrects itself. So ask afresh a
+/// few times after something changed, and now and then while a song plays.
+const ASK_AGAIN: [Duration; 3] = [Duration::from_millis(400), Duration::from_millis(1500), Duration::from_secs(5)];
+const WHILE_PLAYING: Duration = Duration::from_secs(10);
+const OTHERWISE: Duration = Duration::from_secs(600);
+
 struct Art {
     key: String,
     url: Option<String>,
@@ -38,7 +45,7 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Wake>) {
     let tx = ctx.media.sender();
     ctx::spawn("media", move || {
         win::init_winrt_mta();
-        let mgr = loop {
+        let mut mgr = loop {
             if let Some(m) = smtc::manager() {
                 break m;
             }
@@ -52,6 +59,7 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Wake>) {
         let mut art = Art { key: String::new(), url: None, accent: None };
         let mut last = MediaState::default();
         let mut first = true;
+        let mut asked = 0;
         let mut pending = vec![Wake::SessionChanged];
 
         loop {
@@ -112,6 +120,9 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Wake>) {
 
             if state != last {
                 let track_changed = state.title != last.title || state.artist != last.artist;
+                if state.playing != last.playing {
+                    log::debug!("media: {}", if state.playing { "playing" } else { "not playing" });
+                }
                 if !first && track_changed && state.playing && !state.title.is_empty() {
                     track_banner(&ctx, &state);
                 }
@@ -123,16 +134,33 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Wake>) {
 
             // Wait for the next change, then gather a burst of events (apps
             // often fire several in a row) before re-reading once.
-            match rx.recv_timeout(Duration::from_secs(600)) {
-                Ok(w) => {
-                    pending.push(w);
-                    std::thread::sleep(Duration::from_millis(90));
-                    while let Ok(w) = rx.try_recv() {
+            while pending.is_empty() {
+                let wait = match ASK_AGAIN.get(asked) {
+                    Some(w) if session.is_some() => *w,
+                    _ if last.playing => WHILE_PLAYING,
+                    _ => OTHERWISE,
+                };
+                match rx.recv_timeout(wait) {
+                    Ok(w) => {
+                        asked = 0;
                         pending.push(w);
+                        std::thread::sleep(Duration::from_millis(90));
+                        while let Ok(w) = rx.try_recv() {
+                            pending.push(w);
+                        }
                     }
+                    Err(mpsc::RecvTimeoutError::Timeout) => {
+                        asked = (asked + 1).min(ASK_AGAIN.len());
+                        let Some(m) = smtc::manager() else { continue };
+                        if smtc::current(&m).as_ref().is_some_and(smtc::is_playing) != last.playing {
+                            log::info!("media: Windows' earlier answer was out of date");
+                            smtc::subscribe_manager(&m, tx.clone());
+                            mgr = m;
+                            pending.push(Wake::SessionChanged);
+                        }
+                    }
+                    Err(mpsc::RecvTimeoutError::Disconnected) => return,
                 }
-                Err(mpsc::RecvTimeoutError::Timeout) => pending.push(Wake::PlaybackChanged),
-                Err(mpsc::RecvTimeoutError::Disconnected) => return,
             }
         }
     });

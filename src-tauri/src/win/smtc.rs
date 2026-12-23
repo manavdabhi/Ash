@@ -27,8 +27,19 @@ pub fn manager() -> Option<Manager> {
     Manager::RequestAsync().ok()?.join().ok()
 }
 
+/// The player to show: the one Windows puts first, unless it's paused while
+/// another one plays.
 pub fn current(mgr: &Manager) -> Option<Session> {
-    mgr.GetCurrentSession().ok()
+    let first = mgr.GetCurrentSession().ok();
+    if first.as_ref().is_some_and(is_playing) {
+        return first;
+    }
+    let playing = mgr.GetSessions().ok().and_then(|all| all.into_iter().find(is_playing));
+    playing.or(first)
+}
+
+pub fn is_playing(s: &Session) -> bool {
+    s.GetPlaybackInfo().and_then(|i| i.PlaybackStatus()).is_ok_and(|st| st == Status::Playing)
 }
 
 pub fn subscribe_manager(mgr: &Manager, tx: Sender<Wake>) {
@@ -120,7 +131,7 @@ fn filetime_to_unix_ms(t: i64) -> i64 {
 pub fn playback(s: &Session, now_ms: i64) -> Playback {
     let mut out = Playback { rate: 1.0, sampled_at: now_ms, ..Default::default() };
     if let Ok(info) = s.GetPlaybackInfo() {
-        out.playing = info.PlaybackStatus().map(|st| st == Status::Playing).unwrap_or(false);
+        out.playing = info.PlaybackStatus().is_ok_and(|st| st == Status::Playing);
         if let Ok(rate) = info.PlaybackRate().and_then(|r| r.Value()) {
             if rate > 0.0 {
                 out.rate = rate;

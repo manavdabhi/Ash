@@ -145,17 +145,28 @@ $a = (Get-Process ash).TotalProcessorTime.TotalMilliseconds; Start-Sleep -Second
 "      watching costs ash.exe $([math]::Round(((Get-Process ash).TotalProcessorTime.TotalMilliseconds - $a) / 100, 2)) % of one core"
 
 '── the music'
+Start-Sleep -Seconds 6
 Shot 'music'
-$sound = LogSince 0 | Where-Object { $_ -match 'sound:|media' } | Select-Object -Last 12
+$sound = LogSince 0 | Where-Object { $_ -match 'sound:|media: \w+ing|media: Win' } | Select-Object -Last 12
 $sound
 $beats = @($sound | ForEach-Object { if ($_ -match 'sound: (\d+) beats in (\d+) ms') { [int]$Matches[1] / [int]$Matches[2] * 60000 } })
 "      beats a minute heard: $(($beats | ForEach-Object { [int]$_ }) -join ', ') (the song has 120)"
 if (Get-CimInstance Win32_SoundDevice) { Check 'the beat is heard' (@($beats | Where-Object { $_ -gt 100 -and $_ -lt 140 }).Count -gt 0) } else { '      (no sound device here)' }
 
+# Players come and go: every time the bars must notice.
+$heard = 0
+for ($i = 0; $i -lt 5; $i++) {
+  Stop-Process -Name Claude -Force; Start-Sleep -Milliseconds 2500
+  $from = LogCount
+  Start-Process $Electron -ArgumentList "`"$PSScriptRoot\fake-app`""
+  if (Until 10 { (LogSince $from) -match 'media: playing' }) { $heard++ }
+}
+Check "noticed the song each time ($heard of 5)" ($heard -eq 5)
+
 '── log'
 LogSince 0 | Where-Object { $_ -notmatch 'apps: (looked|\d+ buttons)' } | Select-Object -Last 60
 '── how it looked'
 LogSince 0 | Where-Object { $_ -match 'apps:' } | Select-Object -Last 90
-Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+Stop-Process -Name Claude -Force -ErrorAction SilentlyContinue
 "$($script:bad) failed"
 if ($script:bad) { exit 1 }

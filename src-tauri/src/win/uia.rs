@@ -17,14 +17,14 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
 use windows::Win32::System::Threading::{GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{
-    CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationCacheRequest, IUIAutomationCondition, IUIAutomationElement,
+    AccessibleObjectFromWindow, CUIAutomation8, IAccessible, IUIAutomation, IUIAutomation2, IUIAutomationCacheRequest, IUIAutomationCondition, IUIAutomationElement,
     IUIAutomationInvokePattern, IUIAutomationTreeWalker, TreeScope_Descendants, TreeScope_Element, UIA_BoundingRectanglePropertyId, UIA_ButtonControlTypeId,
     UIA_ControlTypePropertyId, UIA_DocumentControlTypeId, UIA_InvokePatternId, UIA_IsEnabledPropertyId, UIA_NamePropertyId,
     UIA_TextControlTypeId, UIA_WindowControlTypeId,
 };
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow, SW_RESTORE,
+    EnumChildWindows, EnumWindows, GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId, IsHungAppWindow, IsIconic, OBJID_CLIENT, IsWindowVisible, SetForegroundWindow, ShowWindow, SW_RESTORE,
 };
 
 use super::foreground::window_title;
@@ -77,6 +77,18 @@ pub fn busy_ms(pids: impl Iterator<Item = u32>) -> u64 {
 unsafe extern "system" fn collect(h: HWND, out: LPARAM) -> BOOL {
     unsafe {
         if IsWindowVisible(h).as_bool() {
+            (*(out.0 as *mut Vec<isize>)).push(h.0 as isize);
+        }
+    }
+    true.into()
+}
+
+/// The windows inside a window that hold a page.
+unsafe extern "system" fn collect_pages(h: HWND, out: LPARAM) -> BOOL {
+    unsafe {
+        let mut class = [0u16; 64];
+        let n = GetClassNameW(h, &mut class) as usize;
+        if String::from_utf16_lossy(&class[..n]) == "Chrome_RenderWidgetHostHWND" {
             (*(out.0 as *mut Vec<isize>)).push(h.0 as isize);
         }
     }
@@ -170,6 +182,8 @@ pub struct Reader {
     walker: IUIAutomationTreeWalker,
 }
 
+/// How long an app gets to bring its answers up to date.
+const CATCH_UP: std::time::Duration = std::time::Duration::from_millis(90);
 /// How far up from a button its card is looked for.
 const CLIMB: usize = 7;
 /// A card doesn't hold more texts than this; a whole conversation does.
@@ -211,8 +225,38 @@ impl Reader {
         }
     }
 
+    /// Apps made with a browser engine stop updating what they tell others while
+    /// their window is covered or minimised. Asking what's at a point (as
+    /// screen readers do under the mouse) makes them catch up; it has no effect
+    /// on the app itself.
+    fn catch_up(&self, h: HWND) {
+        unsafe {
+            if GetForegroundWindow() == h || IsHungAppWindow(h).as_bool() {
+                return;
+            }
+            let mut inner: Vec<isize> = Vec::new();
+            let _ = EnumChildWindows(Some(h), Some(collect_pages), LPARAM(&mut inner as *mut _ as isize));
+            for page in inner.iter().take(8) {
+                let mut found: *mut c_void = std::ptr::null_mut();
+                let page = HWND(*page as *mut c_void);
+                if AccessibleObjectFromWindow(page, OBJID_CLIENT.0 as u32, &IAccessible::IID, &mut found).is_err() || found.is_null() {
+                    continue;
+                }
+                let page = IAccessible::from_raw(found);
+                let (mut x, mut y, mut w, mut t) = (0, 0, 0, 0);
+                if page.accLocation(&mut x, &mut y, &mut w, &mut t, &VARIANT::from(0i32)).is_ok() {
+                    let _ = page.accHitTest(x + w / 2, y + t / 2);
+                }
+            }
+            if !inner.is_empty() {
+                std::thread::sleep(CATCH_UP);
+            }
+        }
+    }
+
     /// The question a window is asking, if it is.
     pub fn question(&self, h: isize) -> windows::core::Result<Option<Found>> {
+        self.catch_up(HWND(h as *mut c_void));
         let window = unsafe { self.uia.ElementFromHandle(HWND(h as *mut c_void))? };
         let buttons = self.all(&window, &self.buttons)?;
         log::debug!("apps: {} buttons, {} could mean yes", buttons.len(), buttons.iter().filter(|(n, _)| is_yes(n)).count());

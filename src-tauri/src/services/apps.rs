@@ -132,7 +132,6 @@ impl Watcher {
             return;
         }
         self.settle = worked;
-        self.used = used;
         let began = Instant::now();
         let windows = uia::windows_of(apps, &processes);
         let mut open: Vec<AiApp> = windows.iter().map(|w| w.0).collect();
@@ -151,6 +150,8 @@ impl Watcher {
             changed |= self.read(app, window);
         }
         self.took = began.elapsed();
+        // Looking makes the apps work a little too; that's no reason to look again.
+        self.used = uia::busy_ms(processes.keys().copied());
         self.looked = Instant::now();
         log::debug!("apps: looked for {} ms after {since} ms of work", self.took.as_millis());
         if changed {
