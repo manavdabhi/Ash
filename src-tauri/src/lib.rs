@@ -47,7 +47,12 @@ pub fn run() {
                     file_name: Some("ash".into()),
                 }))
                 .target(tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout))
-                .level(log::LevelFilter::Info)
+                // ASH_LOG=debug tells more (what happened when, never what was in it).
+                .level(if std::env::var("ASH_LOG").is_ok_and(|v| v == "debug") { log::LevelFilter::Debug } else { log::LevelFilter::Info })
+                .format(|out, message, record| {
+                    let at = chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f");
+                    out.finish(format_args!("[{at}][{}][{}] {message}", record.target(), record.level()))
+                })
                 .max_file_size(512 * 1024)
                 .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepOne)
                 .build(),
@@ -217,6 +222,12 @@ pub fn run() {
             window.on_window_event(move |event| match event {
                 // Clicking anywhere else closes the card.
                 WindowEvent::Focused(false) if win_ctx.overlay.is_expanded() => {
+                    // Right after opening it's Windows shuffling focus, not a click.
+                    if overlay::just_expanded(&win_ctx) {
+                        log::debug!("focus lost while opening; taking it back");
+                        overlay::refocus(win_ctx.clone());
+                        return;
+                    }
                     events::emit_overlay(&win_ctx.app, events::FOCUS, false);
                 }
                 WindowEvent::ScaleFactorChanged { .. } => overlay::reposition(&win_ctx),

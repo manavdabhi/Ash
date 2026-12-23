@@ -6,7 +6,7 @@
 //! that area as a rectangle and a cursor-watch thread turns mouse capture on
 //! only while the cursor is inside it.
 
-use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicIsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::thread::Thread;
 use std::time::{Duration, Instant};
@@ -47,6 +47,8 @@ pub struct OverlayState {
     catch: Mutex<Rect>,
     geom: Mutex<Geometry>,
     expanded: AtomicBool,
+    /// When the card last opened (Unix ms).
+    expanded_at: AtomicI64,
     hwnd: AtomicIsize,
     prev_foreground: AtomicIsize,
     /// A drag started inside Ash is in progress (don't catch our own drags).
@@ -62,6 +64,7 @@ impl Default for OverlayState {
             catch: Mutex::new(Rect { x: WIDTH / 2.0 - 180.0, y: 0.0, w: 360.0, h: 120.0 }),
             geom: Mutex::new(Geometry { x: 0, y: 0, scale: 1.0 }),
             expanded: AtomicBool::new(false),
+            expanded_at: AtomicI64::new(0),
             hwnd: AtomicIsize::new(0),
             prev_foreground: AtomicIsize::new(0),
             internal_drag: AtomicBool::new(false),
@@ -188,8 +191,10 @@ pub fn set_expanded(ctx: &AppCtx, expanded: bool) {
     if was == expanded {
         return;
     }
+    log::debug!("card {}", if expanded { "open" } else { "closed" });
     let ours = ctx.overlay.hwnd();
     if expanded {
+        ctx.overlay.expanded_at.store(ash_core::time::now_ms(), Ordering::Relaxed);
         let fg = win::window::foreground();
         if fg != 0 && fg != ours {
             ctx.overlay.prev_foreground.store(fg, Ordering::Relaxed);
@@ -204,6 +209,22 @@ pub fn set_expanded(ctx: &AppCtx, expanded: bool) {
             win::window::set_foreground(prev);
         }
     }
+}
+
+pub fn just_expanded(ctx: &AppCtx) -> bool {
+    ash_core::time::now_ms() - ctx.overlay.expanded_at.load(Ordering::Relaxed) < 600
+}
+
+/// Take keyboard focus (again) in a moment, if the card is still open.
+pub fn refocus(ctx: Arc<AppCtx>) {
+    ctx::spawn("refocus", move || {
+        std::thread::sleep(Duration::from_millis(120));
+        if ctx.overlay.is_expanded() && win::window::foreground() != ctx.overlay.hwnd() {
+            if let Some(w) = overlay_window(&ctx) {
+                let _ = w.set_focus();
+            }
+        }
+    });
 }
 
 // ───────────── the cursor ─────────────

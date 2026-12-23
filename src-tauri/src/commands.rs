@@ -37,6 +37,7 @@ pub async fn get_snapshot() -> Res<Snapshot> {
 #[tauri::command]
 pub fn set_hit_rect(rect: Rect, catch: Option<Rect>, ghost: Option<bool>) -> Res<()> {
     let c = ctx()?;
+    log::debug!("island {:.0}x{:.0}{}", rect.w, rect.h, if ghost == Some(true) { " tucked" } else { "" });
     c.overlay.set_ghost(ghost.unwrap_or(false));
     c.overlay.set_hit(rect);
     if let Some(r) = catch {

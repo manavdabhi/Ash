@@ -90,6 +90,9 @@ pub fn deliver<T: Serialize + Clone>(app: &AppHandle, event: &str, payload: T) {
             r.hold(name, serde_json::to_value(&payload).unwrap_or_default(), time::now_ms())
         }
     };
+    if name != "cursor" {
+        log::debug!("{name}: {delivery:?}");
+    }
     match delivery {
         Delivery::Send => {
             if let Err(e) = app.emit_to(events::OVERLAY, event, payload) {
@@ -152,8 +155,7 @@ fn converge(webview: tauri::webview::PlatformWebview) {
     } else {
         win::glint::hide();
     }
-    let keep = std::env::var_os("ASH_KEEP_WINDOW").is_some() && want.present;
-    if want.window != have.window && hwnd != 0 && !keep {
+    if want.window != have.window && hwnd != 0 {
         win::window::show_now(hwnd, want.window);
     }
     if want.awake {
