@@ -2,7 +2,7 @@
 
 A quiet, alive island at the top of your screen. Two glowing eyes that blink, follow your cursor and react to what's happening on your PC. Ashley's sibling.
 
-- **Yours.** Everything is stored in `%APPDATA%\Ash`. No account, no tracking. **Ask** answers with a model on this PC. The one thing Ash itself can send online is a song's title for **online lyrics** (off by default). See [Privacy](#privacy).
+- **Yours.** Everything is stored in `%APPDATA%\Ash`. No account, no tracking. **Ask** answers with a model on this PC. The one thing Ash itself sends online is a song's title and artist, to find its **lyrics** (you can turn that off). See [Privacy](#privacy).
 - **Light.** Event-driven Rust core; the UI only renders state that is pushed to it.
 - **Purple and black.** Black glass, purple glow. Red only ever means a real alert.
 
@@ -34,11 +34,19 @@ While it's tucked, rest the cursor at the very top of the screen, at its place, 
 
 ---
 
+## AI apps on the island
+
+Open the **Claude** card and press **Connect** next to the desktop apps you use: **Claude**, **ChatGPT** (with Codex), **Gemini**, **Antigravity**. When one of them asks for permission (run a command, use a connector, accept an edit, commit), the island opens with the question and that app's own buttons: "Allow once", "Deny", "Commit"… Your answer presses the button in the app, even if its window is covered or minimised. **Open Claude** (or whichever it is) takes you there instead.
+
+**How, and what Ash sees.** These apps don't tell other programs about their questions. So while a connected app is working, Ash looks through Windows' accessibility interface (what screen readers use) for a yes button and a no button side by side, and then reads the text of that card. This is the one place where Ash looks inside a window; it does so only for the apps you connect, keeps nothing and sends nothing. Before pressing anything it checks that the very same question is still there.
+
+**Limits.** An app update can rename its buttons; then the question stays in the app until Ash learns the new words. Ash shows nothing if it can't read what the question is about. Some editors notice the accessibility interface: if Antigravity asks about a screen reader, choose No.
+
 ## Claude Code on the island
 
-Open the **Claude** card and press **Connect Claude Code** once. From then on, in every project, the island shows what Claude reads, edits and runs as it happens: the file, the changed lines, the command and its output, and four steps that tick off (Read, Edit, Run, Done). When it finishes, the eyes cheer and a card shows Claude's closing words. Several sessions at once each get their own tab.
+Using Claude Code too, in a terminal or in the Claude app's Code tab? Press **Connect it too** in the **Claude** card once. From then on, in every project, the island shows what Claude reads, edits and runs as it happens: the file, the changed lines, the command and its output, and four steps that tick off (Read, Edit, Run, Done). When it finishes, the eyes cheer and a card shows Claude's closing words. Several sessions at once each get their own tab.
 
-**Allow or Deny.** When Claude Code asks for permission, the island opens with the exact command or file and **Allow**, **Deny**, **Always allow** and **In terminal**. The terminal asks as well; whichever you answer first counts. *Always allow* only saves the rule Claude Code itself suggests. If Ash is hidden or closed, the terminal asks as usual.
+**Allow or Deny.** When Claude Code asks for permission, the island opens with the exact command or file and **Allow**, **Deny**, **Always allow** and **Answer there**. Claude Code asks as well; whichever you answer first counts. *Always allow* only saves the rule Claude Code itself suggests. If Ash is hidden or closed, the terminal asks as usual.
 
 **How.** Connecting adds entries to Claude Code's own *hooks* in `%USERPROFILE%\.claude\settings.json` (your other settings stay, and a backup `settings.json.before-ash` is kept). For each event Claude Code starts `ash.exe --claude-hook`, which hands it to the running Ash over 127.0.0.1 with a private token and exits. When Ash isn't running it exits silently, so Claude Code isn't affected. Settings → Claude → **Disconnect** removes the entries. If you move or reinstall Ash to another folder, connect again.
 
@@ -56,7 +64,7 @@ Type a question in the Ask card, or use *Explain*, *Check spelling*, *Translate*
 
 ## Bluetooth devices
 
-When a paired device connects, the island shows it with its charge. The **Devices** card has the details and connects or disconnects your sound devices.
+When a paired device connects, the island shows it with its charge. The **Devices** card has the details and connects or disconnects your sound devices. *Disconnect* ends the whole link, not just the sound, and checks for a few seconds that it stays down; if the device keeps calling back, Ash says so.
 
 | Device | What Ash can show |
 | --- | --- |
@@ -70,7 +78,7 @@ The case only reports while it's open or holding a bud, so its last value stays 
 ## The cards
 
 - **Home** has four looks: clock, dials, colours, all apps. The palette icon at the top right chooses.
-- **Music** takes its colour from the album art. Lyrics follow the song: from `.lrc` files in `%APPDATA%\Ash\lyrics`, or from lrclib.net once you press *Show lyrics*.
+- **Music** takes its colour from the album art. The bars, the eyes and the cover move with what your speakers really play. Lyrics follow the song: from `.lrc` files in `%APPDATA%\Ash\lyrics`, or found on lrclib.net, also when a browser only reports a video's title. None, or the wrong ones? Point at them and press the magnifier to pick them yourself; Ash remembers.
 - **Focus** has a dial to turn, quick presets, and the time you'll be done.
 - **Calendar** shows your reminders and countdowns by week or month. It doesn't connect to Google or Outlook.
 - **Tray** keeps what you drop. **Send to phone** shows a QR code: the phone downloads straight from this PC over your Wi-Fi. The link has a random address and closes after an hour or when you press Stop. It's plain HTTP, so use it on a network you trust. Windows Firewall may ask the first time: allow *private networks*.
@@ -109,13 +117,16 @@ The first build compiles the Rust side and takes a few minutes; after that it's 
 ```powershell
 cd C:\Ash
 npm run tauri build
-# → target\release\bundle\nsis\Ash_0.3.0_x64-setup.exe   (per-user install, no admin)
-# → target\release\bundle\msi\Ash_0.3.0_x64_en-US.msi
+# → target\release\bundle\nsis\Ash_0.4.0_x64-setup.exe   (per-user install, no admin)
+# → target\release\bundle\msi\Ash_0.4.0_x64_en-US.msi
+$env:ASH_INSTALLER = (Resolve-Path target\release\bundle\nsis\Ash_0.4.0_x64-setup.exe)
+cargo build --release -p ash-setup
+# → target\release\ash-setup.exe   (one double-click: installs the one above and starts Ash)
 ```
 
-Every push also builds both installers on GitHub Actions: open the repo's **Actions** tab, pick the latest **build** run and download **ash-windows-installers**. Pushing a tag like `v0.3.0` creates a draft release with them attached.
+Every push also builds it on GitHub Actions: open the repo's **Actions** tab, pick the latest **build** run, download **ash-setup**, unzip it and double-click **Ash Setup**. It closes a running Ash, installs without questions, keeps your settings and starts the new one. Pushing a tag like `v0.4.0` creates a draft release.
 
-The installers aren't code-signed, so Windows SmartScreen will say "Windows protected your PC". Click **More info → Run anyway**.
+It isn't code-signed, so Windows SmartScreen will say "Windows protected your PC". Click **More info → Run anyway**.
 
 ---
 
@@ -149,7 +160,7 @@ Run `npm run tauri dev`, then go through these. Logs are in `%APPDATA%\Ash\logs\
 
 **6. System pulse.** Card → System: battery ring (an orbiting dot while charging), network, live CPU/RAM, disk. Turn Wi-Fi off: "Wi-Fi dropped" banner; back on: "Back online". Save a file into Downloads: "Download finished". Banners at 20 %/10 % battery and "Fully charged" at 100 %.
 
-**7. Claude.** Card → Claude → Connect, then start `claude` in any project and ask for a small change. The island shows the steps; when it asks to run something, answer on the island. 
+**7. AI apps.** Card → Claude → Connect the Claude app and ask it for something that needs permission: the island asks, and your answer goes to the app. For Claude Code, press *Connect it too*, then start `claude` in any project and ask for a small change. The island shows the steps; when it asks to run something, answer on the island. 
 
 **8. Ask and Bluetooth.** With Ollama installed: Card → Ask, ask something. Connect your earbuds: the island shows their charge within a few seconds; click it for the Devices card.
 
@@ -180,8 +191,9 @@ Measured by `scripts/measure.ps1` on GitHub's Windows machine (no real graphics 
 
 - **It sleeps when it can't be seen**: tucked away, behind a fullscreen app or game, on the lock screen, or with the display off. The whole UI is suspended; Windows shows the small light at the edge as a still picture. Hovering, F3, a message or Claude wakes it.
 - **It waits instead of asking.** The mouse, volume, media, files, battery and network are reported by Windows. Only the window title and fullscreen check still look, every 2 seconds, every 10 once you stop using the PC, and never while the screen is off.
-- **Left alone for 30 seconds**, it asks Windows for the efficient cores and gives memory back.
-- **Settings → System → Save power** leaves out what only looks nice (glances, nodding to music, the moving equaliser): on battery (the default, which includes battery saver and PCs with little memory), always, or never.
+- **It listens to the music only while bars are on screen**, and stops the moment the song does.
+- **When saving power and left alone for 30 seconds**, it asks Windows for the efficient cores and gives memory back. Never while music plays or a card is open.
+- **Settings → System → Save power**: fewer frames, blinks and glances, but nothing freezes. *Automatic* (the default) means in Windows' battery saver and on PCs with little memory; or always, or never.
 
 To see it on your PC, let Ash rest for a minute, then run `powershell -ExecutionPolicy Bypass -File scripts\measure.ps1`. Task Manager works too: expand *Ash* under Processes.
 
@@ -273,16 +285,18 @@ During a focus session, messages wait; codes, meetings and calls still come thro
 | Shelf | file *references*; copies of dropped text/images | — |
 | Notes, reminders | what you type | — |
 | Claude Code | nothing (sessions are in memory only) | code, commands, output |
+| AI desktop apps you connect | nothing (the open question is in memory only) | questions, answers, anything else in the window |
+| Music | nothing | sound (it's turned into bar heights as it plays; the microphone is never used) |
 | Ask | nothing (the conversation is in memory only) | questions, answers |
 | Bluetooth | nothing (names and charge are in memory only) | sound, addresses |
-| Lyrics | lyrics that were found, as `.lrc` files | — |
+| Lyrics | lyrics that were found, as `.lrc` or `.txt` files | — |
 | Messages | nothing (the inbox is in memory only); your per-app choices in `settings.json` | message text, senders, codes |
 
 Everything lives in `%APPDATA%\Ash` (`ash.db`, `settings.json`, `clips\`, `shelf\`, `icons\`, `lyrics\`, `logs\`).
 
-**What goes online.** Nothing by itself. These do, if you choose them:
-- **Ask with Claude Code** (Settings → Ask) sends your question to Claude through your installed Claude Code. With the local model, the default, questions stay on this PC. *Download it* makes Ollama fetch the model from ollama.com.
-- **Online lyrics** send the song's title and artist to lrclib.net, only after you turn them on.
+**What goes online.** Only this:
+- **Lyrics**: with the Music card open, the song's title and artist go to lrclib.net. Turn it off in Settings → System → Music.
+- **Ask with Claude Code**, if you choose it (Settings → Ask), sends your question to Claude through your installed Claude Code. With the local model, the default, questions stay on this PC. *Download it* makes Ollama fetch the model from ollama.com.
 
 *Send to phone* stays inside your own network. Ash's "online / offline" status comes from Windows' own connectivity check, and WebView2's background networking is switched off.
 
@@ -336,8 +350,10 @@ crates/ash-core/     Everything that doesn't need Windows; unit-tested on any OS
   claude.rs          Claude Code events → sessions, permission replies, hooks in settings.json
   ollama.rs          the local model: chat, model list, download
   bluetooth.rs       what earbuds send: Fast Pair, AirPods, Galaxy Buds
+  approvals.rs       recognising an app's "Allow?": which buttons, what about
+  sound.rs           what the speakers play → bands and beats
   relay.rs           the messenger Claude Code starts (`ash.exe --claude-hook`)
-  lyrics.rs  qr.rs   LRC parsing, QR codes
+  lyrics.rs  qr.rs   finding and reading lyrics, QR codes
   notifications.rs   toast XML parsing, app recognition, codes/meetings/calls, inbox threads
   rest.rs            when Ash may sleep, and what waits for it
   wpn.rs             read-only reader for Windows' notification store
@@ -346,10 +362,11 @@ src-tauri/src/
   lib.rs             startup: plugins, services, windows
   overlay.rs         the overlay window, DPI placement, click-through cursor watch
   rest.rs            puts the UI to sleep when it can't be seen, turns down when left alone
-  services/          one per feature: mood, activity, media, clipboard, shelf, system, volume, ask, bluetooth, claude, lyrics, phone, timer, reminders, notifications, ashley
+  services/          one per feature: mood, activity, media, clipboard, shelf, system, volume, ask, bluetooth, claude, apps, sound, lyrics, phone, timer, reminders, notifications, ashley
   win/               Win32/WinRT wrappers: msgloop (event thread), foreground, smtc,
                      clipboard, drop (OLE drop target), icons, power, network, resources, sound, shell,
-                     webview (sleep, efficient cores), glint (the tucked light)
+                     webview (sleep, efficient cores), glint (the tucked light),
+                     loopback (what the speakers play), uia (the AI apps' questions)
   commands.rs  events.rs  hotkey.rs  tray.rs  settings_window.rs
 src/
   overlay/           controller (hover, banners, catch, hit area), dock (notch/float/tuck), live (what shows at rest), layout
@@ -389,7 +406,9 @@ Helpers: `cargo run -p ash-core --example hooks -- settings <path to ash.exe>` (
 - **The pill is in the wrong place after changing displays.** It follows the *primary* monitor; this updates on display changes. Settings → General has vertical/horizontal offsets.
 - **No media.** Ash sees whatever appears in Windows' own media flyout (volume keys). If that flyout doesn't show the player, Ash can't either.
 - **No messages show up.** Settings → Messages says whether Ash can read Windows' notification centre. The app must be allowed to send notifications in Windows (System → Notifications), and *Show notifications in notification centre* must stay on for it. Apps Ash doesn't know start *Off*: turn them on in Settings → Messages once they've posted something.
-- **Claude doesn't show up.** Restart the Claude Code session after connecting. If the log says it cannot listen on the port, pick another in Settings → Claude and restart Ash.
+- **A desktop app asks, but the island doesn't.** Is it connected in the Claude card? Ash needs a yes button, a no button and readable text. With `ASH_LOG=debug` the log says when a question was noticed.
+- **The bars don't match the music.** They follow the *default* speakers. Wireless headphones play a little late, so the bars wait 180 ms; change `media.wirelessDelay` in `settings.json` if yours differ. If nothing can be heard, they move to a made-up rhythm.
+- **Claude Code doesn't show up.** Restart the Claude Code session after connecting. If the log says it cannot listen on the port, pick another in Settings → Claude and restart Ash.
 - **"Ollama isn't installed" in Ask.** Install it from [ollama.com/download](https://ollama.com/download/windows), then press *Try again*.
 - **Ask is slow.** The first answer loads the model. If every answer is slow, the PC is short on memory: try `llama3.2:1b` in Settings → Ask.
 - **Earbuds show one number, or none.** They don't send left/right/case in a way Ash knows, or another program is using that channel (their Windows app). The log says what was tried.
