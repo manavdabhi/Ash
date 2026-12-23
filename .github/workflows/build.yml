@@ -4,8 +4,8 @@ on:
   push:
     branches: ["**"]
     tags: ["v*"]
-    # Nothing in these ends up in Ash.
-    paths-ignore: ["**.md", "scripts/probe/**", ".github/workflows/probe.yml"]
+    # These don't end up in Ash.
+    paths-ignore: ["**.md"]
   pull_request:
   workflow_dispatch:
 
@@ -82,6 +82,8 @@ jobs:
           $quiet = '"personality":{"greet":false}'
           ./scripts/measure.ps1 -Exe target/release/ash.exe -Name resting -Settings "{$quiet}" -Shot "$pwd/shots/resting.png" -Poke
           ./scripts/measure.ps1 -Exe target/release/ash.exe -Name tucked -Settings "{$quiet,`"general`":{`"tucked`":true}}" -Shot "$pwd/shots/tucked.png" -Poke
+          # This machine is small, so Ash saves power on it by itself. This is what it costs otherwise.
+          ./scripts/measure.ps1 -Exe target/release/ash.exe -Name full -Settings "{$quiet,`"system`":{`"efficiency`":`"off`"}}"
           # Asleep at the edge: does it still come out for the mouse and for F3?
           $env:ASH_LOG = 'debug'
           $log = "$env:APPDATA/Ash/logs/ash.log"

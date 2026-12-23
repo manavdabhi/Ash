@@ -38,7 +38,7 @@ While it's tucked, rest the cursor at the very top of the screen, at its place, 
 
 Open the **Claude** card and press **Connect** next to the desktop apps you use: **Claude**, **ChatGPT** (with Codex), **Gemini**, **Antigravity**. When one of them asks for permission (run a command, use a connector, accept an edit, commit), the island opens with the question and that app's own buttons: "Allow once", "Deny", "Commit"… Your answer presses the button in the app, even if its window is covered or minimised. **Open Claude** (or whichever it is) takes you there instead.
 
-**How, and what Ash sees.** These apps don't tell other programs about their questions. So while a connected app is working, Ash looks through Windows' accessibility interface (what screen readers use) for a yes button and a no button side by side, and then reads the text of that card. This is the one place where Ash looks inside a window; it does so only for the apps you connect, keeps nothing and sends nothing. Before pressing anything it checks that the very same question is still there.
+**How, and what Ash sees.** These apps don't tell other programs about their questions. So while a connected app is working, Ash looks through Windows' accessibility interface (what screen readers use) for a yes button and a no button side by side, and then reads the text of that card. This is the one place where Ash looks inside a window; it does so only for the apps you connect, keeps nothing and sends nothing. Before pressing anything it checks that the very same question is still there. A covered or minimised app stops telling Windows what it shows; Ash then asks it what is at one point of its window, as a screen reader does under the mouse, which makes it catch up.
 
 **Limits.** An app update can rename its buttons; then the question stays in the app until Ash learns the new words. Ash shows nothing if it can't read what the question is about. Some editors notice the accessibility interface: if Antigravity asks about a screen reader, choose No.
 
@@ -191,7 +191,7 @@ Measured by `scripts/measure.ps1` on GitHub's Windows machine (no real graphics 
 
 - **It sleeps when it can't be seen**: tucked away, behind a fullscreen app or game, on the lock screen, or with the display off. The whole UI is suspended; Windows shows the small light at the edge as a still picture. Hovering, F3, a message or Claude wakes it.
 - **It waits instead of asking.** The mouse, volume, media, files, battery and network are reported by Windows. Only the window title and fullscreen check still look, every 2 seconds, every 10 once you stop using the PC, and never while the screen is off.
-- **It listens to the music only while bars are on screen**, and stops the moment the song does.
+- **It listens to the music only while bars are on screen**, and stops the moment the song does. If the sound card's driver only hands out silence while something plays, it listens to the apps instead (never the microphone).
 - **When saving power and left alone for 30 seconds**, it asks Windows for the efficient cores and gives memory back. Never while music plays or a card is open.
 - **Settings → System → Save power**: fewer frames, blinks and glances, but nothing freezes. *Automatic* (the default) means in Windows' battery saver and on PCs with little memory; or always, or never.
 
