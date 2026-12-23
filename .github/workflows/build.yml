@@ -84,6 +84,17 @@ jobs:
           if (-not ($sizes | Where-Object { $_ -lt 100 })) { Write-Output '::error::Ash did not come out on hover' }
           if (@($sizes | Where-Object { $_ -lt 100 }).Count -gt 1) { Write-Output '::error::Ash went in and out while hovering' }
           if (-not ($sizes | Where-Object { $_ -gt 150 })) { Write-Output '::error::Ash did not open on F3' }
+          # Behind a fullscreen app: does it sleep, and come back?
+          $ash = Start-Process target/release/ash.exe -PassThru
+          Start-Sleep -Seconds 12
+          $before = (Get-Content $log).Count
+          $full = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList '-STA', '-File', "$pwd/scripts/fullscreen.ps1"
+          Start-Sleep -Seconds 14
+          Get-Content $log | Select-Object -Skip $before | Tee-Object -Variable lines
+          foreach ($m in 'hidden \(Fullscreen\)', 'asleep \(suspended\)', 'shown \(Fullscreen\)', 'webview: awake') {
+            if (-not ($lines -match $m)) { Write-Output "::error::Fullscreen check: no '$m'" }
+          }
+          Stop-Process -Id $ash.Id -Force
           "exe: {0:n1} MB" -f ((Get-Item target/release/ash.exe).Length / 1MB)
       - uses: actions/upload-artifact@v4
         with:
