@@ -30,7 +30,7 @@ export type Param =
 export type Pose = Partial<Record<Param, number>>;
 
 /** Extra resolution so the eyes stay crisp when scaled up in the card. */
-const HEADROOM = 1.6;
+const HEADROOM = 2.4;
 const FX: SpringConfig = { stiffness: 260, damping: 22 };
 
 /** Lets a reaction wait, and tells it when it has been cancelled. */

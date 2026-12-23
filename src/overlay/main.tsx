@@ -5,6 +5,7 @@ import { Pill } from "@/components/Pill";
 import { useData } from "@/store/data";
 import "@/styles/tokens.css";
 import "@/styles/overlay.css";
+import "@/styles/island.css";
 import { startOverlay } from "./controller";
 
 function OverlayApp() {

@@ -253,3 +253,10 @@ pub fn apply_settings(ctx: &AppCtx) {
     }
     events::emit_overlay(&ctx.app, events::CLIPBOARD, ());
 }
+
+/// The last text you copied, in full (for "Explain", "Translate"…).
+pub fn last_text(ctx: &AppCtx) -> Option<String> {
+    let db = ctx.db.lock();
+    let item = db.clip_list(30).ok()?.into_iter().filter(|c| matches!(c.kind, ClipKind::Text | ClipKind::Link)).max_by_key(|c| c.created_at)?;
+    db.clip_get(item.id).ok()??.text
+}

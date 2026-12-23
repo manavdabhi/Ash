@@ -8,7 +8,7 @@ import type { NotifItem } from "@/bindings/NotifItem";
 import type { NotifStatus } from "@/bindings/NotifStatus";
 import { api } from "@/lib/backend";
 import { ago } from "@/lib/format";
-import { cardHeightFor } from "@/overlay/layout";
+import { TABS_H } from "@/overlay/layout";
 import { useData } from "@/store/data";
 import { useUi } from "@/store/ui";
 import { AppBadge } from "../ui/AppBadge";
@@ -135,7 +135,7 @@ export function InboxCard() {
       items && items.length > 0 && rows.length > 0
         ? Math.max(...rows.map((r) => r.offsetTop + r.offsetHeight)) - (list?.offsetTop ?? 0)
         : 120;
-    const h = cardHeightFor(Math.min(212, Math.max(120, content + 4)));
+    const h = Math.round(Math.min(216, Math.max(130, content + 6))) + TABS_H + 14;
     if (useUi.getState().cardHeights.inbox !== h) {
       useUi.setState((st) => ({ cardHeights: { ...st.cardHeights, inbox: h } }));
     }

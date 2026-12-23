@@ -1,21 +1,28 @@
 // Spring presets and content entrances. Everything in Ash moves on springs or
 // short eased fades; no linear tweens.
 //
-// Tuned against a frame-by-frame reading of a reference "island" UI: the shape
-// reaches ~90 % of its new size in ~70 ms and settles by ~170 ms with only a
-// hint of overshoot, while its content fades in from a soft blur *during* the
-// morph instead of waiting for it.
+// The island's width and height each run on their own spring and keep their
+// momentum when interrupted, so it can change its mind mid-move without a
+// jump. Content fades in from a soft blur *during* the morph.
 
 import type { Transition } from "motion/react";
 
-/** The pill's size/shape morph (open, banners, switching cards): fast, ~1 % overshoot. */
-export const morph: Transition = { type: "spring", stiffness: 1800, damping: 70, mass: 1 };
+/** The island growing. Width leads, height follows a touch later, so it unfolds. */
+export const growW: Transition = { type: "spring", stiffness: 760, damping: 43, mass: 1 };
+export const growH: Transition = { type: "spring", stiffness: 560, damping: 37, mass: 1 };
 
-/** Hover pop: quick with a little life. */
-export const hover: Transition = { type: "spring", stiffness: 1500, damping: 58, mass: 1 };
+/** Going back: height first, firm, no bounce. */
+export const shrinkW: Transition = { type: "spring", stiffness: 820, damping: 56, mass: 1 };
+export const shrinkH: Transition = { type: "spring", stiffness: 1050, damping: 62, mass: 1 };
 
-/** Collapsing back: firm, no bounce. */
-export const settle: Transition = { type: "spring", stiffness: 2400, damping: 90, mass: 1 };
+/** Following the hand while it's being slid. */
+export const follow: Transition = { type: "spring", stiffness: 2600, damping: 90, mass: 1 };
+
+/** The eyes flying from place to place. */
+export const fly: Transition = { type: "spring", stiffness: 420, damping: 30, mass: 1 };
+
+/** Buttons and tiles answering the cursor. */
+export const touch: Transition = { type: "spring", stiffness: 900, damping: 30, mass: 0.6 };
 
 /** Positional content movement inside the pill. */
 export const content: Transition = { type: "spring", stiffness: 1600, damping: 72, mass: 1 };

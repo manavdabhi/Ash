@@ -5,8 +5,8 @@
 
 mod activity;
 mod clipboard;
+mod notes;
 mod reminders;
-mod salah;
 mod shelf;
 
 pub use activity::DbSink;
@@ -103,6 +103,14 @@ const MIGRATIONS: &[&str] = &[
     );
     CREATE INDEX idx_focus_start ON focus_sessions(start_ms);
     "#,
+    // v3: notes
+    r#"
+    CREATE TABLE notes (
+        id         INTEGER PRIMARY KEY,
+        text       TEXT NOT NULL,
+        updated_ms INTEGER NOT NULL
+    );
+    "#,
 ];
 
 impl Db {
@@ -148,8 +156,8 @@ impl Db {
             ("app_sessions", "id, app_id, title, start_ms, end_ms"),
             ("clipboard", "id, kind, text, color, image_path, source_app, created_ms, pinned"),
             ("shelf", "id, kind, name, path, text, size, created_ms"),
-            ("prayer_log", "date, prayer, prayed_ms"),
             ("reminders", "id, kind, title, due_ms, repeat, done, created_ms"),
+            ("notes", "id, text, updated_ms"),
             ("focus_sessions", "id, label, start_ms, end_ms, planned_ms, completed"),
         ] {
             let mut stmt = self.conn.prepare(&format!("SELECT {cols} FROM {table}"))?;
@@ -199,8 +207,8 @@ impl Db {
                 collect("SELECT path FROM shelf WHERE owned = 1 AND path IS NOT NULL", &mut files)?;
                 self.conn.execute("DELETE FROM shelf", [])?;
             }
-            ClearScope::Salah => {
-                self.conn.execute("DELETE FROM prayer_log", [])?;
+            ClearScope::Notes => {
+                self.conn.execute("DELETE FROM notes", [])?;
             }
             ClearScope::Reminders => {
                 self.conn.execute_batch("DELETE FROM reminders; DELETE FROM focus_sessions;")?;
@@ -210,12 +218,13 @@ impl Db {
                     ClearScope::Activity,
                     ClearScope::Clipboard,
                     ClearScope::Shelf,
-                    ClearScope::Salah,
+                    ClearScope::Notes,
                     ClearScope::Reminders,
                 ] {
                     files.extend(self.clear(s)?);
                 }
-                self.conn.execute_batch("VACUUM;")?;
+                // The table of the prayer feature that was removed; no code reads it.
+                self.conn.execute_batch("DELETE FROM prayer_log; VACUUM;")?;
             }
         }
         Ok(files)
@@ -229,7 +238,7 @@ pub enum ClearScope {
     Activity,
     Clipboard,
     Shelf,
-    Salah,
+    Notes,
     Reminders,
     All,
 }

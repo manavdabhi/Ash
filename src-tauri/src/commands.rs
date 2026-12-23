@@ -5,12 +5,13 @@
 
 use std::sync::Arc;
 
+use ash_core::claude::{ClaudeState, PermissionChoice};
 use ash_core::db::ClearScope;
+use ash_core::lyrics::Lyrics;
 use ash_core::notifications::{NotifApp, NotifItem, NotifStatus};
-use ash_core::salah::Prayer;
 use ash_core::types::{
-    ActivityStats, CityResult, ClipItem, MediaAction, NewReminder, Rect, Reminder, SalahHistoryDay, ShelfItem,
-    Snapshot,
+    ActivityStats, ClipItem, MediaAction, NewReminder, Note, PhoneShare, Rect, Reminder, ShelfItem, Snapshot,
+    VolumeState,
 };
 use ash_core::Settings;
 use serde::Serialize;
@@ -18,8 +19,8 @@ use tauri::AppHandle;
 
 use crate::ctx::{self, AppCtx};
 use crate::services::timer::TimerCmd;
-use crate::services::{activity, clipboard, notifications, reminders, salah, shelf, system};
-use crate::{events, hotkey, overlay, settings_window, tray};
+use crate::services::{activity, clipboard, notifications, reminders, shelf, system};
+use crate::{events, hotkey, overlay, services, settings_window, tray};
 
 type Res<T> = Result<T, String>;
 
@@ -34,8 +35,9 @@ pub async fn get_snapshot() -> Res<Snapshot> {
 
 /// The pill's interactive area (and the wider drag-catch area) in logical px.
 #[tauri::command]
-pub fn set_hit_rect(rect: Rect, catch: Option<Rect>) -> Res<()> {
+pub fn set_hit_rect(rect: Rect, catch: Option<Rect>, ghost: Option<bool>) -> Res<()> {
     let c = ctx()?;
+    c.overlay.set_ghost(ghost.unwrap_or(false));
     c.overlay.set_hit(rect);
     if let Some(r) = catch {
         c.overlay.set_catch(r);
@@ -148,20 +150,91 @@ pub async fn system_live(on: bool) -> Res<()> {
     Ok(())
 }
 
+// ───────────── Claude ─────────────
+
+/// Add Ash's hooks to Claude Code's settings.
 #[tauri::command]
-pub async fn salah_mark(prayer: Prayer, prayed: bool) -> Res<()> {
-    salah::mark(ctx()?, prayer, prayed);
+pub async fn claude_connect() -> Res<ClaudeState> {
+    services::claude::connect(ctx()?)
+}
+
+#[tauri::command]
+pub async fn claude_disconnect() -> Res<ClaudeState> {
+    services::claude::disconnect(ctx()?)
+}
+
+/// Answer a permission prompt. `false`: it was already answered elsewhere.
+#[tauri::command]
+pub async fn claude_decide(id: u32, choice: PermissionChoice) -> Res<bool> {
+    Ok(services::claude::decide(ctx()?, id, choice))
+}
+
+#[tauri::command]
+pub async fn claude_forget(id: String) -> Res<()> {
+    services::claude::forget(ctx()?, &id);
     Ok(())
 }
 
 #[tauri::command]
-pub async fn salah_history(days: u32) -> Res<Vec<SalahHistoryDay>> {
-    Ok(salah::history(ctx()?, days.clamp(1, 60)))
+pub async fn ask_claude(id: u32, prompt: String) -> Res<()> {
+    services::claude::ask(ctx()?, id, prompt)
 }
 
 #[tauri::command]
-pub async fn city_search(query: String) -> Res<Vec<CityResult>> {
-    Ok(ash_core::cities::search(&query, 12))
+pub async fn ask_stop() -> Res<()> {
+    services::claude::stop_ask(ctx()?);
+    Ok(())
+}
+
+// ───────────── volume, lyrics, phone, notes ─────────────
+
+#[tauri::command]
+pub async fn set_volume(volume: VolumeState) -> Res<()> {
+    ctx()?.volume.set(volume);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn lyrics(retry: bool) -> Res<Lyrics> {
+    Ok(services::lyrics::get(ctx()?, retry))
+}
+
+#[tauri::command]
+pub async fn phone_share(ids: Vec<i64>) -> Res<PhoneShare> {
+    services::phone::share(ctx()?, ids)
+}
+
+#[tauri::command]
+pub async fn phone_stop() -> Res<()> {
+    services::phone::stop(ctx()?);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn notes_list() -> Res<Vec<Note>> {
+    ctx()?.db.lock().notes().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn note_save(id: i64, text: String) -> Res<Note> {
+    ctx()?.db.lock().note_save(id, &text, ash_core::time::now_ms()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn note_delete(id: i64) -> Res<()> {
+    ctx()?.db.lock().note_delete(id).map_err(|e| e.to_string())
+}
+
+/// The last text you copied, in full.
+#[tauri::command]
+pub async fn last_copied() -> Res<Option<String>> {
+    Ok(clipboard::last_text(ctx()?))
+}
+
+/// Copy text (an answer, a calculation).
+#[tauri::command]
+pub async fn write_clipboard(text: String) -> Res<bool> {
+    Ok(clipboard::write_text(ctx()?, &text))
 }
 
 #[tauri::command]
@@ -197,7 +270,6 @@ pub async fn clear_data(scope: ClearScope) -> Res<()> {
         let _ = std::fs::remove_file(f);
     }
     activity::push(c);
-    c.salah.recompute();
     events::emit_overlay(&c.app, events::CLIPBOARD, ());
     events::emit_overlay(&c.app, events::SHELF, ());
     Ok(())
@@ -365,7 +437,7 @@ pub async fn open_notification_settings() -> Res<()> {
     Ok(())
 }
 
-/// Play the salah chime once (Settings → Salah → Preview).
+/// Play the chime once.
 #[tauri::command]
 pub async fn preview_chime() -> Res<()> {
     crate::win::sound::play_chime();

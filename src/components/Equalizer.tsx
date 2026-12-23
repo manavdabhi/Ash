@@ -11,7 +11,6 @@ export function Equalizer({ inline = false }: { inline?: boolean }) {
   const color = accent ? mixHex("#a78bfa", accent, 0.45) : "#a78bfa";
   return (
     <motion.div
-      layout="position"
       className={inline ? "eq eq--inline" : "eq"}
       initial={{ opacity: 0, scale: 0.6 }}
       animate={{ opacity: 1, scale: 1 }}

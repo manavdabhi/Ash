@@ -1,204 +1,315 @@
-// The pill: one element that morphs (size + corner radius, via Motion's
-// transform-based layout animation) between every state: collapsed, hover,
-// banner, catch and the expanded card. Content cross-fades inside it.
+// The island: one shape whose width, height, corners and place are springs.
+// Content is laid out at its final size and revealed by the shape, so nothing
+// reflows or stretches while it moves. The eyes are a single canvas that flies
+// between the pill, the tab row and the faces inside the cards.
 
-import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, type CSSProperties } from "react";
+import { animate, AnimatePresence, motion, useMotionTemplate, useMotionValue, useTransform, type MotionValue, type Transition } from "motion/react";
+import { useEffect, useLayoutEffect, useRef, type PointerEvent as RPointerEvent } from "react";
 import { api } from "@/lib/backend";
 import { mixHex, rgba } from "@/lib/format";
 import * as springs from "@/lib/springs";
-import { cardSize, isRichBanner, sizeFor, type Size } from "@/overlay/layout";
-import { onPillClick, onPillWheel } from "@/overlay/controller";
+import { isHidden, onPillClick, onPillWheel, onSlideEnd, onSlideMove, onSlideStart } from "@/overlay/controller";
+import { followY, ZONE_HINT } from "@/overlay/dock";
+import { BUBBLE, BUBBLE_GAP, cardSize, isRichBanner, sizeFor, type Size } from "@/overlay/layout";
+import { liveSession, useLive } from "@/overlay/live";
 import { PHASES } from "@/personality/ambient";
-import { consumeSuppressedClick, glanceWithWheel, onPressEnd, onPressStart } from "@/personality/director";
+import { cancelPress, consumeSuppressedClick, glanceWithWheel, onPressEnd, onPressStart } from "@/personality/director";
 import { usePersonality } from "@/personality/store";
 import { useData } from "@/store/data";
-import { useUi, type Mode } from "@/store/ui";
+import { useUi, type Mode, type ModuleId } from "@/store/ui";
+import type { Box } from "./box";
 import { BannerContent } from "./BannerContent";
+import { Bubble } from "./Bubble";
 import { CatchContent } from "./CatchContent";
 import { ExpandedCard } from "./card/ExpandedCard";
-import { Equalizer } from "./Equalizer";
 import { Eyes } from "./eyes/Eyes";
 import { HoverLine } from "./HoverLine";
+import { Hud } from "./Hud";
+import { LiveLine } from "./LiveLine";
+import { PermitContent } from "./PermitContent";
 import { Particles, PillFx } from "./PillFx";
-import { TimerChip } from "./ui/timer";
 
-/** Where the eyes sit (centre point, px from the pill's top-left) and how big. */
-function eyesPlacement(mode: Mode, size: Size, playing: boolean, scale: number) {
+/** Where Ash's face sits inside a card (from the card's top centre), if it has one. */
+function faceIn(module: ModuleId, card: { w: number; h: number }, look: string, choosing: boolean): { x: number; y: number; d: number } | null {
+  switch (module) {
+    case "home":
+      return look === "clock" && !choosing ? { x: 0, y: 130, d: 104 } : null;
+    case "claude":
+      return { x: -card.w / 2 + 52, y: 82, d: 52 };
+    case "ask":
+      return { x: 0, y: 84, d: 62 };
+    case "focus":
+      return { x: -card.w / 2 + 92, y: 146, d: 96 };
+    default:
+      return null;
+  }
+}
+
+interface EyesAt {
+  x: number;
+  y: number;
+  s: number;
+  /** Diameter of the face behind them (0 = none). */
+  face: number;
+}
+
+function eyesAt(mode: Mode, size: Size, k: number, card: { w: number; h: number }, module: ModuleId, look: string, choosing: boolean): EyesAt {
+  const left = -size.w / 2;
   switch (mode) {
     case "hover":
-      return { x: 34 * scale, y: size.h / 2, s: 1 };
+      return { x: left + 36 * k, y: size.h / 2, s: 1.05 * k, face: 0 };
     case "banner":
-      return { x: 38 * scale, y: size.h / 2, s: 1.08 };
+      return { x: left + 39 * k, y: size.h / 2, s: 1.1 * k, face: 0 };
+    case "permit":
+      return { x: left + 40 * k, y: 34 * k, s: 1.1 * k, face: 0 };
+    case "hud":
+      return { x: left + 34 * k, y: size.h / 2, s: 0.9 * k, face: 0 };
     case "catch":
-      return { x: size.w / 2, y: 30 * scale, s: 1.18 };
-    case "expanded":
-      return { x: 44 * scale, y: 30 * scale, s: 1.12 };
+      return { x: 0, y: 50 * k, s: 1.35 * k, face: 62 * k };
+    case "expanded": {
+      const f = faceIn(module, card, look, choosing);
+      if (f) return { x: f.x * k, y: f.y * k, s: (f.d / 62) * 1.18 * k, face: f.d * k };
+      return { x: left + 40 * k, y: 24 * k, s: 0.95 * k, face: 0 };
+    }
     default:
-      return { x: size.w / 2 - (playing ? 10 * scale : 0), y: size.h / 2, s: 1 };
+      return { x: 0, y: size.h / 2, s: k, face: 0 };
   }
+}
+
+/** Spring a motion value to a target, keeping whatever speed it already has. */
+function useSpringTo(target: number, t: Transition, instant = false): MotionValue<number> {
+  const mv = useMotionValue(target);
+  const spec = useRef(t);
+  spec.current = t;
+  useLayoutEffect(() => {
+    if (instant) mv.set(target);
+    else animate(mv, target, spec.current);
+  }, [target, mv, instant]);
+  return mv;
 }
 
 export function Pill() {
   const mode = useUi((s) => s.mode);
   const bannerId = useUi((s) => s.banner?.id ?? 0);
-  const settings = useData((s) => s.settings);
-  const playing = useData((s) => s.media.playing);
-  const timerActive = useData((s) => s.timer.active);
-  const wide = playing || timerActive;
-  const accent = useData((s) => s.media.accent);
-  const bannerAccent = useUi((s) => s.banner?.accent ?? null);
-  const rich = useUi((s) => isRichBanner(s.banner));
   const module = useUi((s) => s.module);
-  const cardH = useUi((s) => s.cardHeights[s.module]);
+  const heights = useUi((s) => s.cardHeights);
+  const slide = useUi((s) => s.slide);
+  const peek = useUi((s) => s.peek);
+  const choosing = useUi((s) => s.choosingLook);
+  const settings = useData((s) => s.settings);
+  const accent = useData((s) => s.media.accent);
+  const playing = useData((s) => s.media.playing);
   const unread = useData((s) => s.unread);
   const visible = useData((s) => s.visible);
+  const session = useData((s) => liveSession(s));
+  const bannerAccent = useUi((s) => s.banner?.accent ?? null);
+  const rich = useUi((s) => isRichBanner(s.banner));
   const phase = usePersonality((s) => s.phase);
-  const vibeSetting = useData((s) => s.settings?.personality.vibeToMusic ?? true);
+  const [live, second] = useLive();
 
-  const scale = settings?.appearance.pillScale ?? 1;
-  const offsetY = settings?.general.offsetY ?? 8;
+  const k = settings?.appearance.pillScale ?? 1;
   const reduce = settings?.appearance.reduceMotion ?? false;
-  const glowIntensity = settings?.appearance.glowIntensity ?? 1;
+  const glow = settings?.appearance.glowIntensity ?? 1;
   const glass = settings?.appearance.glassOpacity ?? 0.92;
+  const dock = settings?.general.dock ?? "floating";
+  const tucked = settings?.general.tucked ?? false;
+  const look = settings?.appearance.homeLook ?? "clock";
+  // While sliding, take the shape of wherever letting go would leave it.
+  const shape = slide ? (slide.zone === "tucked" ? dock : slide.zone) : dock;
+  const notch = shape === "notch";
 
-  const size = sizeFor(mode, scale, wide, rich, cardSize(module, cardH ? { [module]: cardH } : undefined));
+  const card = cardSize(module, heights);
+  const size = sizeFor({ mode, scale: k, dock: shape, live, rich, card });
+  const hidden = isHidden(mode, peek, tucked, !!slide);
+  const restY = notch ? 0 : (settings?.general.offsetY ?? 8);
+  const y = slide ? Math.max(restY + followY(slide.dy), -size.h * 0.55) : hidden ? -(size.h + 14) : restY;
 
-  // A wash of colour behind the content: the album art on the Media card,
-  // the app's colour on a message banner (theme stays black and purple).
-  const tintColor =
+  // ── the shape
+  const seen = useRef(size);
+  const grows = size.w * size.h >= seen.current.w * seen.current.h;
+  useEffect(() => {
+    seen.current = size;
+  });
+  const pick = (a: Transition) => (reduce ? springs.reduced : a);
+  const w = useSpringTo(size.w, pick(grows ? springs.growW : springs.shrinkW));
+  const h = useSpringTo(size.h, pick(grows ? springs.growH : springs.shrinkH));
+  const r = useSpringTo(size.r, pick(springs.growW));
+  const top = useSpringTo(notch && y <= 1 ? 0 : size.r, pick(springs.growW));
+  const ty = useSpringTo(y, pick(slide ? springs.follow : hidden ? springs.shrinkW : springs.growH));
+  const ears = useSpringTo(notch && !hidden ? 1 : 0, pick(springs.growW));
+  const earX = useTransform(w, (v) => v / 2);
+  const earScale = useTransform([ears, ty], ([e, t]: number[]) => Math.max(0, Math.min(1, e)) * (t > 1.5 ? 0 : 1));
+
+  // ── the eyes and the face behind them
+  const eyes = eyesAt(mode, size, k, card, module, look, choosing);
+  const fly = pick(springs.fly);
+  const ex = useSpringTo(eyes.x, fly);
+  const ey = useSpringTo(eyes.y, fly);
+  const es = useSpringTo(eyes.s, fly);
+  const face = useSpringTo(eyes.face, fly);
+  const faceOpacity = useTransform(face, [0, 26], [0, 1]);
+
+  // ── light: time of day, album art, Claude
+  const base = mixHex("#8b5cf6", PHASES[phase].tint, 0.5);
+  const claude = session && (mode !== "banner" || session.phase === "waiting") ? session.phase : null;
+  const claudeOn = !!claude && (mode === "permit" || (mode === "expanded" ? module === "claude" : (mode === "collapsed" || mode === "hover") && live === "claude"));
+  const ring = !claudeOn ? null : claude === "done" ? "#6ee7b7" : claude === "waiting" ? "#fbbf24" : claude === "failed" ? "#ef4444" : "#e08a5f";
+  const tint =
     mode === "expanded" && module === "media" && accent
       ? accent
-      : mode === "banner" && bannerAccent && rich
+      : mode === "banner" && bannerAccent
         ? bannerAccent
-        : mode === "hover" && playing && accent && !timerActive
+        : (mode === "hover" || mode === "collapsed") && live === "media" && accent
           ? accent
           : null;
-  const lastTint = useRef<string>("#8b5cf6");
-  if (tintColor) lastTint.current = tintColor;
-  const tintStrength = mode === "expanded" ? 0.34 : 0.2;
-  const transition = reduce
-    ? springs.reduced
-    : mode === "collapsed"
-      ? springs.settle
-      : mode === "hover"
-        ? springs.hover
-        : springs.morph;
+  const lastTint = useRef("#8b5cf6");
+  if (tint) lastTint.current = tint;
+  const full = mode === "expanded" && module === "media";
+  const glowHex = ring ?? tint ?? base;
+  const strength = (mode === "collapsed" ? 0.26 : mode === "hover" ? 0.46 : full ? 0.5 : 0.36) * glow * (notch ? 0.8 : 1);
+  const spread = mode === "collapsed" ? 16 : full ? 52 : 32;
 
-  // Glow: purple tinted by the time of day, nudged towards the album art
-  // while music plays, or the banner's accent (red only for a real battery alert).
-  const base = mixHex("#8b5cf6", PHASES[phase].tint, 0.5);
-  const tint =
-    mode === "banner" && bannerAccent ? bannerAccent : playing && accent ? mixHex(base, accent, 0.35) : base;
-  const strength = (mode === "collapsed" ? 0.26 : mode === "hover" ? 0.5 : 0.42) * glowIntensity;
-  const spread = mode === "collapsed" ? 16 : mode === "hover" ? 30 : 34;
+  // ── a soft light that follows the cursor over the open card
+  const isle = useRef<HTMLDivElement>(null);
+  const lx = useMotionValue(0);
+  const ly = useMotionValue(0);
+  const light = useMotionTemplate`radial-gradient(260px circle at ${lx}px ${ly}px, rgba(196,181,253,0.1), transparent 70%)`;
 
-  const style: CSSProperties = {
-    width: size.w,
-    height: size.h,
-    borderRadius: size.r,
-    boxShadow: `0 0 ${spread}px ${rgba(tint, strength)}, 0 10px 30px rgba(0, 0, 0, 0.5)`,
-    ["--ash-glass" as string]: glass,
-  };
-
-  const eyes = eyesPlacement(mode, size, wide, scale);
-  const pillRef = useRef<HTMLDivElement>(null);
-  const vibing = vibeSetting && playing && !reduce && (mode === "collapsed" || mode === "hover");
-
-  // Scrolling on the compact pill moves its gaze (and tickles it); inside the
-  // card it switches modules (handled there). Never scroll the page.
+  // Scrolling on the compact pill sets the timer; never scroll the page.
   useEffect(() => {
-    const el = pillRef.current;
+    const el = isle.current;
     if (!el) return;
     const wheel = (e: WheelEvent) => {
-      e.preventDefault();
       const m = useUi.getState().mode;
-      if (m !== "expanded" && m !== "catch") {
+      if (m === "expanded") return;
+      e.preventDefault();
+      if (m !== "catch") {
         onPillWheel(e.deltaY);
-        glanceWithWheel(e.deltaY);
+        if (m !== "hud") glanceWithWheel(e.deltaY);
       }
     };
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);
   }, []);
 
+  // ── press, slide, squeeze, click
+  const swallow = useRef(false);
+  const down = (e: RPointerEvent) => {
+    if (e.button !== 0) return;
+    swallow.current = false;
+    onPressStart();
+    if ((e.target as HTMLElement).closest("button, input, textarea, .no-slide")) return;
+    onSlideStart(e.clientX, e.clientY);
+    const move = (ev: PointerEvent) => {
+      if (onSlideMove(ev.clientY)) cancelPress();
+    };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      if (onSlideEnd(ev.type === "pointercancel")) {
+        swallow.current = true;
+        consumeSuppressedClick();
+        window.setTimeout(() => (swallow.current = false), 60);
+      }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  };
+
+  const box: Box = { width: size.w / k, height: size.h / k, marginLeft: -size.w / k / 2, zoom: k };
   return (
-    <div className="stage" style={{ paddingTop: offsetY, opacity: visible ? 1 : 0 }}>
-      <Particles halfWidth={size.w / 2} centerY={offsetY + size.h / 2} />
-      <PillFx>
-      <motion.div
-        ref={pillRef}
-        layout
-        transition={transition}
-        className={`pill pill--${mode}`}
-        style={style}
-        onClick={() => {
-          if (!consumeSuppressedClick()) onPillClick();
-        }}
-        onPointerDown={(e) => e.button === 0 && onPressStart()}
-        onPointerUp={onPressEnd}
-        onPointerCancel={onPressEnd}
-        onPointerLeave={onPressEnd}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          api.openSettings().catch(() => {});
-        }}
-      >
-        <div
-          className="pill__tint"
-          style={{
-            opacity: tintColor ? 1 : 0,
-            background: `radial-gradient(120% 150% at 16% -10%, ${rgba(lastTint.current, tintStrength)}, transparent 62%), radial-gradient(90% 120% at 100% 110%, ${rgba(mixHex(lastTint.current, "#8b5cf6", 0.5), tintStrength * 0.45)}, transparent 70%)`,
-          }}
-        />
-        <div className="pill__rim" />
-        <AnimatePresence>
-          {mode === "hover" && !reduce && (
-            <motion.div
-              key="sweep"
-              className="pill__sweep"
-              initial={{ x: "-110%", opacity: 0 }}
-              animate={{ x: "110%", opacity: [0, 1, 0] }}
-              exit={{ opacity: 0 }}
-              transition={{ x: { type: "spring", stiffness: 60, damping: 16 }, opacity: { duration: 0.9 } }}
+    <div className="stage" style={{ opacity: visible ? 1 : 0 }}>
+      <motion.div className="edge-glint" initial={false} animate={{ opacity: hidden ? 0.75 : 0, scaleX: hidden ? 1 : 0.3 }} transition={springs.growW} style={{ background: session ? (ring ?? base) : unread > 0 ? "#c4b5fd" : base }} />
+      <motion.div className="isle-pos" style={{ y: ty }}>
+        <Particles halfWidth={size.w / 2} centerY={eyes.y} />
+        <PillFx notch={notch}>
+          <motion.i className="ear ear--l" style={{ x: useTransform(earX, (v) => -v), scale: earScale }} />
+          <motion.i className="ear ear--r" style={{ x: earX, scale: earScale }} />
+          <Bubble kind={mode === "collapsed" || mode === "hover" ? second : null} x={useTransform(w, (v) => v / 2 + BUBBLE_GAP * k)} size={BUBBLE * k} height={size.h} notch={notch} />
+          <motion.div
+            ref={isle}
+            className={`isle isle--${mode}${notch ? " isle--notch" : ""}${tucked ? " isle--tucked" : ""}`}
+            style={{
+              width: w,
+              height: h,
+              borderTopLeftRadius: top,
+              borderTopRightRadius: top,
+              borderBottomLeftRadius: r,
+              borderBottomRightRadius: r,
+              boxShadow: hidden ? "none" : `0 0 ${spread}px ${rgba(glowHex, strength)}, 0 10px 30px rgba(0, 0, 0, 0.5)`,
+              ["--ash-glass" as string]: notch ? 1 : glass,
+            }}
+            onClick={() => {
+              if (swallow.current) return;
+              if (!consumeSuppressedClick()) onPillClick();
+            }}
+            onPointerDown={down}
+            onPointerUp={onPressEnd}
+            onPointerCancel={onPressEnd}
+            onPointerLeave={onPressEnd}
+            onPointerMove={(e) => {
+              const b = isle.current?.getBoundingClientRect();
+              if (b) {
+                lx.set(e.clientX - b.left);
+                ly.set(e.clientY - b.top);
+              }
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              if (!(e.target as HTMLElement).closest("input, textarea")) api.openSettings().catch(() => {});
+            }}
+          >
+            <div
+              className="isle__tint"
+              style={{
+                opacity: tint ? 1 : 0,
+                background: full
+                  ? `radial-gradient(90% 130% at 12% 10%, ${rgba(mixHex(lastTint.current, "#ffffff", 0.08), 0.62)}, transparent 70%), linear-gradient(115deg, ${rgba(mixHex(lastTint.current, "#0a0a0f", 0.35), 0.95)}, ${rgba(mixHex(lastTint.current, "#1e1b4b", 0.62), 0.95)})`
+                  : `radial-gradient(120% 160% at 14% -10%, ${rgba(lastTint.current, 0.26)}, transparent 64%)`,
+              }}
             />
-          )}
-        </AnimatePresence>
+            {mode === "expanded" && !reduce ? <motion.div className="isle__light" style={{ background: light }} /> : null}
+            <div className="isle__rim" style={{ ["--ring" as string]: ring ?? "transparent" }} data-ring={ring ? (claude === "working" ? "run" : "on") : undefined} />
 
-        <motion.div
-          layout
-          transition={transition}
-          className="eyes-slot"
-          style={{ left: eyes.x - 36, top: eyes.y - 17 }}
-        >
-          <motion.div animate={{ scale: eyes.s * scale }} transition={transition}>
-            <div className={vibing ? "eyes-vibe is-vibing" : "eyes-vibe"}>
-              <Eyes />
-            </div>
+            <motion.div className="face" style={{ x: ex, y: ey, width: face, height: face, opacity: faceOpacity }} />
+            <motion.div className="eyes-slot" style={{ x: ex, y: ey, scale: es }}>
+              <div className={playing && (settings?.personality.vibeToMusic ?? true) && !reduce ? "eyes-vibe is-vibing" : "eyes-vibe"}>
+                <Eyes />
+              </div>
+            </motion.div>
+
+            <AnimatePresence initial={false}>
+              {mode === "collapsed" && live && <LiveLine key={`live-${live}`} kind={live} box={box} />}
+              {mode === "hover" && <HoverLine key="hover" box={box} />}
+              {mode === "hud" && <Hud key="hud" box={box} />}
+              {mode === "banner" && <BannerContent key={`banner-${bannerId}`} box={box} />}
+              {mode === "permit" && <PermitContent key="permit" box={box} />}
+              {mode === "catch" && <CatchContent key="catch" box={box} />}
+              {mode === "expanded" && <ExpandedCard key="card" box={box} />}
+              {mode === "collapsed" && unread > 0 && live !== "claude" && (
+                <motion.span key="unread" className="isle__unread" style={{ left: 11 * k }} initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={springs.touch} />
+              )}
+            </AnimatePresence>
           </motion.div>
-        </motion.div>
-
-        <AnimatePresence initial={false} mode="popLayout">
-          {mode === "collapsed" && timerActive && <TimerChip key="timer" />}
-          {mode === "collapsed" && playing && !timerActive && <Equalizer key="eq" />}
-          {mode === "collapsed" && unread > 0 && (
-            <motion.span
-              key="unread"
-              className="pill__unread"
-              initial={{ scale: 0, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0, opacity: 0 }}
-              transition={springs.hover}
-              title={`${unread} unread`}
-            />
-          )}
-          {mode === "hover" && <HoverLine key="hover" />}
-          {mode === "banner" && <BannerContent key={`banner-${bannerId}`} />}
-          {mode === "catch" && <CatchContent key="catch" />}
-          {mode === "expanded" && <ExpandedCard key="card" />}
-        </AnimatePresence>
+          <AnimatePresence>
+            {slide ? (
+              <motion.div
+                key="hint"
+                className="slide-hint"
+                style={{ top: size.h + 10 }}
+                initial={{ opacity: 0, y: -6, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                transition={springs.touch}
+              >
+                <span key={slide.zone}>{ZONE_HINT[slide.zone]}</span>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+        </PillFx>
       </motion.div>
-      </PillFx>
     </div>
   );
 }

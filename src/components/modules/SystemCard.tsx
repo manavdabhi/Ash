@@ -8,6 +8,7 @@ import { api } from "@/lib/backend";
 import { bytes } from "@/lib/format";
 import { meter } from "@/lib/springs";
 import { useData } from "@/store/data";
+import { VolumeBar } from "../ui/VolumeBar";
 
 function Ring({ percent, charging, low }: { percent: number; charging: boolean; low: boolean }) {
   const r = 38;
@@ -85,6 +86,7 @@ export function SystemCard() {
         )}
       </section>
       <section className="system__rows">
+        <VolumeBar />
         <div className="row">
           <NetIcon size={14} />
           <span className="row__label">Network</span>

@@ -9,7 +9,6 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::mood::Mood;
-use crate::salah::Prayer;
 use crate::settings::Settings;
 
 // ───────────────────────────── overlay ──────────────────────────────
@@ -134,8 +133,8 @@ impl BannerAction {
 #[ts(export)]
 pub enum BannerKind {
     Media,
-    Salah,
-    SalahSoon,
+    /// Claude Code finished, or needs you.
+    Claude,
     Battery,
     BatteryLow,
     Charged,
@@ -501,60 +500,62 @@ pub struct ShelfItem {
     pub created_at: i64,
 }
 
-// ───────────────────────────── salah ────────────────────────────────
+// ───────────────────────────── volume ───────────────────────────────
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+/// The speakers' volume, pushed when it changes.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct PrayerSlot {
-    pub prayer: Prayer,
-    /// Unix ms.
-    #[ts(type = "number")]
-    pub at: i64,
-    /// When it was marked as prayed (Unix ms). Never set for sunrise.
-    #[ts(type = "number | null")]
-    pub prayed_at: Option<i64>,
+pub struct VolumeState {
+    /// 0 – 100.
+    pub level: u8,
+    pub muted: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+// ───────────────────────────── notes ────────────────────────────────
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct SalahDay {
-    /// Local date of the chosen place, `YYYY-MM-DD`.
-    pub date: String,
-    pub city: String,
-    pub timezone: String,
-    /// Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha.
-    pub slots: Vec<PrayerSlot>,
-    /// Tomorrow's Fajr (for the countdown after Isha).
+pub struct Note {
     #[ts(type = "number")]
-    pub next_fajr: i64,
-    /// Sunset (for the sun arc).
+    pub id: i64,
+    pub text: String,
     #[ts(type = "number")]
-    pub sunset: i64,
-    /// Number of the five prayers marked today.
-    pub prayed_count: u8,
+    pub updated_at: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+// ───────────────────────── send to phone ────────────────────────────
+
+/// Files offered to a phone on the same Wi-Fi.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct SalahHistoryDay {
-    pub date: String,
-    /// Fajr, Dhuhr, Asr, Maghrib, Isha.
-    pub prayed: Vec<bool>,
+pub struct PhoneShare {
+    pub active: bool,
+    pub url: String,
+    /// The QR code as an SVG path on a `qr_size` × `qr_size` grid.
+    pub qr_path: String,
+    pub qr_size: u32,
+    /// Names of what is offered.
+    pub names: Vec<String>,
+    /// The phone opened the page.
+    pub opened: bool,
+    /// How many downloads finished.
+    pub downloads: u32,
+    #[ts(type = "number")]
+    pub expires_at: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+/// A piece of an answer from "Ask".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct CityResult {
-    pub name: String,
-    pub country: String,
-    pub latitude: f64,
-    pub longitude: f64,
-    pub timezone: String,
-    pub population: u32,
+pub struct AskChunk {
+    pub id: u32,
+    pub text: String,
+    pub done: bool,
+    pub error: Option<String>,
 }
 
 // ──────────────────────── focus timer / reminders ───────────────────
@@ -676,7 +677,8 @@ pub struct Snapshot {
     pub media: MediaState,
     pub activity: ActivityNow,
     pub system: SystemState,
-    pub salah: Option<SalahDay>,
+    pub claude: crate::claude::ClaudeState,
+    pub volume: VolumeState,
     pub timer: TimerState,
     /// Unread messages in the inbox.
     pub unread: u32,

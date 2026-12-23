@@ -1,89 +1,101 @@
-// Geometry of the overlay. The native window is a fixed 800×480 (logical px)
-// at the top centre of the primary monitor; the pill lives at its top centre.
+// Geometry of the overlay. The native window is a fixed 960×560 (logical px)
+// at the top centre of the primary monitor; the island lives at its top centre.
 // Keep in sync with WIDTH/HEIGHT in src-tauri/src/overlay.rs.
 
 import type { Banner } from "@/bindings/Banner";
+import type { DockStyle } from "@/bindings/DockStyle";
 import type { Mode, ModuleId } from "@/store/ui";
 
-export const WINDOW_W = 800;
-export const WINDOW_H = 480;
+export const WINDOW_W = 960;
+export const WINDOW_H = 560;
 
 export interface Size {
   w: number;
   h: number;
+  /** Corner radius. */
   r: number;
 }
 
-const BASE: Record<Mode, Size> = {
-  collapsed: { w: 120, h: 32, r: 16 },
-  hover: { w: 296, h: 40, r: 20 },
-  banner: { w: 372, h: 60, r: 30 },
-  catch: { w: 360, h: 96, r: 34 },
-  expanded: { w: 540, h: 276, r: 32 },
-};
+/** Height of the tab row at the top of an open card. */
+export const TABS_H = 46;
 
-/** Collapsed pill grows a little to fit the equaliser while music plays. */
-const COLLAPSED_PLAYING: Size = { w: 140, h: 32, r: 16 };
-
-/**
- * Each card's own size: the island resizes to fit as you switch, instead of
- * one fixed box. The page area inside is (w - 40) × (h - 116).
- */
+/** Each card's own size; the island resizes to fit as you switch. */
 export const CARD: Record<ModuleId, { w: number; h: number }> = {
-  today: { w: 540, h: 276 },
-  inbox: { w: 540, h: 276 },
-  activity: { w: 540, h: 276 },
-  media: { w: 480, h: 252 },
-  shelf: { w: 540, h: 262 },
-  salah: { w: 540, h: 276 },
-  system: { w: 520, h: 240 },
+  home: { w: 600, h: 226 },
+  claude: { w: 680, h: 316 },
+  media: { w: 610, h: 256 },
+  ask: { w: 570, h: 218 },
+  focus: { w: 570, h: 246 },
+  inbox: { w: 600, h: 262 },
+  calendar: { w: 620, h: 288 },
+  shelf: { w: 610, h: 256 },
+  clips: { w: 620, h: 226 },
+  notes: { w: 600, h: 262 },
+  activity: { w: 600, h: 240 },
+  system: { w: 600, h: 240 },
 };
 
-/** Card height for a page of `pageH` px of content. */
-export const cardHeightFor = (pageH: number) => Math.round(pageH + 116);
-
-export function cardSize(module: ModuleId, heights?: Partial<Record<ModuleId, number>>) {
-  const base = CARD[module];
-  return { w: base.w, h: heights?.[module] ?? base.h };
-}
-
-/** Taller banner for messages, codes and anything with buttons. */
-const BANNER_RICH: Size = { w: 440, h: 84, r: 28 };
+/** Compact widths by what is going on. */
+export type LiveKind = "claude" | "timer" | "media" | null;
+const LIVE_W: Record<Exclude<LiveKind, null>, number> = { claude: 268, timer: 196, media: 184 };
 
 export function isRichBanner(b: Pick<Banner, "body" | "actions" | "kind"> | null | undefined): boolean {
   return !!b && (!!b.body || (b.actions?.length ?? 0) > 0 || b.kind === "ashleyConfirm");
 }
 
-export function sizeFor(
-  mode: Mode,
-  scale: number,
-  playing: boolean,
-  rich = false,
-  card?: { w: number; h: number },
-): Size {
-  const s =
-    mode === "collapsed" && playing
-      ? COLLAPSED_PLAYING
-      : mode === "banner" && rich
-        ? BANNER_RICH
-        : mode === "expanded" && card
-          ? { ...card, r: BASE.expanded.r }
-          : BASE[mode];
+export interface SizeInput {
+  mode: Mode;
+  scale: number;
+  dock: DockStyle;
+  live: LiveKind;
+  rich: boolean;
+  card: { w: number; h: number };
+}
+
+export function sizeFor({ mode, scale, dock, live, rich, card }: SizeInput): Size {
+  const notch = dock === "notch";
+  const s: Size = (() => {
+    switch (mode) {
+      case "collapsed":
+        return { w: live ? LIVE_W[live] : notch ? 132 : 120, h: notch ? 34 : 32, r: notch ? 15 : 16 };
+      case "hover":
+        return { w: 348, h: notch ? 46 : 44, r: notch ? 20 : 22 };
+      case "hud":
+        return { w: 290, h: notch ? 40 : 38, r: 19 };
+      case "banner":
+        return rich ? { w: 448, h: 86, r: 30 } : { w: 372, h: 60, r: notch ? 24 : 30 };
+      case "permit":
+        return { w: 468, h: 156, r: 30 };
+      case "catch":
+        return { w: 380, h: 132, r: 34 };
+      case "expanded":
+        return { ...card, r: 30 };
+    }
+  })();
   return { w: Math.round(s.w * scale), h: Math.round(s.h * scale), r: Math.round(s.r * scale) };
 }
 
-/** The interactive rectangle (window-relative) for a given pill size. */
-export function hitRect(size: Size, offsetY: number) {
+/** Diameter of the bubble beside the island, and the gap between them. */
+export const BUBBLE = 32;
+export const BUBBLE_GAP = 8;
+
+/** The interactive rectangle (window-relative) for a given island size. */
+export function hitRect(size: Size, y: number, bubble: number) {
   const pad = 3;
-  return {
-    x: (WINDOW_W - size.w) / 2 - pad,
-    y: offsetY - pad,
-    w: size.w + pad * 2,
-    h: size.h + pad * 2,
-  };
+  return { x: (WINDOW_W - size.w) / 2 - pad, y: y - pad, w: size.w + bubble + pad * 2, h: size.h + pad * 2 };
 }
 
-/** Wider zone that grabs the mouse while something is dragged near the pill. */
-export function catchRect(offsetY: number) {
-  return { x: WINDOW_W / 2 - 200, y: Math.max(0, offsetY - 6), w: 400, h: 140 };
+/** Tucked away: only the very edge of the screen, at the island's place. */
+export function edgeRect() {
+  return { x: WINDOW_W / 2 - 105, y: -2, w: 210, h: 4.5 };
+}
+
+/** Wider zone that grabs the mouse while something is dragged near the island. */
+export function catchRect(y: number) {
+  return { x: WINDOW_W / 2 - 210, y: Math.max(0, y - 6), w: 420, h: 150 };
+}
+
+export function cardSize(module: ModuleId, heights?: Partial<Record<ModuleId, number>>) {
+  const base = CARD[module];
+  return { w: base.w, h: heights?.[module] ?? base.h };
 }

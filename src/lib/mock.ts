@@ -2,7 +2,8 @@
 // the design can be previewed without Windows. It fakes Rust's events with
 // sample data and exposes `window.__ash` to trigger states by hand:
 //
-//   __ash.banner("media" | "battery" | "salah" | "network" | "download" | "nudge")
+//   __ash.claude("run" | "ask" | "second" | "off" | "clear"), __ash.volume(0-100), __ash.timer(25)
+//   __ash.banner("media" | "battery" | "network" | "download" | "nudge")
 //   __ash.mood("happy" | "sleepy" | "focused" | "alert" | "listening" | "thinking" | "working" | "calm")
 //   __ash.drop("enter" | "drop" | "leave")
 //   __ash.media(true | false)        // play / stop the demo track
@@ -17,12 +18,12 @@ import type { MediaState } from "@/bindings/MediaState";
 import type { Mood } from "@/bindings/Mood";
 import type { Rect } from "@/bindings/Rect";
 import type { Reminder } from "@/bindings/Reminder";
-import type { SalahDay } from "@/bindings/SalahDay";
 import type { Settings } from "@/bindings/Settings";
 import type { ShelfItem } from "@/bindings/ShelfItem";
 import type { Snapshot } from "@/bindings/Snapshot";
 import type { TimerState } from "@/bindings/TimerState";
 import { makeBanner } from "@/overlay/banners";
+import { createMockClaude } from "./mockClaude";
 import { createMockMessages } from "./mockMessages";
 
 type Listener = (payload: unknown) => void;
@@ -64,26 +65,13 @@ function appIcon(color: string, letter: string): string {
 }
 
 const defaultSettings: Settings = {
-  general: { autostart: true, hotkey: "F3", offsetY: 8, offsetX: 0, showTrayIcon: true, hideInFullscreen: true, lateNightSleepy: true },
-  appearance: { glassOpacity: 0.92, glowIntensity: 1, pillScale: 1, reduceMotion: false },
+  general: { autostart: true, hotkey: "F3", offsetY: 8, offsetX: 0, dock: "floating", tucked: false, showTrayIcon: true, hideInFullscreen: true, lateNightSleepy: true },
+  appearance: { glassOpacity: 0.92, glowIntensity: 1, pillScale: 1, reduceMotion: false, homeLook: "clock" },
   activity: { enabled: true, trackTitles: true, excludeApps: [], workApps: ["Code.exe", "WindowsTerminal.exe"], idleMinutes: 5, breakNudge: true, breakMinutes: 90, focusMinutes: 25 },
   clipboard: { enabled: true, historySize: 50, excludeApps: ["KeePass.exe", "1Password.exe", "Bitwarden.exe"], keepAfterRestart: true },
-  salah: {
-    enabled: true,
-    city: "Surat, India",
-    latitude: 21.1702,
-    longitude: 72.8311,
-    timezone: "Asia/Kolkata",
-    method: "Karachi",
-    madhab: "hanafi",
-    highLatitudeRule: "recommended",
-    adjustments: { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
-    reminderEnabled: true,
-    reminderMinutes: 10,
-    atTimeBanner: true,
-    sound: true,
-  },
-  system: { batteryBanners: true, networkBanners: true, downloadBanners: true, diskWarning: true, mediaBanners: true, clipboardFileBanners: true },
+  claude: { enabled: true, port: 47654, permissions: true, doneBanner: true, askModel: "sonnet" },
+  media: { onlineLyrics: false },
+  system: { batteryBanners: true, networkBanners: true, downloadBanners: true, diskWarning: true, mediaBanners: true, clipboardFileBanners: true, volumeHud: true },
   ashley: { enabled: true, port: 47653 },
   personality: { name: "Zain", playful: true, greet: true, ambient: true, vibeToMusic: true, liveliness: 1 },
   focus: { defaultMinutes: 25, holdBanners: true, chime: true },
@@ -91,18 +79,13 @@ const defaultSettings: Settings = {
   notifications: { enabled: true, rules: [], codes: true, meetings: true, calls: true, awaySummary: true, shareWithAshley: false },
 };
 
-function todayAt(h: number, m: number): number {
-  const d = new Date();
-  d.setHours(h, m, 0, 0);
-  return d.getTime();
-}
-
 export function createMockBackend() {
   const listeners = new Map<string, Set<Listener>>();
   const emit = (event: string, payload: unknown) => listeners.get(event)?.forEach((l) => l(payload));
   const messages = createMockMessages(emit);
+  const claude = createMockClaude(emit);
   let settings: Settings = structuredClone(defaultSettings);
-  let hit: Rect = { x: 260, y: 5, w: 126, h: 38 };
+  let hit: Rect = { x: 417, y: 5, w: 126, h: 38 };
   let catchRect: Rect = { x: 120, y: 2, w: 400, h: 140 };
   let live = false;
   const icons = [appIcon("#2563eb", "C"), appIcon("#16a34a", "S"), appIcon("#ea580c", "F"), appIcon("#7c3aed", "O")];
@@ -125,31 +108,10 @@ export function createMockBackend() {
     canToggle: true,
   };
 
-  const prayed: Record<string, number | null> = { fajr: todayAt(6, 3), dhuhr: todayAt(13, 1), asr: null, maghrib: null, isha: null };
-  const salah = (): SalahDay => {
-    const slots = [
-      ["fajr", 5, 57],
-      ["sunrise", 7, 16],
-      ["dhuhr", 12, 43],
-      ["asr", 16, 33],
-      ["maghrib", 18, 8],
-      ["isha", 19, 27],
-    ].map(([p, h, m]) => ({ prayer: p as never, at: todayAt(h as number, m as number), prayedAt: prayed[p as string] ?? null }));
-    return {
-      date: new Date().toISOString().slice(0, 10),
-      city: settings.salah.city,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      slots,
-      nextFajr: todayAt(29, 57),
-      sunset: todayAt(18, 5),
-      prayedCount: Object.values(prayed).filter(Boolean).length,
-    };
-  };
-
   let clips: ClipItem[] = [
     { id: 1, kind: "link", preview: "https://github.com/zainshaikh4105-sketch/ash", color: null, thumb: null, sourceApp: "chrome.exe", createdAt: Date.now() - 60_000, pinned: true, length: 44 },
     { id: 2, kind: "color", preview: "#8b5cf6", color: "#8b5cf6", thumb: null, sourceApp: "Figma.exe", createdAt: Date.now() - 300_000, pinned: false, length: 7 },
-    { id: 3, kind: "text", preview: "Remember to send the report before Asr, and check the build logs on CI.", color: null, thumb: null, sourceApp: "Code.exe", createdAt: Date.now() - 900_000, pinned: false, length: 72 },
+    { id: 3, kind: "text", preview: "Remember to send the report before lunch, and check the build logs on CI.", color: null, thumb: null, sourceApp: "Code.exe", createdAt: Date.now() - 900_000, pinned: false, length: 72 },
     { id: 4, kind: "image", preview: "Image · 1920×1080", color: null, thumb: art("#0ea5e9", "#6366f1"), sourceApp: "SnippingTool.exe", createdAt: Date.now() - 3_600_000, pinned: false, length: 0 },
     { id: 5, kind: "files", preview: "invoice-oct.pdf, notes.txt", color: null, thumb: null, sourceApp: "explorer.exe", createdAt: Date.now() - 7_200_000, pinned: false, length: 2 },
   ];
@@ -188,6 +150,14 @@ export function createMockBackend() {
     emit("ash://mood", timer.active && !timer.paused ? "focused" : "calm");
   };
 
+  const timerStart = (minutes: number, label = "") => {
+    const total = minutes * 60_000;
+    const now = Date.now();
+    timer = { ...timer, active: true, paused: false, label: label || "Focus", startedAt: now, endsAt: now + total, totalMs: total, remainingMs: total };
+    armTimer();
+    pushTimer();
+  };
+
   // ── reminders & countdowns
   const midnight = (days: number) => {
     const d = new Date();
@@ -216,7 +186,8 @@ export function createMockBackend() {
       sampledAt: Date.now(),
     },
     system: { battery: { percent: 76, charging: true, plugged: true, minutesLeft: null }, network: { online: true, connected: true, wifi: true }, disk: { drive: "C:", freeBytes: 121e9, totalBytes: 476e9 } },
-    salah: salah(),
+    claude: claude.state(),
+    volume: claude.volume(),
     timer,
     unread: messages.unread(),
     visible: true,
@@ -254,7 +225,6 @@ export function createMockBackend() {
   const banners: Record<string, Banner> = {
     media: makeBanner({ key: "media", kind: "media", title: "Midnight City Lights", subtitle: "Nova Lane", image: media.art, accent: media.accent, priority: "low", durationMs: 3500 }),
     battery: makeBanner({ key: "battery", kind: "batteryLow", title: "Battery very low", subtitle: "10% — plug in soon", image: null, accent: "#EF4444", priority: "alert", durationMs: 5000 }),
-    salah: makeBanner({ key: "salah", kind: "salah", title: "It's time for Maghrib", subtitle: "Surat, India", image: null, accent: null, priority: "high", durationMs: 5000 }),
     network: makeBanner({ key: "network", kind: "networkDown", title: "Wi-Fi dropped", subtitle: "Ash keeps working offline", image: null, accent: null, priority: "high", durationMs: 4500 }),
     download: makeBanner({ key: "dl", kind: "download", title: "Download finished", subtitle: "setup-2.4.1.exe", image: null, accent: null, priority: "normal", durationMs: 4000 }),
     nudge: makeBanner({ key: "nudge", kind: "nudge", title: "Take a short break", subtitle: "1h 30m on screen — rest your eyes for a minute", image: null, accent: null, priority: "normal", durationMs: 6000 }),
@@ -275,6 +245,12 @@ export function createMockBackend() {
     hit: () => hit,
     message: (kind: string) => messages.message(kind),
     actions: () => messages.actions,
+    claude: (what: string) => claude.claude(what),
+    claudeDone: () => claude.done(),
+    volume: (level: number) => claude.volume(level),
+    log: () => claude.log,
+    settings: () => settings,
+    timer: (minutes: number) => timerStart(minutes),
   };
 
   return {
@@ -282,6 +258,8 @@ export function createMockBackend() {
       const a = (args ?? {}) as Record<string, never>;
       const m = messages.call(cmd, a);
       if (m.handled) return m.value as T;
+      const c = claude.call(cmd, a);
+      if (c.handled) return c.value as T;
       switch (cmd) {
         case "get_snapshot":
           return snapshot() as T;
@@ -342,22 +320,6 @@ export function createMockBackend() {
         case "system_live":
           live = !!a.on;
           return undefined as T;
-        case "salah_mark":
-          prayed[a.prayer as string] = a.prayed ? Date.now() : null;
-          emit("ash://salah", salah());
-          if (a.prayed) emit("ash://mood", "happy");
-          return undefined as T;
-        case "salah_history":
-          return Array.from({ length: 7 }, (_, i) => {
-            const d = new Date();
-            d.setDate(d.getDate() - (6 - i));
-            return { date: d.toISOString().slice(0, 10), prayed: [0, 1, 2, 3, 4].map((k) => (i * 7 + k * 3) % 5 !== 0) };
-          }) as T;
-        case "city_search":
-          return [
-            { name: "Surat", country: "India", latitude: 21.1959, longitude: 72.8302, timezone: "Asia/Kolkata", population: 4591246 },
-            { name: "Surabaya", country: "Indonesia", latitude: -7.2492, longitude: 112.7508, timezone: "Asia/Jakarta", population: 2374658 },
-          ] as T;
         case "get_settings":
           return settings as T;
         case "save_settings":
@@ -365,11 +327,7 @@ export function createMockBackend() {
           emit("ash://settings", settings);
           return settings as T;
         case "timer_start": {
-          const total = (a.minutes as number) * 60_000;
-          const now = Date.now();
-          timer = { ...timer, active: true, paused: false, label: (a.label as string) || "Focus", startedAt: now, endsAt: now + total, totalMs: total, remainingMs: total };
-          armTimer();
-          pushTimer();
+          timerStart(a.minutes as number, a.label as string);
           return undefined as T;
         }
         case "timer_pause":

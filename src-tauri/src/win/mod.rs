@@ -13,6 +13,7 @@ pub mod resources;
 pub mod shell;
 pub mod smtc;
 pub mod sound;
+pub mod volume;
 pub mod window;
 
 use windows::core::PCWSTR;
@@ -38,4 +39,10 @@ pub fn init_winrt_mta() {
     unsafe {
         let _ = windows::Win32::System::WinRT::RoInitialize(windows::Win32::System::WinRT::RO_INIT_MULTITHREADED);
     }
+}
+
+/// 32 random hex digits from Windows' generator.
+pub fn random_token() -> String {
+    let g = windows::core::GUID::new().unwrap_or_else(|_| windows::core::GUID::from_u128(ash_core::time::now_ms() as u128));
+    format!("{:032x}", g.to_u128())
 }

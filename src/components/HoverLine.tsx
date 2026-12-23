@@ -1,6 +1,7 @@
 // The compact live line shown on hover: the current song, or the app in front
 // with its focus time, or just the time and date.
 
+import type { Box } from "./box";
 import { MessageCircle } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
@@ -9,6 +10,8 @@ import { blurIn } from "@/lib/springs";
 import { useData } from "@/store/data";
 import { useUi } from "@/store/ui";
 import { fmtRemaining, TimerRing, useTimerRemaining } from "./ui/timer";
+import { liveSession } from "@/overlay/live";
+import { ClaudeMark, Elapsed } from "./ui/ClaudeMark";
 import { useAppIcon } from "./ui/useAppIcon";
 import { Equalizer } from "./Equalizer";
 
@@ -40,7 +43,7 @@ function TimerLine() {
   );
 }
 
-export function HoverLine() {
+export function HoverLine({ box }: { box: Box }) {
   const media = useData((s) => s.media);
   const activity = useData((s) => s.activity);
   const timerActive = useData((s) => s.timer.active);
@@ -49,6 +52,8 @@ export function HoverLine() {
   const unread = useData((s) => s.unread);
   const reduce = useData((s) => s.settings?.appearance.reduceMotion ?? false);
 
+  const session = useData((s) => liveSession(s));
+
   let body: React.ReactNode;
   if (draft !== null) {
     body = (
@@ -56,6 +61,15 @@ export function HoverLine() {
         <TimerRing progress={draft / 180} size={16} />
         <span className="line__main line__draft">{draft} min focus</span>
         <span className="line__meta">scroll · click to start</span>
+      </>
+    );
+  } else if (session) {
+    body = (
+      <>
+        <ClaudeMark size={15} spin={session.phase === "working"} />
+        <span className="line__main">{session.action}</span>
+        <span className="line__sub">{session.project}</span>
+        <Elapsed session={session} className="line__meta" />
       </>
     );
   } else if (timerActive) {
@@ -85,8 +99,8 @@ export function HoverLine() {
 
   return (
     <motion.div
-      layout="position"
-      className="line"
+      className="in line"
+      style={box}
       {...blurIn(reduce, { delay: 0.03, x: -5, scale: 0.98, blur: 4 })}
     >
       {body}

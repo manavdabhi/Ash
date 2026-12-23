@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { SalahDay } from "@/bindings/SalahDay";
 import { greeting, phaseAt, tiredness } from "./ambient";
 import { GestureRecognizer, reversals, type Gesture, type Sample } from "./gestures";
 
@@ -79,37 +78,12 @@ describe("gestures", () => {
 
 describe("ambient", () => {
   const day = (h: number, m: number) => new Date(2026, 10, 7, h, m).getTime();
-  const salah: SalahDay = {
-    date: "2026-11-07",
-    city: "Surat",
-    timezone: "Asia/Kolkata",
-    slots: [
-      { prayer: "fajr", at: day(5, 30), prayedAt: null },
-      { prayer: "sunrise", at: day(6, 50), prayedAt: null },
-      { prayer: "dhuhr", at: day(12, 30), prayedAt: null },
-      { prayer: "asr", at: day(16, 30), prayedAt: null },
-      { prayer: "maghrib", at: day(18, 0), prayedAt: null },
-      { prayer: "isha", at: day(19, 20), prayedAt: null },
-    ],
-    nextFajr: day(29, 30),
-    sunset: day(18, 0),
-    prayedCount: 0,
-  };
-
-  it("follows the prayer times through the day", () => {
-    expect(phaseAt(day(3, 0), salah)).toBe("late");
-    expect(phaseAt(day(5, 10), salah)).toBe("night");
-    expect(phaseAt(day(6, 0), salah)).toBe("dawn");
-    expect(phaseAt(day(11, 0), salah)).toBe("day");
-    expect(phaseAt(day(17, 0), salah)).toBe("golden");
-    expect(phaseAt(day(19, 0), salah)).toBe("dusk");
-    expect(phaseAt(day(21, 0), salah)).toBe("night");
-  });
-
-  it("falls back to the clock without prayer times", () => {
-    expect(phaseAt(day(6, 0), null)).toBe("dawn");
-    expect(phaseAt(day(13, 0), null)).toBe("day");
-    expect(phaseAt(day(23, 0), null)).toBe("night");
+  it("follows the clock", () => {
+    expect(phaseAt(day(3, 0))).toBe("late");
+    expect(phaseAt(day(6, 0))).toBe("dawn");
+    expect(phaseAt(day(17, 0))).toBe("golden");
+    expect(phaseAt(day(13, 0))).toBe("day");
+    expect(phaseAt(day(23, 0))).toBe("night");
   });
 
   it("gets tired after two hours without a break", () => {

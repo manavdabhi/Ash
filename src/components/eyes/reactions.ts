@@ -141,7 +141,7 @@ export const reactions = {
     await t.sleep(400);
   },
 
-  /** A prayer ticked: a soft bloom of light. */
+  /** Something done: a soft bloom of light. */
   bloom: (): ReactionFn => async (e, t) => {
     e.pose({ ...HAPPY, glow: 2.2, sparkle: 1, blush: 0.25 }, SLOW);
     if (!(await t.sleep(1500))) return;
@@ -177,6 +177,20 @@ export const reactions = {
     e.blink();
     if (!(await t.sleep(260))) return;
     e.pose({ lookX: 0.35, lookY: 0.1, glow: 1 }, { stiffness: 220, damping: 22 });
+    await t.sleep(300);
+  },
+
+  /** Claude finished: arms-up happy eyes, a hop, then hearts. */
+  cheer: (): ReactionFn => async (e, t) => {
+    e.pose({ ...HAPPY, sparkle: 1, blush: 0.5, lookX: 0, lookY: -0.2, glow: 2 }, POP);
+    e.kick("scale", 3);
+    if (!(await t.sleep(420))) return;
+    e.kick("scale", 2.4);
+    if (!(await t.sleep(420))) return;
+    e.pose({ heart: 1, sparkle: 0.4 }, POP);
+    e.kick("scale", 2);
+    if (!(await t.sleep(1100))) return;
+    e.pose({ heart: 0, sparkle: 0, glow: 1 }, POP);
     await t.sleep(300);
   },
 

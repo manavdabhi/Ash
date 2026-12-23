@@ -71,7 +71,7 @@ function run(name: FxName, v: { x: Mv; y: Mv; rotate: Mv; sx: Mv; sy: Mv }) {
   }
 }
 
-export function PillFx({ children }: { children: ReactNode }) {
+export function PillFx({ children, notch = false }: { children: ReactNode; notch?: boolean }) {
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const rotate = useMotionValue(0);
@@ -84,7 +84,7 @@ export function PillFx({ children }: { children: ReactNode }) {
   }, [fx, x, y, rotate, sx, sy]);
 
   return (
-    <motion.div className="pill-fx" style={{ x, y, rotate, scaleX: sx, scaleY: sy }}>
+    <motion.div className="pill-fx" style={{ x, y: notch ? 0 : y, rotate, scaleX: sx, scaleY: sy, transformOrigin: notch ? "50% 0" : "50% 50%" }}>
       {children}
     </motion.div>
   );

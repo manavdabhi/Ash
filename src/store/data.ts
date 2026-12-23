@@ -5,11 +5,14 @@ import type { ActivityNow } from "@/bindings/ActivityNow";
 import type { MediaState } from "@/bindings/MediaState";
 import type { Mood } from "@/bindings/Mood";
 import type { ResourceSample } from "@/bindings/ResourceSample";
-import type { SalahDay } from "@/bindings/SalahDay";
 import type { Settings } from "@/bindings/Settings";
 import type { Snapshot } from "@/bindings/Snapshot";
 import type { SystemState } from "@/bindings/SystemState";
 import type { TimerState } from "@/bindings/TimerState";
+import type { ClaudeState } from "@/bindings/ClaudeState";
+import type { Lyrics } from "@/bindings/Lyrics";
+import type { PhoneShare } from "@/bindings/PhoneShare";
+import type { VolumeState } from "@/bindings/VolumeState";
 
 export interface DataState {
   ready: boolean;
@@ -20,7 +23,10 @@ export interface DataState {
   activity: ActivityNow;
   system: SystemState;
   resources: ResourceSample | null;
-  salah: SalahDay | null;
+  claude: ClaudeState;
+  volume: VolumeState;
+  lyrics: Lyrics | null;
+  phone: PhoneShare | null;
   timer: TimerState;
   /** False while a fullscreen app hides Ash. */
   visible: boolean;
@@ -85,7 +91,10 @@ export const useData = create<DataState>((set) => ({
   activity: emptyActivity,
   system: { battery: null, network: { online: true, connected: true, wifi: false }, disk: null },
   resources: null,
-  salah: null,
+  claude: { connected: false, sessions: [] },
+  volume: { level: 0, muted: false },
+  lyrics: null,
+  phone: null,
   timer: emptyTimer,
   visible: true,
   clipVersion: 0,
@@ -102,7 +111,8 @@ export const useData = create<DataState>((set) => ({
       media: s.media,
       activity: s.activity,
       system: s.system,
-      salah: s.salah,
+      claude: s.claude,
+      volume: s.volume,
       timer: s.timer,
       unread: s.unread,
       visible: s.visible,

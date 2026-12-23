@@ -20,8 +20,8 @@ use crate::win;
 
 /// Logical size of the overlay window: room for the expanded card at the
 /// largest pill size (130%) plus its glow. Must match `src/overlay/layout.ts`.
-pub const WIDTH: f64 = 800.0;
-pub const HEIGHT: f64 = 480.0;
+pub const WIDTH: f64 = 960.0;
+pub const HEIGHT: f64 = 560.0;
 
 /// Identical WebView2 arguments must be used by every window in the process.
 /// Keeps Tauri's defaults and turns off WebView2's own background networking,
@@ -50,6 +50,8 @@ pub struct OverlayState {
     prev_foreground: AtomicIsize,
     /// A drag started inside Ash is in progress (don't catch our own drags).
     internal_drag: AtomicBool,
+    /// Tucked away: notice the cursor but let every click through.
+    ghost: AtomicBool,
 }
 
 impl Default for OverlayState {
@@ -63,6 +65,7 @@ impl Default for OverlayState {
             hwnd: AtomicIsize::new(0),
             prev_foreground: AtomicIsize::new(0),
             internal_drag: AtomicBool::new(false),
+            ghost: AtomicBool::new(false),
         }
     }
 }
@@ -88,6 +91,9 @@ impl OverlayState {
     }
     pub fn set_internal_drag(&self, on: bool) {
         self.internal_drag.store(on, Ordering::Relaxed);
+    }
+    pub fn set_ghost(&self, on: bool) {
+        self.ghost.store(on, Ordering::Relaxed);
     }
     pub fn internal_drag(&self) -> bool {
         self.internal_drag.load(Ordering::Relaxed)
@@ -225,10 +231,12 @@ pub fn start_cursor_watch(ctx: Arc<AppCtx>) {
         let mut last_pos = (i32::MIN, i32::MIN);
         let mut last_emit = Instant::now();
         let mut was_near = false;
+        let mut through = true;
         loop {
             if !ctx.overlay.is_visible() {
-                if inside {
-                    inside = false;
+                inside = false;
+                if !through {
+                    through = true;
                     set_click_through(&ctx, true);
                 }
                 std::thread::sleep(Duration::from_millis(250));
@@ -245,7 +253,7 @@ pub fn start_cursor_watch(ctx: Arc<AppCtx>) {
             let in_hit = hit.contains(x, y);
             // A press that starts on the pill keeps capture until release
             // (scrubbing, dragging a shelf item out).
-            if button && !prev_button && in_hit {
+            if button && !prev_button && in_hit && !ctx.overlay.ghost.load(Ordering::Relaxed) {
                 pressed_inside = true;
             }
             if !button {
@@ -264,9 +272,13 @@ pub fn start_cursor_watch(ctx: Arc<AppCtx>) {
             let dist = hit.distance(x, y);
             let near = dist < NEAR;
 
+            let want_through = !now_inside || (ctx.overlay.ghost.load(Ordering::Relaxed) && !pressed_inside && !dragging_near);
+            if want_through != through {
+                through = want_through;
+                set_click_through(&ctx, through);
+            }
             if now_inside != inside {
                 inside = now_inside;
-                set_click_through(&ctx, !inside);
                 emit_cursor(&ctx, x, y, inside, near, dragging_near);
                 last_emit = Instant::now();
             } else if near && (sx, sy) != last_pos && last_emit.elapsed() >= Duration::from_millis(16) {

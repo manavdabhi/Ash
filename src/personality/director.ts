@@ -8,7 +8,7 @@ import type { DropEvent } from "@/bindings/DropEvent";
 import { reactions, type ReactionName } from "@/components/eyes/reactions";
 import type { EyesEngine } from "@/components/eyes/engine";
 import { EV, isTauri, on } from "@/lib/backend";
-import { mixHex, parseHex, timeOfDay } from "@/lib/format";
+import { mixHex, parseHex } from "@/lib/format";
 import { useData } from "@/store/data";
 import { makeBanner } from "@/overlay/banners";
 import { useUi } from "@/store/ui";
@@ -29,6 +29,7 @@ const COOLDOWN: Partial<Record<ReactionName, number>> = {
   musicStart: 30000,
   charge: 10000,
   notice: 2500,
+  cheer: 4000,
 };
 const lastPlayed = new Map<ReactionName, number>();
 
@@ -37,6 +38,7 @@ const PRIORITY: Record<ReactionName, number> = {
   pet: 1,
   musicStart: 2,
   notice: 2,
+  cheer: 4,
   shy: 2,
   yawn: 2,
   annoyed: 3,
@@ -76,6 +78,7 @@ const FX_FOR: Partial<Record<ReactionName, FxName>> = {
   charge: "jump",
   greet: "bounce",
   notice: "bounce",
+  cheer: "jump",
 };
 
 const PARTICLES_FOR: Partial<Record<ReactionName, [ParticleKind, number]>> = {
@@ -86,6 +89,7 @@ const PARTICLES_FOR: Partial<Record<ReactionName, [ParticleKind, number]>> = {
   charge: ["zap", 1],
   musicStart: ["note", 2],
   release: ["spark", 2],
+  cheer: ["spark", 6],
 };
 
 function settings() {
@@ -201,6 +205,11 @@ export function onPressEnd() {
   }
 }
 
+/** The press turned into a slide: no squeeze. */
+export function cancelPress() {
+  onPressEnd();
+}
+
 /** A click right after a squeeze shouldn't open the card. */
 export function consumeSuppressedClick(): boolean {
   const s = suppressClick;
@@ -226,9 +235,9 @@ export function glanceWithWheel(dy: number) {
 // ───────────── ambient (time of day, tiredness) ─────────────
 
 function updateAmbient() {
-  const { settings: s, salah, activity, media } = useData.getState();
+  const { settings: s, activity, media } = useData.getState();
   const ambientOn = s?.personality.ambient ?? true;
-  const phase = ambientOn ? phaseAt(Date.now(), salah) : "day";
+  const phase = ambientOn ? phaseAt(Date.now()) : "day";
   const tired = ambientOn ? tiredness(activity.idle ? 0 : activity.continuousSecs) : 0;
   usePersonality.setState({ phase, tired });
   if (!engine) return;
@@ -236,6 +245,7 @@ function updateAmbient() {
   // Eyes glow: purple, nudged towards the time of day, then the album art.
   let hex = mixHex("#a78bfa", look.tint, 0.4);
   if (media.playing && media.accent) hex = mixHex(hex, media.accent, 0.3);
+  if (useData.getState().claude.sessions.some((c) => c.phase === "working" || c.phase === "waiting")) hex = "#f0a070";
   engine.glowColor = parseHex(hex) ?? [167, 139, 250];
   engine.glowIntensity = (s?.appearance.glowIntensity ?? 1) * look.glow;
   engine.reduceMotion = reduceMotion();
@@ -281,7 +291,7 @@ function greetedToday(): boolean {
 }
 
 function maybeGreet() {
-  const { settings: s, activity, visible, salah } = useData.getState();
+  const { settings: s, activity, visible } = useData.getState();
   if (!s?.personality.greet || !visible || activity.idle || greetedToday() || !localBanner) return;
   try {
     localStorage.setItem(GREET_KEY, new Date().toDateString());
@@ -290,14 +300,12 @@ function maybeGreet() {
   }
   const now = Date.now();
   const date = new Date(now).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-  const next = salah?.slots.find((x) => x.prayer !== "sunrise" && x.at > now);
-  const name = next ? next.prayer[0].toUpperCase() + next.prayer.slice(1) : null;
   localBanner(
     makeBanner({
       key: "greeting",
       kind: "greeting",
       title: greeting(now, s.personality.name),
-      subtitle: next && name ? `${date} · ${name} at ${timeOfDay(next.at, salah?.timezone)}` : date,
+      subtitle: date,
       durationMs: 4500,
     }),
   );
@@ -342,8 +350,15 @@ export function startPersonality(opts: { banner: (b: Banner) => void }) {
     }
     if (s.media.playing && !prev.media.playing && s.media.title) react("musicStart");
     if (s.system.battery?.plugged && prev.system.battery && !prev.system.battery.plugged) react("charge");
-    if (s.salah && prev.salah && s.salah.date === prev.salah.date && s.salah.prayedCount > prev.salah.prayedCount) {
-      react("bloom");
+    // Claude finished (cheer), or needs an answer (look up).
+    if (s.claude !== prev.claude) {
+      const was = new Map(prev.claude.sessions.map((c) => [c.id, c]));
+      for (const c of s.claude.sessions) {
+        const b = was.get(c.id);
+        if (c.phase === "done" && b && b.phase !== "done" && c.updatedAt - c.startedAt > 4000) react("cheer");
+        if (c.permission && b?.permission?.id !== c.permission.id) react("notice");
+      }
+      updateAmbient();
     }
     // A focus session ran to the end (not stopped early): a proud little bloom.
     if (prev.timer.active && !s.timer.active && s.timer.sessionsToday > prev.timer.sessionsToday) {
@@ -352,7 +367,6 @@ export function startPersonality(opts: { banner: (b: Banner) => void }) {
     }
     if (
       s.settings !== prev.settings ||
-      s.salah !== prev.salah ||
       s.media.accent !== prev.media.accent ||
       s.media.playing !== prev.media.playing ||
       Math.abs(s.activity.continuousSecs - prev.activity.continuousSecs) > 300 ||

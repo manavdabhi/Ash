@@ -2,6 +2,7 @@
 // Plain banners are one line; messages, codes, meetings, calls and Ashley's
 // "about to send" card grow taller with a preview and buttons.
 
+import type { Box } from "./box";
 import {
   Bell,
   CalendarClock,
@@ -10,7 +11,6 @@ import {
   BatteryLow,
   BatteryWarning,
   Clipboard,
-  Clock,
   Coffee,
   Download,
   HardDrive,
@@ -18,7 +18,6 @@ import {
   Info,
   KeyRound,
   MessageCircle,
-  Moon,
   Music,
   Phone,
   PhoneMissed,
@@ -39,11 +38,11 @@ import { onBannerAction } from "@/overlay/controller";
 import { isRichBanner } from "@/overlay/layout";
 import { useUi, type ShownBanner } from "@/store/ui";
 import { AppBadge } from "./ui/AppBadge";
+import { ClaudeMark } from "./ui/ClaudeMark";
 
 const ICONS: Record<BannerKind, LucideIcon> = {
   media: Music,
-  salah: Moon,
-  salahSoon: Clock,
+  claude: ClaudeMark as unknown as LucideIcon,
   battery: BatteryLow,
   batteryLow: BatteryWarning,
   charged: BatteryFull,
@@ -122,7 +121,7 @@ function Lead({ banner }: { banner: ShownBanner }) {
   );
 }
 
-export function BannerContent() {
+export function BannerContent({ box }: { box: Box }) {
   const banner = useUi((s) => s.banner);
   const reduce = useData((s) => s.settings?.appearance.reduceMotion ?? false);
   if (!banner) return null;
@@ -132,8 +131,8 @@ export function BannerContent() {
   const actions = banner.actions ?? [];
   return (
     <motion.div
-      layout="position"
-      className={`banner${alert ? " banner--alert" : ""}${rich ? " banner--rich" : ""} banner--${banner.kind}`}
+      style={box}
+      className={`in banner${alert ? " banner--alert" : ""}${rich ? " banner--rich" : ""} banner--${banner.kind}`}
       {...blurIn(reduce, { delay: 0.02, y: 3 })}
     >
       <Lead banner={banner} />

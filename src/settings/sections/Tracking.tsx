@@ -87,8 +87,15 @@ export function System() {
     ["downloadBanners", "Downloads", "When a new file finishes in your Downloads folder."],
     ["diskWarning", "Low disk space", "When the system drive drops below 10% free."],
     ["clipboardFileBanners", "Files copied", "When you copy files in Explorer."],
+    ["volumeHud", "Volume bar", "Shows on the island when the volume changes. Drag it or scroll on it."],
   ];
   return (
+    <>
+    <Section title="Music">
+      <Row label="Look lyrics up online" hint="Sends the song's title and artist to lrclib.net and keeps what it finds. Off, Ash only uses .lrc files in its lyrics folder. This is the only thing Ash itself sends to the internet.">
+        <Toggle value={s.media.onlineLyrics} onChange={(v) => update((x) => void (x.media.onlineLyrics = v))} />
+      </Row>
+    </Section>
     <Section title="Live Activity banners" hint="Banners queue one at a time and never stack.">
       {rows.map(([key, label, hint]) => (
         <Row key={key} label={label} hint={hint}>
@@ -96,5 +103,6 @@ export function System() {
         </Row>
       ))}
     </Section>
+    </>
   );
 }

@@ -11,7 +11,6 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::notifications::AppRule;
-use crate::salah::{CalcMethod, HighLatitudeRule, Madhab};
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
@@ -21,7 +20,8 @@ pub struct Settings {
     pub appearance: AppearanceSettings,
     pub activity: ActivitySettings,
     pub clipboard: ClipboardSettings,
-    pub salah: SalahSettings,
+    pub claude: ClaudeSettings,
+    pub media: MediaSettings,
     pub system: SystemSettings,
     pub ashley: AshleySettings,
     pub personality: PersonalitySettings,
@@ -44,6 +44,10 @@ pub struct GeneralSettings {
     pub offset_x: i32,
     /// Small icon in the notification area with Settings / Pause / Quit.
     pub show_tray_icon: bool,
+    /// Floating pill or a notch hanging from the edge.
+    pub dock: DockStyle,
+    /// Slid up out of the way; it peeks out while you hover its place.
+    pub tucked: bool,
     /// Hide while a fullscreen app or game is in front (primary monitor).
     pub hide_in_fullscreen: bool,
     /// Eyes get sleepy after midnight.
@@ -57,6 +61,8 @@ impl Default for GeneralSettings {
             hotkey: "F3".into(),
             offset_y: 8,
             offset_x: 0,
+            dock: DockStyle::Floating,
+            tucked: false,
             show_tray_icon: true,
             hide_in_fullscreen: true,
             late_night_sleepy: true,
@@ -76,11 +82,12 @@ pub struct AppearanceSettings {
     pub pill_scale: f32,
     /// Use gentler, shorter motion.
     pub reduce_motion: bool,
+    pub home_look: HomeLook,
 }
 
 impl Default for AppearanceSettings {
     fn default() -> Self {
-        Self { glass_opacity: 0.92, glow_intensity: 1.0, pill_scale: 1.0, reduce_motion: false }
+        Self { glass_opacity: 0.92, glow_intensity: 1.0, pill_scale: 1.0, reduce_motion: false, home_look: HomeLook::Clock }
     }
 }
 
@@ -161,61 +168,59 @@ impl Default for ClipboardSettings {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", default)]
-#[ts(export)]
-pub struct PrayerAdjustments {
-    pub fajr: i32,
-    pub sunrise: i32,
-    pub dhuhr: i32,
-    pub asr: i32,
-    pub maghrib: i32,
-    pub isha: i32,
-}
-
+/// Ash and Claude Code: live progress, permission prompts and "Ask".
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
-pub struct SalahSettings {
+pub struct ClaudeSettings {
+    /// Listen for Claude Code's hooks on 127.0.0.1.
     pub enabled: bool,
-    /// Display name of the chosen place.
-    pub city: String,
-    pub latitude: f64,
-    pub longitude: f64,
-    /// IANA time zone of the place, e.g. `Asia/Kolkata`.
-    pub timezone: String,
-    pub method: CalcMethod,
-    pub madhab: Madhab,
-    pub high_latitude_rule: HighLatitudeRule,
-    /// Per-prayer adjustments in minutes.
-    pub adjustments: PrayerAdjustments,
-    pub reminder_enabled: bool,
-    /// Heads-up this many minutes before each prayer.
-    pub reminder_minutes: u32,
-    /// "It's time for …" banner at the exact time.
-    pub at_time_banner: bool,
-    /// Soft local chime with the at-time banner.
-    pub sound: bool,
+    pub port: u16,
+    /// Show Allow / Deny cards when Claude wants to do something.
+    pub permissions: bool,
+    /// Banner and a cheer when Claude finishes.
+    pub done_banner: bool,
+    /// Model for "Ask" (`haiku`, `sonnet`, `opus`).
+    pub ask_model: String,
 }
 
-impl Default for SalahSettings {
+impl Default for ClaudeSettings {
     fn default() -> Self {
-        Self {
-            enabled: true,
-            city: "Surat, India".into(),
-            latitude: 21.1702,
-            longitude: 72.8311,
-            timezone: "Asia/Kolkata".into(),
-            method: CalcMethod::Karachi,
-            madhab: Madhab::Hanafi,
-            high_latitude_rule: HighLatitudeRule::Recommended,
-            adjustments: PrayerAdjustments::default(),
-            reminder_enabled: true,
-            reminder_minutes: 10,
-            at_time_banner: true,
-            sound: true,
-        }
+        Self { enabled: true, port: 47654, permissions: true, done_banner: true, ask_model: "sonnet".into() }
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct MediaSettings {
+    /// Look lyrics up on lrclib.net. Off until you turn it on: it's the only
+    /// thing Ash itself ever sends to the internet (song title and artist).
+    pub online_lyrics: bool,
+}
+
+/// How the island sits on the screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum DockStyle {
+    /// A pill a few pixels below the edge.
+    #[default]
+    Floating,
+    /// Hanging from the top edge like a notch.
+    Notch,
+}
+
+/// The Home card's look.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum HomeLook {
+    #[default]
+    Clock,
+    Dials,
+    Colours,
+    Apps,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -228,6 +233,8 @@ pub struct SystemSettings {
     pub disk_warning: bool,
     pub media_banners: bool,
     pub clipboard_file_banners: bool,
+    /// Show the volume bar when the volume changes.
+    pub volume_hud: bool,
 }
 
 impl Default for SystemSettings {
@@ -239,6 +246,7 @@ impl Default for SystemSettings {
             disk_warning: true,
             media_banners: true,
             clipboard_file_banners: true,
+            volume_hud: true,
         }
     }
 }
@@ -416,26 +424,12 @@ impl Settings {
         act.focus_minutes = act.focus_minutes.clamp(5, 240);
         let c = &mut self.clipboard;
         c.history_size = c.history_size.clamp(5, 500);
-        let s = &mut self.salah;
-        if !s.latitude.is_finite() || s.latitude.abs() > 90.0 {
-            s.latitude = SalahSettings::default().latitude;
+        let c = &mut self.claude;
+        if c.port < 1024 {
+            c.port = ClaudeSettings::default().port;
         }
-        if !s.longitude.is_finite() || s.longitude.abs() > 180.0 {
-            s.longitude = SalahSettings::default().longitude;
-        }
-        if s.timezone.parse::<chrono_tz::Tz>().is_err() {
-            s.timezone = SalahSettings::default().timezone;
-        }
-        s.reminder_minutes = s.reminder_minutes.clamp(1, 60);
-        for v in [
-            &mut s.adjustments.fajr,
-            &mut s.adjustments.sunrise,
-            &mut s.adjustments.dhuhr,
-            &mut s.adjustments.asr,
-            &mut s.adjustments.maghrib,
-            &mut s.adjustments.isha,
-        ] {
-            *v = (*v).clamp(-60, 60);
+        if !matches!(c.ask_model.as_str(), "haiku" | "sonnet" | "opus") {
+            c.ask_model = ClaudeSettings::default().ask_model;
         }
         self.focus.default_minutes = self.focus.default_minutes.clamp(5, 180);
         self.reminders.countdown_hour = self.reminders.countdown_hour.min(23);
@@ -477,8 +471,11 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"general":{"hotkey":"F4"}}"#).unwrap();
         assert_eq!(s.general.hotkey, "F4");
         assert!(s.general.autostart);
-        assert_eq!(s.salah.city, "Surat, India");
-        assert_eq!(s.salah.method, CalcMethod::Karachi);
+        assert_eq!(s.general.dock, DockStyle::Floating);
+        assert!(!s.media.online_lyrics, "nothing goes online unless asked");
+        // Settings saved by older versions (with prayer times) still load.
+        let old: Settings = serde_json::from_str(r#"{"salah":{"city":"X"},"general":{"dock":"notch"}}"#).unwrap();
+        assert_eq!(old.general.dock, DockStyle::Notch);
     }
 
     #[test]
@@ -494,13 +491,11 @@ mod tests {
         let mut s = Settings::default();
         s.appearance.glass_opacity = 9.0;
         s.activity.idle_minutes = 0;
-        s.salah.latitude = 1000.0;
-        s.salah.timezone = "Mars/Olympus".into();
+        s.claude.ask_model = "--evil".into();
         s.sanitize();
         assert_eq!(s.appearance.glass_opacity, 1.0);
         assert_eq!(s.activity.idle_minutes, 1);
-        assert_eq!(s.salah.latitude, 21.1702);
-        assert_eq!(s.salah.timezone, "Asia/Kolkata");
+        assert_eq!(s.claude.ask_model, "sonnet");
     }
 
     #[test]

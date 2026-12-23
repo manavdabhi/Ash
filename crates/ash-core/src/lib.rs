@@ -2,7 +2,7 @@
 //!
 //! Everything in Ash that does not need Windows: the settings model, the
 //! SQLite storage layer, the mood rules, activity accounting, clipboard
-//! classification, prayer-time maths and the bundled city list.
+//! classification, Claude Code sessions and lyrics.
 //!
 //! Keeping this crate platform-independent means it can be unit-tested on any
 //! machine (`cargo test -p ash-core`) and the Windows-specific app crate stays
@@ -14,15 +14,17 @@
 
 pub mod activity;
 pub mod ashley;
-pub mod cities;
+pub mod claude;
 pub mod clipboard;
 pub mod db;
 pub mod focus;
 pub mod imaging;
+pub mod lyrics;
 pub mod mood;
 pub mod notifications;
+pub mod qr;
+pub mod relay;
 pub mod reminders;
-pub mod salah;
 pub mod settings;
 pub mod time;
 pub mod types;

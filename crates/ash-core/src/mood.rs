@@ -5,9 +5,9 @@
 //! between them, so moods blend instead of snapping.
 //!
 //! Priority, highest first:
-//! 1. `Alert` pulse (battery low, Wi-Fi dropped, prayer in 5 min) – a few seconds
+//! 1. `Alert` pulse (battery low, Wi-Fi dropped) – a few seconds
 //! 2. Ashley activity (`Listening` / `Thinking` / `Working`)
-//! 3. `Happy` pulse (file caught, prayer marked, Ashley done) – a few seconds
+//! 3. `Happy` pulse (file caught, Ashley done) – a few seconds
 //! 4. `Sleepy` (idle, or after midnight)
 //! 5. `Focused` (long session in a work app)
 //! 6. `Calm`

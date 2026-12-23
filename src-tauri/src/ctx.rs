@@ -7,13 +7,15 @@ use std::sync::{Arc, OnceLock};
 
 use ash_core::db::Db;
 use ash_core::mood::Mood;
-use ash_core::types::{ActivityNow, MediaState, SalahDay, Snapshot, SystemState, TimerState};
+use ash_core::types::{ActivityNow, MediaState, Snapshot, SystemState, TimerState, VolumeState};
 use ash_core::Settings;
 use parking_lot::{Mutex, RwLock};
 use tauri::AppHandle;
 
 use crate::overlay::OverlayState;
-use crate::services::{activity, clipboard, media, mood, notifications, reminders, salah, shelf, system, timer};
+use crate::services::{
+    activity, claude, clipboard, lyrics, media, mood, notifications, phone, reminders, shelf, system, timer, volume,
+};
 
 /// Where Ash keeps its files: `%APPDATA%\Ash\…`.
 #[derive(Debug, Clone)]
@@ -60,7 +62,8 @@ pub struct Live {
     pub media: MediaState,
     pub activity: ActivityNow,
     pub system: SystemState,
-    pub salah: Option<SalahDay>,
+    pub claude: ash_core::claude::ClaudeState,
+    pub volume: VolumeState,
     pub timer: TimerState,
 }
 
@@ -77,7 +80,10 @@ pub struct AppCtx {
     pub clipboard: clipboard::ClipboardService,
     pub shelf: shelf::ShelfService,
     pub system: system::SystemHandle,
-    pub salah: salah::SalahHandle,
+    pub claude: claude::ClaudeService,
+    pub lyrics: lyrics::LyricsService,
+    pub phone: phone::PhoneService,
+    pub volume: volume::VolumeHandle,
     pub timer: timer::TimerHandle,
     pub reminders: reminders::RemindersHandle,
     pub notifications: notifications::NotifService,
@@ -108,7 +114,8 @@ impl AppCtx {
             media: live.media,
             activity: live.activity,
             system: live.system,
-            salah: live.salah,
+            claude: live.claude,
+            volume: live.volume,
             timer: live.timer,
             unread: crate::services::notifications::unread(self),
             visible: self.overlay.is_visible(),

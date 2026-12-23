@@ -43,7 +43,7 @@ export function Personality() {
         </Row>
         <Row
           label="Time of day"
-          hint="The glow shifts from dawn lilac to golden hour to a deep night violet, following your prayer times. After two hours without a break the eyes look a little tired."
+          hint="The glow shifts from dawn lilac to golden hour to a deep night violet, with the time of day. After two hours without a break the eyes look a little tired."
         >
           <Toggle value={p.ambient} onChange={(v) => update((x) => void (x.personality.ambient = v))} />
         </Row>

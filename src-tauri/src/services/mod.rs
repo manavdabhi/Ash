@@ -6,15 +6,18 @@
 
 pub mod activity;
 pub mod ashley;
+pub mod claude;
 pub mod clipboard;
+pub mod lyrics;
 pub mod media;
 pub mod mood;
 pub mod notifications;
 pub mod reminders;
-pub mod salah;
+pub mod phone;
 pub mod shelf;
 pub mod system;
 pub mod timer;
+pub mod volume;
 
 use std::sync::atomic::{AtomicU64, Ordering};
 

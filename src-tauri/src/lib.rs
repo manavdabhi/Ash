@@ -25,7 +25,7 @@ use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 use crate::ctx::{AppCtx, Live, Paths};
-use crate::services::{activity, clipboard, media, mood, notifications, reminders, salah, shelf, system, timer};
+use crate::services::{activity, clipboard, media, mood, notifications, reminders, shelf, system, timer, volume};
 
 pub fn run() {
     let paths = Paths::resolve();
@@ -76,9 +76,21 @@ pub fn run() {
             commands::shelf_copy,
             commands::shelf_reveal,
             commands::system_live,
-            commands::salah_mark,
-            commands::salah_history,
-            commands::city_search,
+            commands::claude_connect,
+            commands::claude_disconnect,
+            commands::claude_decide,
+            commands::claude_forget,
+            commands::ask_claude,
+            commands::ask_stop,
+            commands::set_volume,
+            commands::lyrics,
+            commands::phone_share,
+            commands::phone_stop,
+            commands::notes_list,
+            commands::note_save,
+            commands::note_delete,
+            commands::write_clipboard,
+            commands::last_copied,
             commands::get_settings,
             commands::save_settings,
             commands::clear_data,
@@ -121,7 +133,7 @@ pub fn run() {
             let (media_h, media_rx) = media::MediaHandle::channel();
             let (clip_s, clip_rx) = clipboard::ClipboardService::channel();
             let (sys_h, sys_rx) = system::SystemHandle::channel();
-            let (salah_h, salah_rx) = salah::SalahHandle::channel();
+            let (volume_h, volume_rx) = volume::VolumeHandle::channel();
             let (timer_h, timer_rx) = timer::TimerHandle::channel();
             let (rem_h, rem_rx) = reminders::RemindersHandle::channel();
             let (notif_s, notif_rx) = notifications::NotifService::channel();
@@ -139,7 +151,10 @@ pub fn run() {
                 clipboard: clip_s,
                 shelf: Default::default(),
                 system: sys_h,
-                salah: salah_h,
+                claude: Default::default(),
+                lyrics: Default::default(),
+                phone: Default::default(),
+                volume: volume_h,
                 timer: timer_h,
                 reminders: rem_h,
                 notifications: notif_s,
@@ -153,7 +168,8 @@ pub fn run() {
             media::start(ctx.clone(), media_rx);
             clipboard::start(ctx.clone(), clip_rx);
             system::start(ctx.clone(), sys_rx);
-            salah::start(ctx.clone(), salah_rx);
+            volume::start(ctx.clone(), volume_rx);
+            services::claude::start(ctx.clone());
             timer::start(ctx.clone(), timer_rx);
             reminders::start(ctx.clone(), rem_rx);
             notifications::start(ctx.clone(), notif_rx);
@@ -212,6 +228,7 @@ pub fn run() {
     app.run(|_app, event| {
         if let RunEvent::Exit = event {
             if let Some(c) = ctx::get() {
+                services::claude::stop_ask(c);
                 activity::stop(c);
             }
         }
@@ -251,9 +268,6 @@ pub(crate) fn apply_settings(ctx: &AppCtx, old: &Settings, new: &Settings) {
     }
     if old.clipboard.history_size != new.clipboard.history_size {
         clipboard::apply_settings(ctx);
-    }
-    if old.salah != new.salah {
-        ctx.salah.recompute();
     }
     notifications::apply_settings(ctx, old, new);
     mood::update_late_night(ctx);

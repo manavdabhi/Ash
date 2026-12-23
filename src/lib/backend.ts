@@ -3,7 +3,12 @@
 // UI can be previewed and screenshot-tested without Windows.
 
 import type { ActivityStats } from "@/bindings/ActivityStats";
-import type { CityResult } from "@/bindings/CityResult";
+import type { ClaudeState } from "@/bindings/ClaudeState";
+import type { Lyrics } from "@/bindings/Lyrics";
+import type { Note } from "@/bindings/Note";
+import type { PermissionChoice } from "@/bindings/PermissionChoice";
+import type { PhoneShare } from "@/bindings/PhoneShare";
+import type { VolumeState } from "@/bindings/VolumeState";
 import type { ClearScope } from "@/bindings/ClearScope";
 import type { ClipItem } from "@/bindings/ClipItem";
 import type { MediaAction } from "@/bindings/MediaAction";
@@ -11,10 +16,8 @@ import type { NewReminder } from "@/bindings/NewReminder";
 import type { NotifApp } from "@/bindings/NotifApp";
 import type { NotifItem } from "@/bindings/NotifItem";
 import type { NotifStatus } from "@/bindings/NotifStatus";
-import type { Prayer } from "@/bindings/Prayer";
 import type { Rect } from "@/bindings/Rect";
 import type { Reminder } from "@/bindings/Reminder";
-import type { SalahHistoryDay } from "@/bindings/SalahHistoryDay";
 import type { Settings } from "@/bindings/Settings";
 import type { ShelfItem } from "@/bindings/ShelfItem";
 import type { Snapshot } from "@/bindings/Snapshot";
@@ -87,7 +90,11 @@ export const EV = {
   activity: "ash://activity",
   system: "ash://system",
   resources: "ash://resources",
-  salah: "ash://salah",
+  claude: "ash://claude",
+  ask: "ash://ask",
+  volume: "ash://volume",
+  phone: "ash://phone",
+  lyrics: "ash://lyrics",
   clipboard: "ash://clipboard",
   shelf: "ash://shelf",
   drop: "ash://drop",
@@ -107,7 +114,7 @@ export interface AppInfo {
 /** Typed command wrappers (argument names are camelCase on this side). */
 export const api = {
   snapshot: () => call<Snapshot>("get_snapshot"),
-  setHitRect: (rect: Rect, catchRect?: Rect) => call<void>("set_hit_rect", { rect, catch: catchRect ?? null }),
+  setHitRect: (rect: Rect, catchRect?: Rect, ghost = false) => call<void>("set_hit_rect", { rect, catch: catchRect ?? null, ghost }),
   setExpanded: (expanded: boolean) => call<void>("set_expanded", { expanded }),
   setInternalDrag: (active: boolean) => call<void>("set_internal_drag", { active }),
   openSettings: () => call<void>("open_settings"),
@@ -126,9 +133,21 @@ export const api = {
   shelfCopy: (id: number) => call<boolean>("shelf_copy", { id }),
   shelfReveal: (id: number) => call<void>("shelf_reveal", { id }),
   systemLive: (on: boolean) => call<void>("system_live", { on }),
-  salahMark: (prayer: Prayer, prayed: boolean) => call<void>("salah_mark", { prayer, prayed }),
-  salahHistory: (days: number) => call<SalahHistoryDay[]>("salah_history", { days }),
-  citySearch: (query: string) => call<CityResult[]>("city_search", { query }),
+  claudeConnect: () => call<ClaudeState>("claude_connect"),
+  claudeDisconnect: () => call<ClaudeState>("claude_disconnect"),
+  claudeDecide: (id: number, choice: PermissionChoice) => call<boolean>("claude_decide", { id, choice }),
+  claudeForget: (id: string) => call<void>("claude_forget", { id }),
+  askClaude: (id: number, prompt: string) => call<void>("ask_claude", { id, prompt }),
+  askStop: () => call<void>("ask_stop"),
+  setVolume: (volume: VolumeState) => call<void>("set_volume", { volume }),
+  lyrics: (retry = false) => call<Lyrics>("lyrics", { retry }),
+  phoneShare: (ids: number[]) => call<PhoneShare>("phone_share", { ids }),
+  phoneStop: () => call<void>("phone_stop"),
+  notesList: () => call<Note[]>("notes_list"),
+  noteSave: (id: number, text: string) => call<Note>("note_save", { id, text }),
+  noteDelete: (id: number) => call<void>("note_delete", { id }),
+  copyText: (text: string) => call<boolean>("write_clipboard", { text }),
+  lastCopied: () => call<string | null>("last_copied"),
   getSettings: () => call<Settings>("get_settings"),
   saveSettings: (settings: Settings) => call<Settings>("save_settings", { settings }),
   clearData: (scope: ClearScope) => call<void>("clear_data", { scope }),

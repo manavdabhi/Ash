@@ -1,8 +1,5 @@
-// Ambient personality: the time of day (from today's prayer times when
-// available) tints the glow and sets how lively the eyes are; long unbroken
-// screen time makes them a little tired.
-
-import type { SalahDay } from "@/bindings/SalahDay";
+// Ambient personality: the time of day tints the glow and sets how lively the
+// eyes are; long unbroken screen time makes them a little tired.
 
 export type Phase = "dawn" | "day" | "golden" | "dusk" | "night" | "late";
 
@@ -27,27 +24,10 @@ export const PHASES: Record<Phase, PhaseLook> = {
   late: { tint: "#5b21b6", glow: 0.7, blink: 1.4, drift: 1.6, label: "Late night" },
 };
 
-const MIN = 60_000;
-
 /** The phase of the day at `now` (Unix ms, local clock). */
-export function phaseAt(now: number, salah: SalahDay | null): Phase {
+export function phaseAt(now: number): Phase {
   const hour = new Date(now).getHours();
   if (hour < 5) return "late";
-  const at = (p: string) => salah?.slots.find((s) => s.prayer === p)?.at;
-  const fajr = at("fajr");
-  const sunrise = at("sunrise");
-  const asr = at("asr");
-  const maghrib = at("maghrib");
-  const isha = at("isha");
-  // Only trust prayer times that belong to today.
-  if (fajr && sunrise && asr && maghrib && isha && Math.abs(now - asr) < 20 * 3600_000) {
-    if (now < fajr) return "night";
-    if (now < sunrise + 45 * MIN) return "dawn";
-    if (now < asr) return "day";
-    if (now < maghrib) return "golden";
-    if (now < isha + 30 * MIN) return "dusk";
-    return "night";
-  }
   if (hour < 7) return "dawn";
   if (hour < 16) return "day";
   if (hour < 18) return "golden";
