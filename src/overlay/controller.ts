@@ -4,6 +4,7 @@
 // Components stay presentational; they call the small API exported here.
 
 import type { Banner } from "@/bindings/Banner";
+import type { AppsState } from "@/bindings/AppsState";
 import type { ClaudeState } from "@/bindings/ClaudeState";
 import type { CursorEvent } from "@/bindings/CursorEvent";
 import type { DropEvent } from "@/bindings/DropEvent";
@@ -16,6 +17,7 @@ import { startPersonality } from "@/personality/director";
 import { usePersonality } from "@/personality/store";
 import { useData } from "@/store/data";
 import { MODULES, useUi, type Mode, type ModuleId } from "@/store/ui";
+import { pendingAsk, putAside, type Ask } from "./asks";
 import { breaksFocus, dequeue, enqueue, makeBanner, type Queued } from "./banners";
 import { applyZone, DRAG_START, zoneFor, type DockState } from "./dock";
 import { BUBBLE, BUBBLE_GAP, cardSize, catchRect, edgeRect, hitRect, isRichBanner, sizeFor } from "./layout";
@@ -401,18 +403,10 @@ function endHud() {
   schedulePump(BANNER_GAP_MS);
 }
 
-// ───────────── Claude's permission prompts ─────────────
-
-/** Prompts put aside with "Later": the terminal still has them. */
-const later = new Set<number>();
-
-export function pendingPermission() {
-  const s = useData.getState().claude.sessions.find((c) => c.permission && !later.has(c.permission.id));
-  return s?.permission ? { session: s, permission: s.permission } : null;
-}
+// ───────────── yes or no? ─────────────
 
 function syncPermit() {
-  const p = pendingPermission();
+  const p = pendingAsk();
   const { mode, module } = ui();
   if (p) {
     if (mode === "permit" || mode === "catch") return;
@@ -435,8 +429,14 @@ function syncPermit() {
   }
 }
 
-export function putOffPermission(id: number) {
-  later.add(id);
+/** "Not here": it stays open in the terminal or the app. */
+export function putOff(ask: Ask) {
+  putAside(ask);
+  syncPermit();
+}
+
+function onApps(apps: AppsState) {
+  useData.setState({ apps });
   syncPermit();
 }
 
@@ -715,6 +715,7 @@ export function startOverlay() {
   on<Banner>(EV.banner, onBanner);
   on<DropEvent>(EV.drop, onDrop);
   on<ClaudeState>(EV.claude, onClaude);
+  on<AppsState>(EV.apps, onApps);
   on<VolumeState>(EV.volume, onVolume);
   on(EV.phone, (phone) => useData.setState({ phone: phone as never }));
   on(EV.lyrics, (lyrics) => useData.setState({ lyrics: lyrics as never }));

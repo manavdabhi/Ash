@@ -5,6 +5,7 @@
 //! thread (`win::msgloop`).
 
 pub mod activity;
+pub mod apps;
 pub mod ashley;
 pub mod ask;
 pub mod bluetooth;

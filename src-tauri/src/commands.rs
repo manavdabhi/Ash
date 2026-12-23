@@ -176,6 +176,20 @@ pub async fn claude_decide(id: u32, choice: PermissionChoice) -> Res<bool> {
     Ok(services::claude::decide(ctx()?, id, choice))
 }
 
+/// Your answer to a question from an AI desktop app.
+#[tauri::command]
+pub async fn app_decide(id: u32, choice: PermissionChoice) -> Res<()> {
+    ctx()?.apps.send(services::apps::Msg::Decide { id, choice });
+    Ok(())
+}
+
+/// Show the app that's asking.
+#[tauri::command]
+pub async fn app_open(id: u32) -> Res<()> {
+    ctx()?.apps.send(services::apps::Msg::Open { id });
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn claude_forget(id: String) -> Res<()> {
     services::claude::forget(ctx()?, &id);

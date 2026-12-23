@@ -51,9 +51,11 @@ export interface SizeInput {
   live: LiveKind;
   rich: boolean;
   card: { w: number; h: number };
+  /** A question that takes a few lines. */
+  tall?: boolean;
 }
 
-export function sizeFor({ mode, scale, dock, live, rich, card }: SizeInput): Size {
+export function sizeFor({ mode, scale, dock, live, rich, card, tall = false }: SizeInput): Size {
   const notch = dock === "notch";
   const s: Size = (() => {
     switch (mode) {
@@ -66,7 +68,7 @@ export function sizeFor({ mode, scale, dock, live, rich, card }: SizeInput): Siz
       case "banner":
         return rich ? { w: 448, h: 86, r: 30 } : { w: 372, h: 60, r: notch ? 24 : 30 };
       case "permit":
-        return { w: 468, h: 156, r: 30 };
+        return { w: 468, h: tall ? 190 : 156, r: 30 };
       case "catch":
         return { w: 380, h: 132, r: 34 };
       case "expanded":

@@ -1,6 +1,7 @@
 // Demo Claude Code sessions, answers, volume, lyrics and phone sharing for the
 // browser preview: `__ash.claude("run" | "ask" | "second" | "off")`.
 
+import type { AppQuestion } from "@/bindings/AppQuestion";
 import type { ClaudeSession } from "@/bindings/ClaudeSession";
 import type { ClaudeState } from "@/bindings/ClaudeState";
 import type { Lyrics } from "@/bindings/Lyrics";
@@ -167,6 +168,13 @@ export function createMockClaude(emit: Emit) {
         return ok();
       case "lyrics":
         return ok(lyricsFor("Midnight City Lights\u0001Nova Lane"));
+      case "app_decide":
+        log.push(`app:${a.choice}`);
+        window.setTimeout(() => emit("ash://apps", { open: ["claude"], questions: [] }), 120);
+        return ok();
+      case "app_open":
+        log.push("app_open");
+        return ok();
       case "lyrics_search":
         log.push(`lyrics_search:${a.query}`);
         return ok([
@@ -217,8 +225,21 @@ export function createMockClaude(emit: Emit) {
       "ash://banner",
       makeBanner({ key: "claude:s1", kind: "claude", title: "travel-app · done", body: "Done. The switch is in the header and all 48 tests pass.", accent: "#D97757", priority: "high", durationMs: 7000, actions: [{ id: "claude", label: "View", primary: true }], click: "claude" }),
     );
+  // Questions as the desktop apps ask them, with their own words on the buttons.
+  const QUESTIONS: Record<string, Omit<AppQuestion, "id">> = {
+    run: { app: "claude", title: "Claude wants to run a command", detail: "npm install && npm test", yes: "Allow once", no: "Deny", always: "Always allow" },
+    gmail: { app: "chatgpt", title: "Allow ChatGPT to use Gmail?", detail: "Search messages: “invoice from:studio” in your inbox", yes: "Allow", no: "Decline", always: null },
+    commit: { app: "antigravity", title: "Commit changes to main?", detail: "3 files changed: LoginForm.tsx, api.ts, README.md", yes: "Commit", no: "Cancel", always: null },
+    gemini: { app: "gemini", title: "Gemini wants to add an event to your calendar", detail: "Dentist, Tuesday 15:00", yes: "Allow once", no: "Don't allow", always: "Always allow" },
+  };
+  let questionId = 0;
+  const app = (what: string) => {
+    const q = QUESTIONS[what];
+    emit("ash://apps", { open: ["claude", "chatgpt", "gemini", "antigravity"], questions: q ? [{ ...q, id: ++questionId }] : [] });
+  };
   return {
     call,
+    app,
     claude,
     done,
     log,

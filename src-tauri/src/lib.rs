@@ -87,6 +87,8 @@ pub fn run() {
             commands::claude_disconnect,
             commands::claude_decide,
             commands::claude_forget,
+            commands::app_decide,
+            commands::app_open,
             commands::ask,
             commands::ask_warm,
             commands::ask_status,
@@ -154,6 +156,7 @@ pub fn run() {
             let (sys_h, sys_rx) = system::SystemHandle::channel();
             let (volume_h, volume_rx) = volume::VolumeHandle::channel();
             let (bluetooth_h, bluetooth_rx) = services::bluetooth::BluetoothHandle::channel();
+            let (apps_h, apps_rx) = services::apps::AppsHandle::channel();
             let (timer_h, timer_rx) = timer::TimerHandle::channel();
             let (rem_h, rem_rx) = reminders::RemindersHandle::channel();
             let (notif_s, notif_rx) = notifications::NotifService::channel();
@@ -177,6 +180,7 @@ pub fn run() {
                 volume: volume_h,
                 ask: Default::default(),
                 bluetooth: bluetooth_h,
+                apps: apps_h,
                 timer: timer_h,
                 reminders: rem_h,
                 notifications: notif_s,
@@ -193,6 +197,7 @@ pub fn run() {
             volume::start(ctx.clone(), volume_rx);
             services::claude::start(ctx.clone());
             services::bluetooth::start(ctx.clone(), bluetooth_rx);
+            services::apps::start(ctx.clone(), apps_rx);
             timer::start(ctx.clone(), timer_rx);
             reminders::start(ctx.clone(), rem_rx);
             notifications::start(ctx.clone(), notif_rx);
@@ -300,6 +305,9 @@ pub(crate) fn apply_settings(ctx: &AppCtx, old: &Settings, new: &Settings) {
     }
     if old.system.efficiency != new.system.efficiency {
         system::on_power_change();
+    }
+    if old.apps != new.apps {
+        ctx.apps.send(services::apps::Msg::SettingsChanged);
     }
     if old.bluetooth != new.bluetooth {
         ctx.bluetooth.send(services::bluetooth::Msg::SettingsChanged);

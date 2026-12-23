@@ -20,7 +20,7 @@ const PAGES: { id: string; label: string; icon: typeof Info; view: () => ReactEl
   { id: "personality", label: "Personality", icon: Smile, view: Personality },
   { id: "focus", label: "Focus & reminders", icon: Target, view: FocusReminders },
   { id: "ask", label: "Ask", icon: MessageCircleQuestion, view: Ask },
-  { id: "claude", label: "Claude", icon: Sparkles, view: Claude },
+  { id: "claude", label: "AI apps", icon: Sparkles, view: Claude },
   { id: "messages", label: "Messages", icon: MessageCircle, view: Messages },
   { id: "activity", label: "Activity", icon: ActivityIcon, view: Activity },
   { id: "clipboard", label: "Clipboard", icon: ClipIcon, view: Clipboard },

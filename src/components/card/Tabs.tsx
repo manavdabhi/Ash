@@ -45,7 +45,7 @@ export const MODULE_META: Record<ModuleId, { label: string; icon: LucideIcon }> 
 export function Tabs() {
   const active = useUi((s) => s.module);
   const unread = useData((s) => s.unread);
-  const waiting = useData((s) => s.claude.sessions.some((c) => c.phase === "waiting"));
+  const waiting = useData((s) => s.apps.questions.length > 0 || s.claude.sessions.some((c) => c.phase === "waiting"));
   return (
     <nav className="tabs" aria-label="Cards">
       {MODULES.map((id, i) => {

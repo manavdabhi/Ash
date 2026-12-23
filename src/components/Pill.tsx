@@ -12,6 +12,7 @@ import * as springs from "@/lib/springs";
 import { isHidden, onPillClick, onPillWheel, onSlideEnd, onSlideMove, onSlideStart } from "@/overlay/controller";
 import { followY, ZONE_HINT } from "@/overlay/dock";
 import { BUBBLE, BUBBLE_GAP, cardSize, isRichBanner, sizeFor, type Size } from "@/overlay/layout";
+import { isLong, pendingAsk } from "@/overlay/asks";
 import { liveSession, useLive } from "@/overlay/live";
 import { PHASES } from "@/personality/ambient";
 import { cancelPress, consumeSuppressedClick, glanceWithWheel, onPressEnd, onPressStart } from "@/personality/director";
@@ -119,8 +120,9 @@ export function Pill() {
   const shape = slide ? (slide.zone === "tucked" ? dock : slide.zone) : dock;
   const notch = shape === "notch";
 
+  const tall = useData((s) => (mode === "permit" && s.apps ? !!pendingAsk() && isLong(pendingAsk()!) : false));
   const card = cardSize(module, heights);
-  const size = sizeFor({ mode, scale: k, dock: shape, live, rich, card });
+  const size = sizeFor({ mode, scale: k, dock: shape, live, rich, card, tall });
   const hidden = isHidden(mode, peek, tucked, !!slide);
   const restY = notch ? 0 : (settings?.general.offsetY ?? 8);
   const y = slide ? Math.max(restY + followY(slide.dy), -size.h * 0.55) : hidden ? -(size.h + 14) : restY;

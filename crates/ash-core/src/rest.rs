@@ -42,7 +42,7 @@ pub enum Delivery {
 }
 
 /// These call a tucked island out of its sleep.
-const WAKES: &[&str] = &["banner", "claude", "inbox", "toggle", "settings", "drop", "cursor"];
+const WAKES: &[&str] = &["banner", "claude", "apps", "inbox", "toggle", "settings", "drop", "cursor"];
 /// Worthless later.
 const TRANSIENT: &[&str] = &["drop", "cursor", "resources", "sound"];
 /// Each one counts; of the others only the newest is kept.

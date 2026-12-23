@@ -12,6 +12,7 @@
 //! `cargo test -p ash-core export_bindings` regenerates `src/bindings/*.ts`
 //! so the React UI is typed against exactly what Rust sends.
 
+pub mod approvals;
 pub mod activity;
 pub mod ashley;
 pub mod bluetooth;

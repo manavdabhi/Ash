@@ -1,46 +1,72 @@
-// Claude Code, live: what it's reading, the edit as it happens, the command
-// and its output, and Allow / Deny when it needs you.
+// Your AI apps: connect the desktop apps and answer them here. With Claude
+// Code connected, its work too: what it's reading, the edit as it happens, the
+// command and its output.
 
-import { Check, ChevronRight, CircleAlert, Plug, X } from "lucide-react";
+import { Check, CircleAlert, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
+import type { AiApp } from "@/bindings/AiApp";
 import type { ClaudeSession } from "@/bindings/ClaudeSession";
 import type { DiffLine } from "@/bindings/DiffLine";
 import { api } from "@/lib/backend";
 import { touch } from "@/lib/springs";
+import { APP_NAME, fromApp, fromSession, type Ask } from "@/overlay/asks";
+import { patchSettings } from "@/overlay/controller";
 import { useData } from "@/store/data";
+import { AppIcon } from "../ui/AppIcon";
 import { ClaudeMark, Elapsed } from "../ui/ClaudeMark";
 import { PermitButtons } from "../ui/PermitButtons";
 
 const EXT: Record<string, string> = { ts: "#3178c6", tsx: "#3178c6", js: "#ca8a04", jsx: "#ca8a04", rs: "#c2703d", py: "#3b82a6", css: "#7c3aed", html: "#c2410c", json: "#64748b", md: "#64748b", java: "#b45309", c: "#2563eb", cpp: "#2563eb", cs: "#15803d", go: "#0891b2" };
 
-function Connect() {
+const APPS: AiApp[] = ["claude", "chatgpt", "gemini", "antigravity"];
+
+/** The desktop apps and Claude Code: connect, and see who's there. */
+function Apps() {
+  const on = useData((s) => s.settings?.apps);
+  const open = useData((s) => s.apps.open);
+  const code = useData((s) => s.claude.connected);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const connectCode = () => {
+    setBusy(true);
+    setError(null);
+    api
+      .claudeConnect()
+      .then((claude) => useData.setState({ claude }))
+      .catch((e) => setError(String(e)))
+      .finally(() => setBusy(false));
+  };
   return (
-    <div className="cconnect">
-      <h4>Bring Claude Code to the island</h4>
-      <p>See what it reads, edits and runs as it happens, and answer “Allow?” from here instead of switching windows.</p>
-      <p className="muted small">This adds Ash’s entries to Claude Code’s own settings file (a backup is kept) and works in every project. Disconnect any time in Settings → Claude.</p>
-      <div className="cconnect__row">
-        <motion.button
-          className="bbtn bbtn--big bbtn--white"
-          whileTap={{ scale: 0.95 }}
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            setError(null);
-            api
-              .claudeConnect()
-              .then((claude) => useData.setState({ claude }))
-              .catch((e) => setError(String(e)))
-              .finally(() => setBusy(false));
-          }}
-        >
-          <Plug size={13} /> {busy ? "Connecting…" : "Connect Claude Code"}
-        </motion.button>
-        {error ? <span className="cconnect__err">{error}</span> : null}
+    <div className="aiapps">
+      <div className="aiapps__grid">
+        {APPS.map((a) => (
+          <div key={a} className={`aiapp${on?.[a] ? " is-on" : ""}`}>
+            <AppIcon app={a} />
+            <span>
+              <b>{APP_NAME[a]}</b>
+              <small>{!on?.[a] ? "Desktop app" : open.includes(a) ? "Connected · open" : "Connected"}</small>
+            </span>
+            <motion.button className={`bbtn${on?.[a] ? "" : " bbtn--white"}`} whileTap={{ scale: 0.93 }} aria-pressed={!!on?.[a]} onClick={() => patchSettings((s) => void (s.apps[a] = !s.apps[a]))}>
+              {on?.[a] ? "Disconnect" : "Connect"}
+            </motion.button>
+          </div>
+        ))}
       </div>
+      <p className="muted small">When a connected app asks “Allow?”, it pops up here and your answer presses its button. For that, Ash looks in that app’s window for the question and its buttons. Nothing is kept or sent.</p>
+      <p className="aiapps__code muted small">
+        {code ? (
+          "Claude Code is connected too: its work shows up here live."
+        ) : (
+          <>
+            Use Claude Code as well?{" "}
+            <button className="linkbtn" disabled={busy} onClick={connectCode} title="Adds Ash's entries to Claude Code's settings file (a backup is kept)">
+              {busy ? "Connecting…" : "Connect it too"}
+            </button>
+          </>
+        )}
+        {error ? <span className="cconnect__err">{error}</span> : null}
+      </p>
     </div>
   );
 }
@@ -110,7 +136,7 @@ function Work({ s }: { s: ClaudeSession }) {
         <motion.div className="cwork__ask" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={touch}>
           <b>{s.permission.title}</b>
           <code className="permit__what">{s.permission.detail}</code>
-          <PermitButtons key={s.permission.id} p={s.permission} />
+          <PermitButtons key={s.permission.id} ask={fromSession(s)!} />
         </motion.div>
       ) : (
         <>
@@ -144,45 +170,71 @@ function Work({ s }: { s: ClaudeSession }) {
   );
 }
 
+function Question({ ask }: { ask: Ask }) {
+  return (
+    <motion.div className="cwork__ask is-app" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={touch}>
+      <b>{ask.title}</b>
+      {ask.detail ? <code className="permit__what">{ask.detail}</code> : null}
+      <PermitButtons key={ask.key} ask={ask} />
+    </motion.div>
+  );
+}
+
 export function ClaudeCard() {
-  const { connected, sessions } = useData((d) => d.claude);
+  const sessions = useData((d) => d.claude.sessions);
+  const question = useData((d) => d.apps.questions[0]);
+  const connected = useData((d) => (d.settings ? APPS.filter((a) => d.settings!.apps[a]).length : 0) + (d.claude.connected ? 1 : 0));
   const [picked, setPicked] = useState<string | null>(null);
+  const [apps, setApps] = useState(false);
   const s = sessions.find((x) => x.permission) ?? sessions.find((x) => x.id === picked) ?? sessions[0];
+  // What needs an answer comes first.
+  const ask = !s?.permission && question ? fromApp(question) : null;
+  const work = s && !ask && (!apps || s.permission) ? s : null;
 
   return (
     <div className="claude">
       <aside>
         <div className="claude__face" />
-        {s ? (
+        {work ? (
           <>
-            <b className="claude__name" title={s.project}>
-              {s.project}
+            <b className="claude__name" title={work.project}>
+              {work.project}
             </b>
             <small>
-              Claude Code · <Elapsed session={s} />
+              Claude Code · <Elapsed session={work} />
             </small>
             <div className="csteps">
-              <Step label="Read" done={s.didRead} on={s.step === "read" && s.phase === "working"} />
-              <Step label="Edit" done={s.didEdit} on={s.step === "edit" && s.phase === "working"} />
-              <Step label="Run" done={s.didRun} on={s.step === "run" && s.phase === "working"} />
-              <Step label={s.phase === "failed" ? "Stopped" : "Done"} done={s.phase === "done"} on={false} />
+              <Step label="Read" done={work.didRead} on={work.step === "read" && work.phase === "working"} />
+              <Step label="Edit" done={work.didEdit} on={work.step === "edit" && work.phase === "working"} />
+              <Step label="Run" done={work.didRun} on={work.step === "run" && work.phase === "working"} />
+              <Step label={work.phase === "failed" ? "Stopped" : "Done"} done={work.phase === "done"} on={false} />
             </div>
+          </>
+        ) : ask ? (
+          <>
+            <b className="claude__name">{ask.from}</b>
+            <small>Needs you</small>
           </>
         ) : (
           <>
-            <b className="claude__name">Claude Code</b>
-            <small>{connected ? "Connected" : "Not connected"}</small>
+            <b className="claude__name">AI apps</b>
+            <small>{connected ? `${connected} connected` : "Not connected"}</small>
           </>
         )}
+        {s && !ask && !s.permission ? (
+          <button className="linkbtn claude__more" onClick={() => setApps(!apps)}>
+            {apps ? "Back to work" : "AI apps"}
+          </button>
+        ) : null}
       </aside>
       <section>
-        {sessions.length > 1 ? (
+        {work && sessions.length > 1 ? (
           <div className="csess hscroll">
             {sessions.map((x) => (
-              <button key={x.id} className={x === s ? "is-on" : ""} onClick={() => setPicked(x.id)}>
+              <button key={x.id} className={x === work ? "is-on" : ""} onClick={() => setPicked(x.id)}>
                 <i data-phase={x.phase} />
                 {x.project}
-                {x === s && x.phase !== "working" ? (
+                {x === work && x.phase !== "working" ? (
                   <X
                     size={11}
                     onClick={(e) => {
@@ -195,21 +247,7 @@ export function ClaudeCard() {
             ))}
           </div>
         ) : null}
-        {s ? (
-          <Work key={s.id} s={s} />
-        ) : connected ? (
-          <div className="cconnect">
-            <h4>Connected</h4>
-            <p>
-              Start <code>claude</code> in any terminal and its work shows up here. Sessions that were already open join after a restart.
-            </p>
-            <p className="muted small">
-              Want a quick answer instead? The Ask card talks to Claude directly <ChevronRight size={11} />
-            </p>
-          </div>
-        ) : (
-          <Connect />
-        )}
+        {ask ? <Question ask={ask} /> : work ? <Work key={work.id} s={work} /> : <Apps />}
       </section>
     </div>
   );

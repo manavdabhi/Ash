@@ -10,6 +10,7 @@ import type { Snapshot } from "@/bindings/Snapshot";
 import type { SystemState } from "@/bindings/SystemState";
 import type { TimerState } from "@/bindings/TimerState";
 import type { BtDevice } from "@/bindings/BtDevice";
+import type { AppsState } from "@/bindings/AppsState";
 import type { ClaudeState } from "@/bindings/ClaudeState";
 import type { Lyrics } from "@/bindings/Lyrics";
 import type { PhoneShare } from "@/bindings/PhoneShare";
@@ -25,6 +26,7 @@ export interface DataState {
   system: SystemState;
   resources: ResourceSample | null;
   claude: ClaudeState;
+  apps: AppsState;
   volume: VolumeState;
   bluetooth: BtDevice[];
   lyrics: Lyrics | null;
@@ -94,6 +96,7 @@ export const useData = create<DataState>((set) => ({
   system: { battery: null, network: { online: true, connected: true, wifi: false }, disk: null, saving: false },
   resources: null,
   claude: { connected: false, sessions: [] },
+  apps: { open: [], questions: [] },
   volume: { level: 0, muted: false },
   bluetooth: [],
   lyrics: null,
@@ -115,6 +118,7 @@ export const useData = create<DataState>((set) => ({
       activity: s.activity,
       system: s.system,
       claude: s.claude,
+      apps: s.apps,
       volume: s.volume,
       bluetooth: s.bluetooth,
       timer: s.timer,

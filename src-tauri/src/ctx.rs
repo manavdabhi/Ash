@@ -14,7 +14,7 @@ use tauri::AppHandle;
 
 use crate::overlay::OverlayState;
 use crate::services::{
-    activity, ask, bluetooth, claude, clipboard, lyrics, media, mood, notifications, phone, reminders, shelf, system, timer, volume,
+    activity, apps, ask, bluetooth, claude, clipboard, lyrics, media, mood, notifications, phone, reminders, shelf, system, timer, volume,
 };
 
 /// Where Ash keeps its files: `%APPDATA%\Ash\…`.
@@ -63,6 +63,7 @@ pub struct Live {
     pub activity: ActivityNow,
     pub system: SystemState,
     pub claude: ash_core::claude::ClaudeState,
+    pub apps: ash_core::approvals::AppsState,
     pub volume: VolumeState,
     pub bluetooth: Vec<BtDevice>,
     pub timer: TimerState,
@@ -82,6 +83,7 @@ pub struct AppCtx {
     pub shelf: shelf::ShelfService,
     pub system: system::SystemHandle,
     pub claude: claude::ClaudeService,
+    pub apps: apps::AppsHandle,
     pub lyrics: lyrics::LyricsService,
     pub phone: phone::PhoneService,
     pub volume: volume::VolumeHandle,
@@ -118,6 +120,7 @@ impl AppCtx {
             activity: live.activity,
             system: live.system,
             claude: live.claude,
+            apps: live.apps,
             volume: live.volume,
             bluetooth: live.bluetooth,
             timer: live.timer,

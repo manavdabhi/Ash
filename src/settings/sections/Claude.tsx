@@ -2,7 +2,15 @@ import { useEffect, useState } from "react";
 import type { ClaudeState } from "@/bindings/ClaudeState";
 import { api } from "@/lib/backend";
 import { ConfirmButton, Row, Section, Stepper, Toggle } from "../controls";
+import { APP_NAME } from "@/overlay/asks";
 import { useSettings } from "../useSettings";
+
+const HINT = {
+  claude: "Chat, Cowork and Code in the Claude app.",
+  chatgpt: "The ChatGPT app, with Codex.",
+  gemini: "The Gemini app, or Gemini installed from Chrome or Edge.",
+  antigravity: "If its editor asks about a screen reader, choose No.",
+};
 
 export function Claude() {
   const s = useSettings((st) => st.settings)!;
@@ -22,6 +30,16 @@ export function Claude() {
       .catch((e) => toast(String(e)));
   return (
     <>
+      <Section
+        title="Desktop apps"
+        hint="When a connected app asks “Allow?”, the island opens with the question and presses the button you choose. For that Ash looks in that app's window for a yes/no question: the names of its buttons, and the text of the question. It looks at no other app, keeps nothing and sends nothing."
+      >
+        {(["claude", "chatgpt", "gemini", "antigravity"] as const).map((a) => (
+          <Row key={a} label={APP_NAME[a]} hint={HINT[a]}>
+            <Toggle value={s.apps[a]} onChange={(v) => update((x) => void (x.apps[a] = v))} />
+          </Row>
+        ))}
+      </Section>
       <Section
         title="Claude Code"
         hint="Shows what Claude Code reads, edits and runs, live on the island. Claude Code sends this to Ash on this PC only; Ash keeps it in memory and never stores it."

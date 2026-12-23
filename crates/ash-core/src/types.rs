@@ -785,6 +785,7 @@ pub struct Snapshot {
     pub activity: ActivityNow,
     pub system: SystemState,
     pub claude: crate::claude::ClaudeState,
+    pub apps: crate::approvals::AppsState,
     pub volume: VolumeState,
     pub bluetooth: Vec<BtDevice>,
     pub timer: TimerState,

@@ -3,6 +3,7 @@
 // sample data and exposes `window.__ash` to trigger states by hand:
 //
 //   __ash.claude("run" | "ask" | "second" | "off" | "clear"), __ash.volume(0-100), __ash.timer(25)
+//   __ash.app("run" | "gmail" | "commit" | "gemini" | "off")   // questions from AI desktop apps
 //   __ash.banner("media" | "battery" | "network" | "download" | "nudge")
 //   __ash.bluetooth("buds" | "low" | "one" | "off" | "none"), __ash.ask("ok" | "nomodel" | "noollama")
 //   __ash.mood("happy" | "sleepy" | "focused" | "alert" | "listening" | "thinking" | "working" | "calm")
@@ -215,6 +216,7 @@ export function createMockBackend() {
     },
     system: { battery: { percent: 76, charging: true, plugged: true, minutesLeft: null }, network: { online: true, connected: true, wifi: true }, disk: { drive: "C:", freeBytes: 121e9, totalBytes: 476e9 }, saving: false },
     claude: claude.state(),
+    apps: { open: [], questions: [] },
     volume: claude.volume(),
     bluetooth: bluetooth.list(),
     timer,
@@ -277,6 +279,7 @@ export function createMockBackend() {
     message: (kind: string) => messages.message(kind),
     actions: () => messages.actions,
     claude: (what: string) => claude.claude(what),
+    app: (what: string) => claude.app(what),
     claudeDone: () => claude.done(),
     volume: (level: number) => claude.volume(level),
     bluetooth: (what: string) => bluetooth.demo(what),

@@ -19,6 +19,8 @@ pub const ACTIVITY: &str = "ash://activity";
 pub const SYSTEM: &str = "ash://system";
 pub const RESOURCES: &str = "ash://resources";
 pub const CLAUDE: &str = "ash://claude";
+/// Questions from the connected AI desktop apps.
+pub const APPS: &str = "ash://apps";
 pub const ASK: &str = "ash://ask";
 pub const MODEL: &str = "ash://model";
 pub const BLUETOOTH: &str = "ash://bluetooth";
