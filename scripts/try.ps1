@@ -26,7 +26,7 @@ function Shot($name) {
 }
 # Real movement, in steps like a hand's: Ash sleeps until the mouse moves.
 $script:at = @(900, 700)
-function Move($x, $y) {
+function Glide($x, $y) {
   $a, $b = $script:at
   for ($i = 1; $i -le 12; $i++) {
     $px = $a + ($x - $a) * $i / 12; $py = $b + ($y - $b) * $i / 12
@@ -36,10 +36,10 @@ function Move($x, $y) {
   $script:at = @($x, $y)
 }
 function Click($x, $y) {
-  Move $x $y; Start-Sleep -Milliseconds 300
+  Glide $x $y; Start-Sleep -Milliseconds 300
   [Win.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60
   [Win.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 200
-  Move 900 700
+  Glide 900 700
 }
 function Until($secs, [scriptblock]$ready) {
   $end = (Get-Date).AddSeconds($secs)
