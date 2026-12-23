@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Claude</title>
+<style>
+  body { font: 15px "Segoe UI", sans-serif; background: #f5f3ee; margin: 24px; }
+  .card { border: 1px solid #ccc; border-radius: 12px; padding: 14px; margin-top: 18px; background: #fff; }
+  .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+  kbd { opacity: 0.5; }
+</style>
+<div id="chat"></div>
+<div class="row"><button>Copy</button><button>Retry</button></div>
+<main id="ask"></main>
+<div class="row"><button aria-label="Attach files">+</button><button>Send message</button></div>
+<script>
+  const { ipcRenderer } = require("electron");
+  for (let i = 0; i < 30; i++) {
+    const p = document.createElement("p");
+    p.innerHTML = `Message ${i}: run the tests and allow some time. <button>Copy</button>`;
+    document.querySelector("#chat").append(p);
+  }
+  const CARDS = {
+    run: ["<b>Claude</b> wants to run <b>a command</b>", "npm install &amp;&amp; npm test", ["Deny", "Always allow", "Allow once <kbd>Ctrl+⏎</kbd>"]],
+    commit: ["Commit changes to main?", "3 files changed: LoginForm.tsx, api.ts, README.md", ["Cancel", "Commit"]],
+  };
+  ipcRenderer.on("show", (_, name) => {
+    const box = document.querySelector("#ask");
+    box.innerHTML = "";
+    const c = CARDS[name];
+    if (!c) return;
+    box.innerHTML = `<div class="card"><div>${c[0]}</div><pre><code>${c[1]}</code></pre><div class="row">${c[2].map((b) => `<button>${b}</button>`).join("")}</div></div>`;
+    box.querySelectorAll("button").forEach((b) => {
+      b.onclick = () => {
+        ipcRenderer.send("answer", b.textContent.trim());
+        box.innerHTML = "";
+      };
+    });
+  });
+  const song = new URLSearchParams(location.search).get("song");
+  if (song) {
+    const a = new Audio("file:///" + song);
+    a.loop = true;
+    navigator.mediaSession.metadata = new MediaMetadata({ title: "Test Beat", artist: "Ash Checks" });
+    a.play();
+  }
+</script>

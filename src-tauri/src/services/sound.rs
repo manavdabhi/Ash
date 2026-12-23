@@ -71,6 +71,7 @@ fn follow(ctx: &AppCtx) {
         // Frames waiting for wireless headphones, which play a little later.
         let mut held: VecDeque<(Instant, SoundFrame)> = VecDeque::new();
         let mut checked = Instant::now();
+        let mut beats = 0;
         let mut delay = delay(ctx);
         while wanted() {
             std::thread::sleep(Duration::from_millis(15));
@@ -79,7 +80,10 @@ fn follow(ctx: &AppCtx) {
                 break;
             }
             let now = Instant::now();
-            analyzer.feed(samples.drain(..), |f| held.push_back((now + delay, f)));
+            analyzer.feed(samples.drain(..), |f| {
+                beats += (f.beat > 0) as u32;
+                held.push_back((now + delay, f));
+            });
             // Several at once (a hiccup): only the newest matters, but keep a beat.
             let mut send: Option<SoundFrame> = None;
             while held.front().is_some_and(|(at, _)| *at <= now) {
@@ -90,7 +94,8 @@ fn follow(ctx: &AppCtx) {
             if let Some(f) = send {
                 events::emit_overlay(&ctx.app, events::SOUND, f);
             }
-            if checked.elapsed() > Duration::from_secs(2) {
+            if checked.elapsed() > Duration::from_secs(5) {
+                log::debug!("sound: {} beats in {} ms", std::mem::take(&mut beats), checked.elapsed().as_millis());
                 checked = now;
                 delay = self::delay(ctx);
                 if default_id() != device {
