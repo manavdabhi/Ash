@@ -163,6 +163,32 @@ No special Windows permissions are needed for any of this. Ash never asks for ad
 
 ---
 
+## Light on the PC
+
+Ash is meant to sit there all day, on battery too.
+
+| On Windows, left alone | 0.2 | 0.3 |
+|---|---|---|
+| Wake-ups per second, pill showing | 752 | about 15 |
+| Wake-ups per second, tucked away | 445 | 0.1–0.8 |
+| CPU (of one core), pill showing | 0.5 % | 0.3–0.5 % |
+| CPU (of one core), tucked away | 0.9 % | 0–0.05 % |
+| Memory in RAM, pill showing | 72 MB | 19 MB |
+| Memory in RAM, tucked away | 73 MB | 16 MB |
+
+Measured by `scripts/measure.ps1` on GitHub's Windows machine (no real graphics card), `ash.exe` and its WebView2 processes together. Each wake-up pulls the processor out of its power-saving sleep, so on a laptop that number matters most. Memory is what stays in RAM after half a minute of rest; while you use Ash it's back to about 65 MB, and roughly 100 MB is reserved in total, as before.
+
+- **It sleeps when it can't be seen**: tucked away, behind a fullscreen app or game, on the lock screen, or with the display off. The whole UI is suspended; Windows shows the small light at the edge as a still picture. Hovering, F3, a message or Claude wakes it.
+- **It waits instead of asking.** The mouse, volume, media, files, battery and network are reported by Windows. Only the window title and fullscreen check still look, every 2 seconds, every 10 once you stop using the PC, and never while the screen is off.
+- **Left alone for 30 seconds**, it asks Windows for the efficient cores and gives memory back.
+- **Settings → System → Save power** leaves out what only looks nice (glances, nodding to music, the moving equaliser): on battery (the default, which includes battery saver and PCs with little memory), always, or never.
+
+To see it on your PC, let Ash rest for a minute, then run `powershell -ExecutionPolicy Bypass -File scripts\measure.ps1`. Task Manager works too: expand *Ash* under Processes.
+
+It can't be as small as a tool like TranslucentTB, which has no interface to draw. Ash draws its island with WebView2, the browser engine built into Windows, and most of its memory is that engine. The local model in *Ask* is separate: Ollama holds it in memory (about 3 GB) while you use it and for 3 minutes after.
+
+---
+
 ## Personality
 
 Ash reacts to you. Each reaction is just the eyes and the pill moving, and each one has a cooldown so it stays rare enough to be charming.

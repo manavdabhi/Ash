@@ -85,6 +85,7 @@ jobs:
           if (@($sizes | Where-Object { $_ -lt 100 }).Count -gt 1) { Write-Output '::error::Ash went in and out while hovering' }
           if (-not ($sizes | Where-Object { $_ -gt 150 })) { Write-Output '::error::Ash did not open on F3' }
           # Behind a fullscreen app: does it sleep, and come back?
+          Set-Content "$env:APPDATA/Ash/settings.json" "{$quiet}"
           $ash = Start-Process target/release/ash.exe -PassThru
           Start-Sleep -Seconds 12
           $before = (Get-Content $log).Count
