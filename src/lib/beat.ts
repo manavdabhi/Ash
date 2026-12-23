@@ -5,9 +5,11 @@
 // between beats nothing is drawn at all.
 
 import { useSyncExternalStore } from "react";
+import { isHidden } from "@/overlay/sight";
 import { useData } from "@/store/data";
+import { useUi } from "@/store/ui";
 
-export const BEAT_MS = 640;
+export const BEAT_MS = 720;
 
 const listeners = new Set<() => void>();
 let beat = 0;
@@ -38,9 +40,12 @@ export function useBeat(on: boolean): number {
   return useSyncExternalStore(on ? subscribe : idle, on ? current : zero);
 }
 
-/** Leave out decoration: saving power, or gentler motion was asked for. */
+/** Leave out decoration: saving power, out of sight, or gentler motion was asked for. */
 export function useCalm(): boolean {
-  return useData((s) => s.system.saving || !s.visible || (s.settings?.appearance.reduceMotion ?? false));
+  const tucked = useData((s) => s.settings?.general.tucked ?? false);
+  const hidden = useUi((s) => isHidden(s.mode, s.peek, tucked, !!s.slide));
+  const calm = useData((s) => s.system.saving || !s.visible || (s.settings?.appearance.reduceMotion ?? false));
+  return calm || hidden;
 }
 
 /** Heights (0–1) of the equaliser's bars on a beat: lively, but repeatable. */

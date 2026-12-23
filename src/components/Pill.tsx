@@ -172,7 +172,7 @@ export function Pill() {
 
   // ── what keeps moving at rest, on a shared beat
   const calm = useCalm();
-  const nod = playing && !calm && !hidden && mode !== "expanded" && (settings?.personality.vibeToMusic ?? true);
+  const nod = playing && !calm && mode !== "expanded" && (settings?.personality.vibeToMusic ?? true);
   const breathing = !!ring && claude === "working" && !calm;
   const beat = useBeat(nod || breathing);
 

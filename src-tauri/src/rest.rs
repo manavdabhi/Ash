@@ -152,7 +152,8 @@ fn converge(webview: tauri::webview::PlatformWebview) {
     } else {
         win::glint::hide();
     }
-    if want.window != have.window && hwnd != 0 {
+    let keep = std::env::var_os("ASH_KEEP_WINDOW").is_some() && want.present;
+    if want.window != have.window && hwnd != 0 && !keep {
         win::window::show_now(hwnd, want.window);
     }
     if want.awake {

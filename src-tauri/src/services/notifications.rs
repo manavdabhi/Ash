@@ -26,6 +26,7 @@ use ash_core::types::{Banner, BannerKind};
 use ash_core::wpn::{Cursor, RawToast, WpnStore};
 use parking_lot::Mutex;
 
+use crate::win::watch::FolderWatch;
 use crate::ctx::{self, AppCtx};
 use crate::{events, services, win};
 
@@ -134,7 +135,7 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Cmd>) {
         let path = win::shell::notification_store();
         let local_appdata = win::shell::local_appdata();
         let mut store: Option<WpnStore> = None;
-        let mut watcher: Option<notify::RecommendedWatcher> = None;
+        let mut watcher: Option<FolderWatch> = None;
         let mut cursor = Cursor::default();
         let mut retry_at = Instant::now();
         loop {
@@ -209,26 +210,18 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Cmd>) {
     });
 }
 
-fn watch(db: &Path, tx: Sender<Cmd>) -> Option<notify::RecommendedWatcher> {
-    use notify::{RecursiveMode, Watcher};
+fn watch(db: &Path, tx: Sender<Cmd>) -> Option<FolderWatch> {
     let dir = db.parent()?;
-    let mut w = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
-        if let Ok(ev) = res {
-            let ours = ev.paths.iter().any(|p| {
-                p.file_name().and_then(|f| f.to_str()).is_some_and(|f| f.to_ascii_lowercase().starts_with("wpndatabase"))
-            });
-            if ours {
-                let _ = tx.send(Cmd::Wake);
-            }
+    win::watch::folder(dir, win::watch::What::Writes, move |p| {
+        let ours = p.is_none_or(|p| {
+            p.file_name().and_then(|f| f.to_str()).is_some_and(|f| f.to_ascii_lowercase().starts_with("wpndatabase"))
+        });
+        if ours {
+            let _ = tx.send(Cmd::Wake);
         }
     })
-    .map_err(|e| log::warn!("notifications: watcher failed: {e}"))
-    .ok()?;
-    if let Err(e) = w.watch(dir, RecursiveMode::NonRecursive) {
-        log::warn!("notifications: cannot watch {}: {e}", dir.display());
-        return None;
-    }
-    Some(w)
+    .map_err(|e| log::warn!("notifications: cannot watch {}: {e}", dir.display()))
+    .ok()
 }
 
 fn display_name(ctx: &AppCtx, app: &mut AppId) {

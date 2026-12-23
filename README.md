@@ -109,11 +109,11 @@ The first build compiles the Rust side and takes a few minutes; after that it's 
 ```powershell
 cd C:\Ash
 npm run tauri build
-# → target\release\bundle\nsis\Ash_0.2.0_x64-setup.exe   (per-user install, no admin)
-# → target\release\bundle\msi\Ash_0.2.0_x64_en-US.msi
+# → target\release\bundle\nsis\Ash_0.3.0_x64-setup.exe   (per-user install, no admin)
+# → target\release\bundle\msi\Ash_0.3.0_x64_en-US.msi
 ```
 
-Every push also builds both installers on GitHub Actions: open the repo's **Actions** tab, pick the latest **build** run and download **ash-windows-installers**. Pushing a tag like `v0.2.0` creates a draft release with them attached.
+Every push also builds both installers on GitHub Actions: open the repo's **Actions** tab, pick the latest **build** run and download **ash-windows-installers**. Pushing a tag like `v0.3.0` creates a draft release with them attached.
 
 The installers aren't code-signed, so Windows SmartScreen will say "Windows protected your PC". Click **More info → Run anyway**.
 
@@ -313,14 +313,17 @@ crates/ash-core/     Everything that doesn't need Windows; unit-tested on any OS
   relay.rs           the messenger Claude Code starts (`ash.exe --claude-hook`)
   lyrics.rs  qr.rs   LRC parsing, QR codes
   notifications.rs   toast XML parsing, app recognition, codes/meetings/calls, inbox threads
+  rest.rs            when Ash may sleep, and what waits for it
   wpn.rs             read-only reader for Windows' notification store
   clipboard.rs  imaging.rs  ashley.rs  types.rs (IPC types → src/bindings/*.ts)
 src-tauri/src/
   lib.rs             startup: plugins, services, windows
   overlay.rs         the overlay window, DPI placement, click-through cursor watch
+  rest.rs            puts the UI to sleep when it can't be seen, turns down when left alone
   services/          one per feature: mood, activity, media, clipboard, shelf, system, volume, ask, bluetooth, claude, lyrics, phone, timer, reminders, notifications, ashley
   win/               Win32/WinRT wrappers: msgloop (event thread), foreground, smtc,
-                     clipboard, drop (OLE drop target), icons, power, network, resources, sound, shell
+                     clipboard, drop (OLE drop target), icons, power, network, resources, sound, shell,
+                     webview (sleep, efficient cores), glint (the tucked light)
   commands.rs  events.rs  hotkey.rs  tray.rs  settings_window.rs
 src/
   overlay/           controller (hover, banners, catch, hit area), dock (notch/float/tuck), live (what shows at rest), layout
@@ -331,9 +334,9 @@ src/
   lib/               typed backend bridge (+ demo backend for browser previews)
 ```
 
-**Event flow.** Windows events (foreground hook, 1 s tick, clipboard listener, power, display, lock) arrive on one hidden window's thread. SMTC and network changes come in as WinRT callbacks. Each service updates its state, writes to SQLite and emits a typed event. The React stores render it. The UI → Rust direction is a handful of typed commands.
+**Event flow.** Windows events (foreground hook, a slow tick, clipboard listener, power, display, lock) arrive on one hidden window's thread. SMTC and network changes come in as WinRT callbacks. Each service updates its state, writes to SQLite and emits a typed event. The React stores render it. The UI → Rust direction is a handful of typed commands.
 
-**Click-through.** The overlay is a fixed 960×560 transparent window, so it never resizes mid-animation. A cursor-watch thread polls the cursor (~120 Hz near the pill, ~16 Hz far away) and switches mouse capture on only inside the area the UI reports.
+**Click-through.** The overlay is a fixed 960×560 transparent window, so it never resizes mid-animation. A cursor-watch thread switches mouse capture on only inside the area the UI reports. It reads the cursor while the mouse moves (~120 Hz near the pill, ~16 Hz far away) and sleeps while it rests.
 
 **Motion.** The island's width, height, corner radius and position are springs that keep their momentum, so a change of mind mid-animation never jumps (`src/lib/springs.ts`). Content is laid out at its final size and revealed as the island grows, so text never reflows. There is one pair of eyes, and it flies to its place on each card.
 

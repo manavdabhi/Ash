@@ -28,7 +28,6 @@ chrono.workspace = true
 tiny_http = "0.12"
 ureq = { version = "3", default-features = false, features = ["native-tls"] }
 log.workspace = true
-notify = "8"
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 base64 = "0.22"
 parking_lot = "0.12"
@@ -51,6 +50,7 @@ windows = { version = "0.62", features = [
   "Win32_System_Com",
   "Win32_System_Com_StructuredStorage",
   "Win32_System_DataExchange",
+  "Win32_System_IO",
   "Win32_System_LibraryLoader",
   "Win32_System_Memory",
   "Win32_System_Ole",

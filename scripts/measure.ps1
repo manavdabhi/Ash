@@ -14,7 +14,9 @@ param(
   [int]$Seconds = 30,
   [string]$Shot,
   # Afterwards, call the island out: the mouse at its place, then F3. Pictures: <Shot>-hover, -again (asleep once more), -open.
-  [switch]$Poke
+  [switch]$Poke,
+  # Ask the UI what it shows, too (needs WebView2's debugging port, see wake-check.mjs).
+  [switch]$Ask
 )
 $ErrorActionPreference = 'Stop'
 
@@ -82,13 +84,15 @@ if ($Shot -and $Poke) {
 [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);
 [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
 '@
+  $check = Join-Path $PSScriptRoot 'wake-check.mjs'
   # Real input (absolute, 0-65535), in small steps like a hand would.
-  foreach ($y in 20000, 12000, 6000, 2500, 800, 0, 0) {
+  foreach ($y in 20000, 12000, 6000, 2500, 800, 0) {
     [Ash.Input]::mouse_event(0x8001, 32768, $y, 0, [UIntPtr]::Zero)
     Start-Sleep -Milliseconds 40
   }
   Start-Sleep -Milliseconds 1200
   Save-Screen ($Shot -replace '\.png$', '-hover.png')
+  if ($Ask) { node $check hover }
   [Ash.Input]::mouse_event(0x8001, 32768, 50000, 0, [UIntPtr]::Zero)
   Start-Sleep -Seconds 9
   Save-Screen ($Shot -replace '\.png$', '-again.png')
@@ -96,6 +100,7 @@ if ($Shot -and $Poke) {
   [Ash.Input]::keybd_event(0x72, 0, 2, [UIntPtr]::Zero)
   Start-Sleep -Milliseconds 1500
   Save-Screen ($Shot -replace '\.png$', '-open.png')
+  if ($Ask) { node $check open }
 }
 
 $sum = { param($k) [math]::Round(($rows | Measure-Object $k -Sum).Sum, 2) }

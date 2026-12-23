@@ -9,6 +9,8 @@ use serde_json::{json, Value};
 use crate::claude::ASK_SYSTEM;
 use crate::types::AskTurn;
 
+/// How long the model stays in memory (gigabytes of it) after the last question.
+const KEEP: &str = "3m";
 /// Room for a long pasted text plus the answer. Ollama silently drops the
 /// start of anything longer, so the text is cut to fit instead.
 const CONTEXT: u32 = 8192;
@@ -58,7 +60,7 @@ pub fn chat_body(model: &str, history: &[AskTurn], prompt: &str) -> Value {
         "model": model,
         "messages": messages,
         "stream": true,
-        "keep_alive": "10m",
+        "keep_alive": KEEP,
         "options": { "num_ctx": CONTEXT, "temperature": 0.4, "num_predict": 1500 },
     })
 }
@@ -131,7 +133,7 @@ impl Ollama {
 
     /// Load the model ahead of the question, so the answer starts sooner.
     pub fn warm(&self, model: &str) {
-        let _ = self.stream("/api/chat", &json!({ "model": model, "messages": [], "keep_alive": "10m", "options": { "num_ctx": CONTEXT } }), |_| true);
+        let _ = self.stream("/api/chat", &json!({ "model": model, "messages": [], "keep_alive": KEEP, "options": { "num_ctx": CONTEXT } }), |_| true);
     }
 
     pub fn pull(&self, model: &str, mut on_progress: impl FnMut(Option<u8>, &str)) -> Result<(), Problem> {
@@ -187,8 +189,19 @@ mod tests {
         std::thread::spawn(move || {
             for (status, body) in replies {
                 let (mut s, _) = l.accept().unwrap();
-                let mut buf = [0; 65536];
-                let _ = s.read(&mut buf);
+                // Read the whole request: hanging up on unread bytes resets the
+                // connection, and the reply may be lost with it.
+                let mut req = Vec::new();
+                let mut buf = [0; 4096];
+                while let Ok(n @ 1..) = s.read(&mut buf) {
+                    req.extend_from_slice(&buf[..n]);
+                    let text = String::from_utf8_lossy(&req).to_ascii_lowercase();
+                    let Some((head, _)) = text.split_once("\r\n\r\n") else { continue };
+                    let len = head.lines().find_map(|l| l.strip_prefix("content-length:")?.trim().parse().ok()).unwrap_or(0);
+                    if req.len() >= head.len() + 4 + len {
+                        break;
+                    }
+                }
                 let _ = write!(s, "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
             }
         });

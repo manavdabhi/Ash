@@ -284,36 +284,24 @@ fn is_candidate(path: &Path) -> bool {
 }
 
 fn start_downloads_watch(ctx: Arc<AppCtx>) {
-    use notify::{EventKind, RecursiveMode, Watcher};
     let Some(dir) = win::folders::downloads() else {
         log::warn!("no Downloads folder found");
         return;
     };
     ctx::spawn("downloads", move || {
         let (tx, rx) = mpsc::channel::<PathBuf>();
-        let mut watcher = match notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
-            if let Ok(ev) = res {
-                let interesting = matches!(
-                    ev.kind,
-                    EventKind::Create(_) | EventKind::Modify(notify::event::ModifyKind::Name(_))
-                );
-                if interesting {
-                    for p in ev.paths {
-                        let _ = tx.send(p);
-                    }
-                }
+        let watcher = win::watch::folder(&dir, win::watch::What::Names, move |p| {
+            if let Some(p) = p {
+                let _ = tx.send(p);
             }
-        }) {
+        });
+        let _watcher = match watcher {
             Ok(w) => w,
             Err(e) => {
-                log::warn!("downloads watcher failed: {e}");
+                log::warn!("cannot watch {}: {e}", dir.display());
                 return;
             }
         };
-        if let Err(e) = watcher.watch(&dir, RecursiveMode::NonRecursive) {
-            log::warn!("cannot watch {}: {e}", dir.display());
-            return;
-        }
         log::info!("watching {}", dir.display());
         let mut announced: HashMap<PathBuf, Instant> = HashMap::new();
         let mut pending: HashMap<PathBuf, (u64, u8, Instant)> = HashMap::new();

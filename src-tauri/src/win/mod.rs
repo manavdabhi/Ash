@@ -16,6 +16,7 @@ pub mod shell;
 pub mod smtc;
 pub mod sound;
 pub mod volume;
+pub mod watch;
 pub mod webview;
 pub mod window;
 

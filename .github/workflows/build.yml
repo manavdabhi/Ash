@@ -73,6 +73,10 @@ jobs:
           $quiet = '"personality":{"greet":false}'
           ./scripts/measure.ps1 -Exe target/release/ash.exe -Name resting -Settings "{$quiet}" -Shot "$pwd/shots/resting.png" -Poke
           ./scripts/measure.ps1 -Exe target/release/ash.exe -Name tucked -Settings "{$quiet,`"general`":{`"tucked`":true}}" -Shot "$pwd/shots/tucked.png" -Poke
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
+          ./scripts/measure.ps1 -Exe target/release/ash.exe -Name check -Warmup 14 -Seconds 2 -Ask -Settings "{$quiet,`"general`":{`"tucked`":true}}" -Shot "$pwd/shots/check.png" -Poke
+          $env:ASH_KEEP_WINDOW = '1'
+          ./scripts/measure.ps1 -Exe target/release/ash.exe -Name check-keep -Warmup 14 -Seconds 2 -Ask -Settings "{$quiet,`"general`":{`"tucked`":true}}" -Shot "$pwd/shots/keep.png" -Poke
           "exe: {0:n1} MB" -f ((Get-Item target/release/ash.exe).Length / 1MB)
           Get-Content "$env:APPDATA/Ash/logs/ash.log" -Tail 60
       - uses: actions/upload-artifact@v4
