@@ -8,7 +8,7 @@ import type { DropEvent } from "@/bindings/DropEvent";
 import { reactions, type ReactionName } from "@/components/eyes/reactions";
 import type { EyesEngine } from "@/components/eyes/engine";
 import { EV, isTauri, on } from "@/lib/backend";
-import { mixHex, parseHex } from "@/lib/format";
+import { mixHex, parseHex, fmtDate } from "@/lib/format";
 import { unwatched } from "@/overlay/sight";
 import { useData } from "@/store/data";
 import { makeBanner } from "@/overlay/banners";
@@ -300,7 +300,7 @@ function maybeGreet() {
     /* private mode: greet anyway */
   }
   const now = Date.now();
-  const date = new Date(now).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  const date = fmtDate(new Date(now), { weekday: "short", day: "numeric", month: "short" });
   localBanner(
     makeBanner({
       key: "greeting",

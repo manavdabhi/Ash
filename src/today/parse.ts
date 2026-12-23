@@ -10,6 +10,7 @@
 // A date without a time becomes a countdown; anything with a time (or "in N
 // minutes/hours") becomes a reminder.
 
+import { fmtDate } from "@/lib/format";
 import type { Repeat } from "@/bindings/Repeat";
 
 export type ParseResult =
@@ -36,14 +37,14 @@ const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDat
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
 function fmtTime(d: Date) {
-  return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return fmtDate(d, { hour: "numeric", minute: "2-digit" });
 }
 
 function fmtDay(d: Date, now: Date) {
   const diff = Math.round((startOfDay(d).getTime() - startOfDay(now).getTime()) / 86_400_000);
   if (diff === 0) return "Today";
   if (diff === 1) return "Tomorrow";
-  return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  return fmtDate(d, { weekday: "short", day: "numeric", month: "short" });
 }
 
 /** "in 13 days", "tomorrow", "today" */
@@ -191,7 +192,7 @@ export function parseReminder(input: string, now = new Date()): ParseResult {
   }
   if (date) {
     const rep = repeat === "yearly" ? " · every year" : "";
-    const label = date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: date.getFullYear() !== now.getFullYear() ? "numeric" : undefined });
+    const label = fmtDate(date, { day: "numeric", month: "short", year: date.getFullYear() !== now.getFullYear() ? "numeric" : undefined });
     return {
       ok: true,
       kind: "countdown",

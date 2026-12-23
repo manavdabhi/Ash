@@ -7,7 +7,7 @@ import { useEffect, type ReactNode } from "react";
 import type { HomeLook } from "@/bindings/HomeLook";
 import type { Reminder } from "@/bindings/Reminder";
 import { api } from "@/lib/backend";
-import { duration, mixHex, rgba, timeOfDay } from "@/lib/format";
+import { duration, mixHex, rgba, timeOfDay, fmtDate } from "@/lib/format";
 import { touch } from "@/lib/springs";
 import { patchSettings, showModule } from "@/overlay/controller";
 import { useData } from "@/store/data";
@@ -108,7 +108,7 @@ function ClockLook() {
           ? { id: "calendar", icon: <Bell size={14} />, title: next.title, sub: nextWhen(next, now) }
           : { id: "focus", icon: <Timer size={14} />, title: "Focus", sub: focus.small === "Focus" ? "Scroll on the pill to start" : focus.small },
   ];
-  const [time, ap] = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).split(" ");
+  const [time, ap] = fmtDate(d, { hour: "numeric", minute: "2-digit" }, "en-US").split(" ");
   return (
     <div className="hclock">
       <div className="hclock__left">
@@ -124,7 +124,7 @@ function ClockLook() {
           ))}
           <small>{ap}</small>
         </div>
-        <b>{d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</b>
+        <b>{fmtDate(d, { weekday: "long", day: "numeric", month: "long" }, "en-GB")}</b>
         <span className="muted small">{next ? `${next.title} · ${nextWhen(next, now)}` : "Nothing coming up"}</span>
       </div>
       <span className="miniface">

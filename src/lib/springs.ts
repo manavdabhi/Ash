@@ -45,7 +45,7 @@ interface EnterOpts {
   y?: number;
   /** Starting scale (1 = none). */
   scale?: number;
-  /** Starting blur in px. */
+  /** Starting blur in px. 0 for big things: blurring a whole card costs frames. */
   blur?: number;
 }
 
@@ -64,22 +64,23 @@ export function blurIn(reduce: boolean, o: EnterOpts = {}) {
     };
   }
   const blur = o.blur ?? 6;
+  const soft = (px: number) => (blur ? { filter: `blur(${px}px)` } : {});
   return {
-    initial: { opacity: 0, x: o.x ?? 0, y: o.y ?? 0, scale: o.scale ?? 0.97, filter: `blur(${blur}px)` },
+    initial: { opacity: 0, x: o.x ?? 0, y: o.y ?? 0, scale: o.scale ?? 0.97, ...soft(blur) },
     animate: {
       opacity: 1,
       x: 0,
       y: 0,
       scale: 1,
-      filter: "blur(0px)",
+      ...soft(0),
       transition: {
         default: { ...fadeIn, delay },
         x: { ...content, delay },
         y: { ...content, delay },
         scale: { ...content, delay },
       },
-      transitionEnd: { filter: "none" },
+      ...(blur ? { transitionEnd: { filter: "none" } } : {}),
     },
-    exit: { opacity: 0, scale: 0.985, filter: `blur(${Math.round(blur * 0.6)}px)`, transition: fadeOut },
+    exit: { opacity: 0, scale: 0.985, ...soft(Math.round(blur * 0.6)), transition: fadeOut },
   };
 }

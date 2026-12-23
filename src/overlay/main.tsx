@@ -1,6 +1,7 @@
 import { MotionConfig } from "motion/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { Warmup } from "@/components/card/Warmup";
 import { Pill } from "@/components/Pill";
 import { useData } from "@/store/data";
 import "@/styles/tokens.css";
@@ -13,6 +14,7 @@ function OverlayApp() {
   return (
     <MotionConfig reducedMotion={reduce ? "always" : "never"}>
       <Pill />
+      <Warmup />
     </MotionConfig>
   );
 }

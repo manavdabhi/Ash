@@ -5,7 +5,7 @@ import type { Box } from "./box";
 import { MessageCircle } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
-import { duration } from "@/lib/format";
+import { duration, fmtDate } from "@/lib/format";
 import { blurIn } from "@/lib/springs";
 import { useData } from "@/store/data";
 import { useUi } from "@/store/ui";
@@ -21,8 +21,8 @@ function Clock() {
     const t = window.setInterval(() => setNow(new Date()), 15_000);
     return () => window.clearInterval(t);
   }, []);
-  const time = now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  const date = now.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  const time = fmtDate(now, { hour: "numeric", minute: "2-digit" });
+  const date = fmtDate(now, { weekday: "short", day: "numeric", month: "short" });
   return (
     <>
       <span className="line__main">{time}</span>

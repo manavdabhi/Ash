@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useState } from "react";
 import type { Reminder } from "@/bindings/Reminder";
 import { api } from "@/lib/backend";
-import { timeOfDay } from "@/lib/format";
+import { timeOfDay, fmtDate } from "@/lib/format";
 import { touch } from "@/lib/springs";
 import { useData } from "@/store/data";
 import { addDays, monthGrid, on, sameDay, startOfDay } from "@/today/calendar";
@@ -21,7 +21,7 @@ function Add({ day }: { day: Date }) {
     let p = parseReminder(text);
     // On another day, "dentist at 4pm" means that day.
     if (!sameDay(day, new Date()) && !/\b(on|tomorrow|today|in|every|next)\b/i.test(text)) {
-      const q = parseReminder(`${text} on ${day.getDate()} ${day.toLocaleDateString("en-GB", { month: "short" })}`);
+      const q = parseReminder(`${text} on ${day.getDate()} ${fmtDate(day, { month: "short" }, "en-GB")}`);
       if (q.ok) p = q;
     }
     if (!p.ok) {
@@ -95,8 +95,8 @@ export function CalendarCard() {
         <div className="cal__big">
           <strong>{day.getDate()}</strong>
           <span>
-            <b>{day.toLocaleDateString("en-GB", { weekday: "long" })}</b>
-            <small>{day.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</small>
+            <b>{fmtDate(day, { weekday: "long" }, "en-GB")}</b>
+            <small>{fmtDate(day, { month: "long", year: "numeric" }, "en-GB")}</small>
           </span>
         </div>
         {next ? (
@@ -115,12 +115,12 @@ export function CalendarCard() {
             <ChevronLeft size={15} />
           </button>
           {month ? (
-            <b className="cal__month">{day.toLocaleDateString("en-GB", { month: "long" })}</b>
+            <b className="cal__month">{fmtDate(day, { month: "long" }, "en-GB")}</b>
           ) : (
             <div className="cal__week">
               {week.map((d) => (
                 <button key={+d} className={`${sameDay(d, day) ? "is-on" : ""}${sameDay(d, today) ? " is-today" : ""}`} onClick={() => setDay(d)}>
-                  <small>{d.toLocaleDateString("en-GB", { weekday: "narrow" })}</small>
+                  <small>{fmtDate(d, { weekday: "narrow" }, "en-GB")}</small>
                   {sameDay(d, day) ? <motion.span layoutId="cal-on" transition={{ type: "spring", stiffness: 500, damping: 34 }} /> : null}
                   <b>{d.getDate()}</b>
                   {items.some((r) => on(r, d)) ? <i /> : null}

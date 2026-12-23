@@ -1,6 +1,6 @@
 // The open card: tabs on top, the card's own content below. Swipe or
 // shift-scroll sideways, use ← → or 1–9, or click a tab to switch: the old
-// card blurs out, the island resizes, the new one blurs in.
+// card fades out, the island resizes, the new one fades in.
 
 import { AnimatePresence, motion } from "motion/react";
 import { useRef, type WheelEvent } from "react";
@@ -42,16 +42,14 @@ const VIEWS: Record<ModuleId, () => React.ReactElement | null> = {
 };
 
 const through = {
-  enter: (dir: number) => ({ opacity: 0, x: dir * 18, scale: 0.97, filter: "blur(7px)" }),
+  enter: (dir: number) => ({ opacity: 0, x: dir * 18, scale: 0.97 }),
   center: {
     opacity: 1,
     x: 0,
     scale: 1,
-    filter: "blur(0px)",
     transition: { default: fadeIn, x: content, scale: content },
-    transitionEnd: { filter: "none" },
   },
-  exit: (dir: number) => ({ opacity: 0, x: dir * -12, scale: 0.98, filter: "blur(5px)", transition: fadeOut }),
+  exit: (dir: number) => ({ opacity: 0, x: dir * -12, scale: 0.98, transition: fadeOut }),
 };
 
 const fadeOnly = {
@@ -84,7 +82,7 @@ export function ExpandedCard({ box }: { box: Box }) {
   };
 
   return (
-    <motion.div className="in card" style={box} {...blurIn(reduce, { delay: 0.03, scale: 0.95, blur: 8 })} onClick={(e) => e.stopPropagation()} onWheel={onWheel}>
+    <motion.div className="in card" style={box} {...blurIn(reduce, { delay: 0.03, scale: 0.95, blur: 0 })} onClick={(e) => e.stopPropagation()} onWheel={onWheel}>
       <Tabs />
       <div className="card__body">
         <AnimatePresence custom={direction} initial={false} mode="wait">
