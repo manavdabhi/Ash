@@ -232,4 +232,22 @@ mod tests {
         let (loud, quiet) = (range(1.0), range(0.08));
         assert!(loud > 60 && quiet > 60, "{loud} {quiet}");
     }
+
+    /// The song `scripts/try.ps1` plays on real Windows: a kick twice a second.
+    #[test]
+    fn hears_the_try_out_song() {
+        use std::f32::consts::TAU;
+        for rate in [44_100u32, 48_000] {
+            for gain in [1.0, 0.1, 0.02] {
+                let mut a = Analyzer::new(rate);
+                let song = (0..rate * 6).map(|i| {
+                    let s = (i % (rate / 2)) as f32 / rate as f32;
+                    gain * (0.7 * (TAU * 60.0 * s).sin() * (-14.0 * s).exp() + 0.05 * (TAU * 440.0 * s).sin())
+                });
+                let mut beats = 0;
+                a.feed(song, |f| beats += (f.beat > 0) as u32);
+                assert!((10..=13).contains(&beats), "{beats} beats at {rate} Hz, gain {gain}");
+            }
+        }
+    }
 }

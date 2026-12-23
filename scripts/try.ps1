@@ -144,13 +144,39 @@ Check 'no questions made up from an ordinary chat' ($seen -eq 0)
 $a = (Get-Process ash).TotalProcessorTime.TotalMilliseconds; Start-Sleep -Seconds 10
 "      watching costs ash.exe $([math]::Round(((Get-Process ash).TotalProcessorTime.TotalMilliseconds - $a) / 100, 2)) % of one core"
 
+# How loud the speakers are, from Windows' own meter.
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Enumerator { }
+[ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IEnumerator { int EnumAudioEndpoints(int a, int b, out IntPtr c); int GetDefaultAudioEndpoint(int flow, int role, out IDevice d); }
+[ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IDevice { int Activate(ref Guid iid, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
+[ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IMeter { int GetPeakValue(out float v); }
+[ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IVolume { int A(IntPtr p); int B(IntPtr p); int C(out int n); int D(float v, ref Guid g); int E(float v, ref Guid g); int F(out float v); int GetScalar(out float v); int H(int c, float v, ref Guid g); int I(int c, float v, ref Guid g); int J(int c, out float v); int K(int c, out float v); int SetMute([MarshalAs(UnmanagedType.Bool)] bool m, ref Guid g); int GetMute([MarshalAs(UnmanagedType.Bool)] out bool m); }
+public static class Speakers {
+  static object Get(string iid) { IDevice d; ((IEnumerator)new Enumerator()).GetDefaultAudioEndpoint(0, 1, out d); var g = new Guid(iid); object o; d.Activate(ref g, 23, IntPtr.Zero, out o); return o; }
+  public static float Loudest(int ms) { var m = (IMeter)Get("C02216F6-8C67-4B5B-9D00-D008E73E0064"); float top = 0, v; for (int t = 0; t < ms; t += 20) { m.GetPeakValue(out v); if (v > top) top = v; System.Threading.Thread.Sleep(20); } return top; }
+  public static string Volume() { var a = (IVolume)Get("5CDF2C82-841E-4546-9722-0CF74078229A"); float v; bool m; a.GetScalar(out v); a.GetMute(out m); return (int)(v * 100) + " %" + (m ? ", muted" : ""); }
+}
+'@
+function Beats($from) { @(LogSince $from | ForEach-Object { if ($_ -match 'sound: (\d+) beats in (\d+) ms') { [int]([int]$Matches[1] / [int]$Matches[2] * 60000) } }) }
+
 '── the music'
+try { "      volume $([Speakers]::Volume()), loudest in 2 s: $([math]::Round([Speakers]::Loudest(2000), 3))" } catch { "      cannot read the speakers: $_" }
 Start-Sleep -Seconds 6
 Shot 'music'
 $sound = LogSince 0 | Where-Object { $_ -match 'sound:|media: \w+ing|media: Win' } | Select-Object -Last 12
 $sound
-$beats = @($sound | ForEach-Object { if ($_ -match 'sound: (\d+) beats in (\d+) ms') { [int]$Matches[1] / [int]$Matches[2] * 60000 } })
-"      beats a minute heard: $(($beats | ForEach-Object { [int]$_ }) -join ', ') (the song has 120)"
+$beats = Beats 0
+"      beats a minute heard: $($beats -join ', ') (the song has 120)"
+if (-not ($beats | Where-Object { $_ })) {
+  # Is it the app that's silent, or Ash that's deaf? Play the song from here too.
+  $from = LogCount
+  $player = New-Object System.Media.SoundPlayer $song; $player.PlayLooping(); Start-Sleep -Seconds 3
+  try { "      played from here, loudest in 2 s: $([math]::Round([Speakers]::Loudest(2000), 3))" } catch { "      cannot read the speakers: $_" }
+  Start-Sleep -Seconds 12; $player.Stop()
+  $beats = Beats $from
+  "      beats a minute heard: $($beats -join ', ')"
+}
 if (Get-CimInstance Win32_SoundDevice) { Check 'the beat is heard' (@($beats | Where-Object { $_ -gt 100 -and $_ -lt 140 }).Count -gt 0) } else { '      (no sound device here)' }
 
 # Players come and go: every time the bars must notice.

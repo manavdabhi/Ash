@@ -83,6 +83,23 @@ unsafe extern "system" fn collect(h: HWND, out: LPARAM) -> BOOL {
     true.into()
 }
 
+struct Pages {
+    pid: u32,
+    found: Vec<isize>,
+}
+
+unsafe extern "system" fn collect_own(h: HWND, out: LPARAM) -> BOOL {
+    unsafe {
+        let pages = &mut *(out.0 as *mut Pages);
+        let mut pid = 0;
+        GetWindowThreadProcessId(h, Some(&mut pid));
+        if pid == pages.pid {
+            let _ = EnumChildWindows(Some(h), Some(collect_pages), LPARAM(&mut pages.found as *mut _ as isize));
+        }
+    }
+    true.into()
+}
+
 /// The windows inside a window that hold a page.
 unsafe extern "system" fn collect_pages(h: HWND, out: LPARAM) -> BOOL {
     unsafe {
@@ -234,8 +251,13 @@ impl Reader {
             if GetForegroundWindow() == h || IsHungAppWindow(h).as_bool() {
                 return;
             }
-            let mut inner: Vec<isize> = Vec::new();
-            let _ = EnumChildWindows(Some(h), Some(collect_pages), LPARAM(&mut inner as *mut _ as isize));
+            // A hidden page isn't inside its window any more: it waits in an
+            // invisible one of the same program.
+            let mut pages = Pages { pid: 0, found: Vec::new() };
+            GetWindowThreadProcessId(h, Some(&mut pages.pid));
+            let _ = EnumWindows(Some(collect_own), LPARAM(&mut pages as *mut _ as isize));
+            let inner = pages.found;
+            log::debug!("apps: {} pages to bring up to date", inner.len());
             for page in inner.iter().take(8) {
                 let mut found: *mut c_void = std::ptr::null_mut();
                 let page = HWND(*page as *mut c_void);
