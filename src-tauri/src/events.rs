@@ -23,6 +23,8 @@ pub const ASK: &str = "ash://ask";
 pub const MODEL: &str = "ash://model";
 pub const BLUETOOTH: &str = "ash://bluetooth";
 pub const VOLUME: &str = "ash://volume";
+/// The music, 50 times a second while it shows.
+pub const SOUND: &str = "ash://sound";
 pub const PHONE: &str = "ash://phone";
 pub const LYRICS: &str = "ash://lyrics";
 pub const CLIPBOARD: &str = "ash://clipboard";

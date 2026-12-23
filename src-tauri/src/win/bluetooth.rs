@@ -16,12 +16,13 @@ use windows::Devices::Enumeration::{DeviceInformation, DeviceInformationUpdate, 
 use windows::Foundation::TypedEventHandler;
 use windows::Networking::Sockets::StreamSocket;
 use windows::Storage::Streams::{DataReader, InputStreamOptions};
+use windows::Win32::Devices::Bluetooth::{BluetoothFindFirstRadio, BluetoothFindRadioClose, BLUETOOTH_FIND_RADIO_PARAMS};
 use windows::Win32::Devices::DeviceAndDriverInstallation::{
     CM_Get_DevNode_PropertyW, CM_Get_Device_ID_ListW, CM_Get_Device_ID_List_SizeW, CM_Locate_DevNodeW, CM_GETIDLIST_FILTER_ENUMERATOR,
     CM_GETIDLIST_FILTER_PRESENT, CM_LOCATE_DEVNODE_NORMAL, CR_SUCCESS,
 };
 use windows::Win32::Devices::Properties::{DEVPROPTYPE, DEVPROP_TYPE_BYTE};
-use windows::Win32::Foundation::{DEVPROPKEY, PROPERTYKEY};
+use windows::Win32::Foundation::{CloseHandle, DEVPROPKEY, HANDLE, PROPERTYKEY};
 use windows::Win32::Media::Audio::{
     eAll, eMultimedia, eRender, IDeviceTopology, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, DEVICE_STATE, DEVICE_STATE_ACTIVE,
     DEVICE_STATE_NOTPRESENT, DEVICE_STATE_UNPLUGGED,
@@ -32,6 +33,7 @@ use windows::Win32::Media::KernelStreaming::{
 };
 use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_ALL, STGM_READ};
 use windows::Win32::System::Variant::VT_CLSID;
+use windows::Win32::System::IO::DeviceIoControl;
 
 use super::{pcwstr, wide};
 
@@ -365,4 +367,45 @@ pub fn connect(address: &str, on: bool) -> bool {
         }
     }
     done
+}
+
+/// Hang up on a device entirely, whatever services are still open: the radio
+/// itself ends the link. Works for anything that isn't Bluetooth LE.
+pub fn hang_up(address: &str) -> bool {
+    /// CTL_CODE(FILE_DEVICE_BLUETOOTH, 3, METHOD_BUFFERED, FILE_ANY_ACCESS)
+    const IOCTL_BTH_DISCONNECT_DEVICE: u32 = 0x0041_000C;
+    let Ok(address) = u64::from_str_radix(address, 16) else { return false };
+    let params = BLUETOOTH_FIND_RADIO_PARAMS { dwSize: std::mem::size_of::<BLUETOOTH_FIND_RADIO_PARAMS>() as u32 };
+    let mut radio = HANDLE::default();
+    unsafe {
+        let find = match BluetoothFindFirstRadio(&params, &mut radio) {
+            Ok(f) => f,
+            Err(e) => {
+                log::info!("bluetooth: no radio to hang up with: {e}");
+                return false;
+            }
+        };
+        let mut returned = 0;
+        let r = DeviceIoControl(
+            radio,
+            IOCTL_BTH_DISCONNECT_DEVICE,
+            Some(&address as *const u64 as *const _),
+            std::mem::size_of::<u64>() as u32,
+            None,
+            0,
+            Some(&mut returned),
+            None,
+        );
+        let _ = CloseHandle(radio);
+        let _ = BluetoothFindRadioClose(find);
+        if let Err(e) = &r {
+            log::info!("bluetooth: hanging up refused: {e}");
+        }
+        r.is_ok()
+    }
+}
+
+/// Is this classic device's link up right now?
+pub fn is_connected(d: &BluetoothDevice) -> bool {
+    d.ConnectionStatus().is_ok_and(|s| s == BluetoothConnectionStatus::Connected)
 }

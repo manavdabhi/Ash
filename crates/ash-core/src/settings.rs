@@ -21,6 +21,7 @@ pub struct Settings {
     pub activity: ActivitySettings,
     pub clipboard: ClipboardSettings,
     pub claude: ClaudeSettings,
+    pub apps: AppsSettings,
     pub ask: AskSettings,
     pub media: MediaSettings,
     pub bluetooth: BluetoothSettings,
@@ -240,13 +241,33 @@ impl Default for BluetoothSettings {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct MediaSettings {
-    /// Look lyrics up on lrclib.net. Off until you turn it on: it's the only
-    /// thing Ash itself ever sends to the internet (song title and artist).
-    pub online_lyrics: bool,
+    /// Look lyrics up on lrclib.net while the Music card is open. It's the
+    /// only thing Ash itself sends to the internet (song title and artist).
+    pub find_lyrics: bool,
+    /// Wireless headphones play this much later (ms); the bars wait for them.
+    pub wireless_delay: u16,
+}
+
+impl Default for MediaSettings {
+    fn default() -> Self {
+        Self { find_lyrics: true, wireless_delay: 180 }
+    }
+}
+
+/// The AI apps Ash watches for "Allow?" questions. Off until you connect one:
+/// it means reading the buttons and the question in that app's window.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct AppsSettings {
+    pub claude: bool,
+    pub chatgpt: bool,
+    pub gemini: bool,
+    pub antigravity: bool,
 }
 
 /// How the island sits on the screen.
@@ -278,7 +299,7 @@ pub enum HomeLook {
 #[serde(rename_all = "lowercase")]
 #[ts(export)]
 pub enum Efficiency {
-    /// On battery, in battery saver and on small PCs.
+    /// In battery saver and on small PCs.
     #[default]
     Auto,
     Always,
@@ -504,6 +525,7 @@ impl Settings {
         if a.port < 1024 {
             a.port = AskSettings::default().port;
         }
+        self.media.wireless_delay = self.media.wireless_delay.min(600);
         self.focus.default_minutes = self.focus.default_minutes.clamp(5, 180);
         self.reminders.countdown_hour = self.reminders.countdown_hour.min(23);
         let p = &mut self.personality;
@@ -545,7 +567,7 @@ mod tests {
         assert_eq!(s.general.hotkey, "F4");
         assert!(s.general.autostart);
         assert_eq!(s.general.dock, DockStyle::Floating);
-        assert!(!s.media.online_lyrics, "nothing goes online unless asked");
+        assert_eq!(s.apps, AppsSettings::default(), "no app is watched unless you connect it");
         // Settings saved by older versions (with prayer times) still load.
         let old: Settings = serde_json::from_str(r#"{"salah":{"city":"X"},"general":{"dock":"notch"}}"#).unwrap();
         assert_eq!(old.general.dock, DockStyle::Notch);

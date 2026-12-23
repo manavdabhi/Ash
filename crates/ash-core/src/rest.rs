@@ -44,7 +44,7 @@ pub enum Delivery {
 /// These call a tucked island out of its sleep.
 const WAKES: &[&str] = &["banner", "claude", "inbox", "toggle", "settings", "drop", "cursor"];
 /// Worthless later.
-const TRANSIENT: &[&str] = &["drop", "cursor", "resources"];
+const TRANSIENT: &[&str] = &["drop", "cursor", "resources", "sound"];
 /// Each one counts; of the others only the newest is kept.
 const EACH: &[&str] = &["banner", "ask", "toggle"];
 const MAX_HELD: usize = 60;
@@ -172,13 +172,13 @@ fn max_age(banner: &Value) -> i64 {
 }
 
 /// Should Ash hold back on decoration? (`ram_bytes` 0 = unknown.)
-pub fn save_power(mode: crate::settings::Efficiency, on_battery: bool, saver: bool, cores: usize, ram_bytes: u64) -> bool {
+pub fn save_power(mode: crate::settings::Efficiency, saver: bool, cores: usize, ram_bytes: u64) -> bool {
     use crate::settings::Efficiency::*;
     match mode {
         Always => true,
         Off => false,
         // 4.5 GB: "4 GB" machines report a little less, 8 GB ones much more.
-        Auto => on_battery || saver || cores <= 2 || (ram_bytes > 0 && ram_bytes < 4_500_000_000),
+        Auto => saver || cores <= 2 || (ram_bytes > 0 && ram_bytes < 4_500_000_000),
     }
 }
 
@@ -276,14 +276,13 @@ mod tests {
     }
 
     #[test]
-    fn saves_power_on_battery_and_small_machines() {
+    fn saves_power_in_battery_saver_and_on_small_machines() {
         const GB: u64 = 1 << 30;
-        assert!(!save_power(Efficiency::Auto, false, false, 12, 16 * GB));
-        assert!(save_power(Efficiency::Auto, true, false, 12, 16 * GB));
-        assert!(save_power(Efficiency::Auto, false, true, 12, 16 * GB));
-        assert!(save_power(Efficiency::Auto, false, false, 2, 8 * GB));
-        assert!(save_power(Efficiency::Auto, false, false, 4, 4 * GB));
-        assert!(save_power(Efficiency::Always, false, false, 12, 16 * GB));
-        assert!(!save_power(Efficiency::Off, true, true, 2, 4 * GB));
+        assert!(!save_power(Efficiency::Auto, false, 12, 16 * GB));
+        assert!(save_power(Efficiency::Auto, true, 12, 16 * GB));
+        assert!(save_power(Efficiency::Auto, false, 2, 8 * GB));
+        assert!(save_power(Efficiency::Auto, false, 4, 4 * GB));
+        assert!(save_power(Efficiency::Always, false, 12, 16 * GB));
+        assert!(!save_power(Efficiency::Off, true, 2, 4 * GB));
     }
 }

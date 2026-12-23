@@ -5,4 +5,8 @@ export type Lyrics = {
 /**
  * The song these belong to: `title\u{1}artist`.
  */
-key: string, lines: Array<LyricLine>, searching: boolean, };
+key: string, lines: Array<LyricLine>, 
+/**
+ * The lines carry times. Otherwise it's plain text to read along.
+ */
+synced: boolean, searching: boolean, };

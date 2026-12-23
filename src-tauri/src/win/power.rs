@@ -22,11 +22,8 @@ pub fn battery() -> Option<BatteryState> {
     })
 }
 
-/// (running on battery, battery saver on)
-pub fn source() -> (bool, bool) {
+/// Is Windows' battery saver on?
+pub fn saver() -> bool {
     let mut s = SYSTEM_POWER_STATUS::default();
-    if unsafe { GetSystemPowerStatus(&mut s) }.is_err() {
-        return (false, false);
-    }
-    (s.ACLineStatus == 0, s.SystemStatusFlag == 1)
+    unsafe { GetSystemPowerStatus(&mut s) }.is_ok() && s.SystemStatusFlag == 1
 }

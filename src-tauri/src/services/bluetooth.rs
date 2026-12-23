@@ -25,8 +25,8 @@ pub enum Msg {
     /// An AirPods broadcast and its signal strength.
     Apple(i16, Report),
     Connect { address: String, on: bool },
-    /// The attempt is over, whatever came of it.
-    Settled { address: String },
+    /// The attempt is over. `linked`: is the device's link up?
+    Settled { address: String, on: bool, linked: bool },
     Refresh,
     SettingsChanged,
 }
@@ -76,9 +76,15 @@ struct Entry {
     drain: Drain,
     low: LowWatch,
     left_at: Option<Instant>,
+    /// You disconnected it: leave it alone (no data channel, no "connected"
+    /// for a low-energy link that lingers) until its sound comes back.
+    released: bool,
 }
 
 impl Entry {
+    fn is_linked(&self) -> bool {
+        self.radios.iter().any(|r| r.connected && !(self.released && matches!(r.handle, Handle::Le(_))))
+    }
     fn classic(&self) -> Option<&BluetoothDevice> {
         self.radios.iter().find_map(|r| match &r.handle {
             Handle::Classic(d) => Some(d),
@@ -102,6 +108,38 @@ struct State {
     /// Devices found right after the start were already there: no news.
     news_from: Instant,
     pushed: Vec<BtDevice>,
+}
+
+/// True as soon as `done` is; false when time runs out.
+fn wait_until(most: Duration, done: impl Fn() -> bool) -> bool {
+    let end = Instant::now() + most;
+    while !done() {
+        if Instant::now() >= end {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(150));
+    }
+    true
+}
+
+/// First politely (music and calls, as Windows' own button does), then the
+/// whole link. Some earbuds call back at once, so look again and repeat.
+fn disconnect(address: &str, up: impl Fn() -> bool) {
+    win::connect(address, false);
+    if !wait_until(Duration::from_millis(1200), || !up()) {
+        win::hang_up(address);
+        wait_until(Duration::from_secs(2), || !up());
+    }
+    for _ in 0..2 {
+        // Quiet for a while? Then it's really gone.
+        if !wait_until(Duration::from_millis(2500), &up) {
+            return;
+        }
+        log::info!("bluetooth: it reconnected by itself; hanging up again");
+        win::connect(address, false);
+        win::hang_up(address);
+        wait_until(Duration::from_secs(2), || !up());
+    }
 }
 
 pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Msg>) {
@@ -182,6 +220,7 @@ impl State {
                             drain: Drain::default(),
                             low: LowWatch::default(),
                             left_at: None,
+                            released: false,
                         });
                         self.list.len() - 1
                     });
@@ -204,8 +243,13 @@ impl State {
             }
             Msg::Radio(Event::Connection { id, connected }) => {
                 let Some(i) = self.list.iter().position(|e| e.radios.iter().any(|r| r.id == id)) else { return };
-                if let Some(r) = self.list[i].radios.iter_mut().find(|r| r.id == id) {
+                let e = &mut self.list[i];
+                if let Some(r) = e.radios.iter_mut().find(|r| r.id == id) {
                     r.connected = connected;
+                    // It came back by itself (taken out of its case, say).
+                    if connected && !e.dev.busy && matches!(r.handle, Handle::Classic(_)) {
+                        e.released = false;
+                    }
                 }
                 self.settle(i);
             }
@@ -230,31 +274,49 @@ impl State {
             Msg::Connect { address, on } => {
                 let Some(e) = self.at(&address) else { return };
                 e.dev.busy = true;
+                e.released = !on;
+                if !on {
+                    // Ash's own channel to the earbuds would keep the link up.
+                    e.talk = None;
+                }
                 let id = e.dev.id.clone();
+                let device = e.classic().cloned();
                 self.push();
                 let tx = self.ctx.bluetooth.tx.clone();
                 ctx::spawn("bt-connect", move || {
                     crate::win::init_winrt_mta();
-                    let ok = win::connect(&id, on);
-                    if ok {
-                        // The connection event normally ends it sooner.
-                        std::thread::sleep(Duration::from_secs(9));
+                    let up = || device.as_ref().is_some_and(win::is_connected);
+                    if on {
+                        if win::connect(&id, true) {
+                            wait_until(Duration::from_secs(9), up);
+                        }
+                    } else {
+                        disconnect(&id, up);
                     }
-                    let _ = tx.send(Msg::Settled { address: id });
+                    let _ = tx.send(Msg::Settled { address: id, on, linked: up() });
                 });
             }
-            Msg::Settled { address } => {
-                let Some(e) = self.at(&address) else { return };
-                // Still busy: no connection event came. (Failing to disconnect shows by itself.)
-                let failed = std::mem::take(&mut e.dev.busy) && !e.dev.connected;
-                let name = e.dev.name.clone();
-                if failed {
-                    services::banner(
-                        &self.ctx,
-                        Banner::new(BannerKind::Info, "bt-fail", format!("Couldn't reach {name}")).subtitle("Is it on, and near the PC?").duration(3500),
-                    );
+            Msg::Settled { address, on, linked } => {
+                let Some(i) = self.list.iter().position(|e| e.dev.id == address) else { return };
+                let e = &mut self.list[i];
+                e.dev.busy = false;
+                // Go by what the radio says, even if its event got lost.
+                for r in e.radios.iter_mut().filter(|r| matches!(r.handle, Handle::Classic(_))) {
+                    r.connected = linked;
                 }
-                self.push();
+                if linked {
+                    e.released = false;
+                }
+                let name = e.dev.name.clone();
+                self.settle(i);
+                if on != linked {
+                    let (title, why) = if on {
+                        (format!("Couldn't reach {name}"), "Is it on, and near the PC?")
+                    } else {
+                        (format!("{name} keeps reconnecting"), "Put it in its case, or turn it off")
+                    };
+                    services::banner(&self.ctx, Banner::new(BannerKind::Info, "bt-fail", title).subtitle(why).duration(3500));
+                }
             }
             Msg::Refresh => self.look(),
             Msg::SettingsChanged => {
@@ -274,13 +336,16 @@ impl State {
     /// Something about entry `i`'s connection may have changed.
     fn settle(&mut self, i: usize) {
         let e = &mut self.list[i];
-        let connected = e.radios.iter().any(|r| r.connected);
+        let connected = e.is_linked();
         if connected == e.dev.connected {
             self.push();
             return;
         }
         e.dev.connected = connected;
-        e.dev.busy = false;
+        // (While disconnecting it may drop and return: `Settled` ends that.)
+        if connected {
+            e.dev.busy = false;
+        }
         let news = Instant::now() >= self.news_from;
         let audio = e.dev.kind.is_audio();
         if connected {
@@ -320,7 +385,7 @@ impl State {
         let buds = self.ctx.settings.read().bluetooth.buds;
         let e = &mut self.list[i];
         let samsung = e.dev.name.to_lowercase().contains("galaxy buds");
-        if !buds || e.talk.is_some() || e.is_apple() || !(samsung || matches!(e.dev.kind, BtKind::Earbuds | BtKind::Headphones)) {
+        if !buds || e.released || e.talk.is_some() || e.is_apple() || !(samsung || matches!(e.dev.kind, BtKind::Earbuds | BtKind::Headphones)) {
             return;
         }
         let Some(device) = e.classic().cloned() else { return };

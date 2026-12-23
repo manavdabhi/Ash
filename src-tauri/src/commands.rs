@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use ash_core::claude::{ClaudeState, PermissionChoice};
 use ash_core::db::ClearScope;
-use ash_core::lyrics::Lyrics;
+use ash_core::lyrics::{Lyrics, LyricsHit};
 use ash_core::notifications::{NotifApp, NotifItem, NotifStatus};
 use ash_core::types::{
     ActivityStats, AskStatus, AskTurn, ClipItem, MediaAction, NewReminder, Note, PhoneShare, Rect, Reminder, ShelfItem, Snapshot,
@@ -233,9 +233,26 @@ pub async fn set_volume(volume: VolumeState) -> Res<()> {
     Ok(())
 }
 
+/// The UI shows (or stopped showing) something that moves with the music.
+#[tauri::command]
+pub async fn sound_live(on: bool) -> Res<()> {
+    services::sound::set_live(ctx()?, on);
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn lyrics(retry: bool) -> Res<Lyrics> {
     Ok(services::lyrics::get(ctx()?, retry))
+}
+
+#[tauri::command]
+pub async fn lyrics_search(query: String) -> Res<Vec<LyricsHit>> {
+    services::lyrics::search(&query)
+}
+
+#[tauri::command]
+pub async fn lyrics_pick(id: i64) -> Res<()> {
+    services::lyrics::pick(ctx()?, id)
 }
 
 #[tauri::command]

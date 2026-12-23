@@ -29,6 +29,7 @@ pub mod relay;
 pub mod reminders;
 pub mod rest;
 pub mod settings;
+pub mod sound;
 pub mod time;
 pub mod types;
 pub mod wpn;

@@ -8,6 +8,7 @@ pub mod folders;
 pub mod foreground;
 pub mod glint;
 pub mod icons;
+pub mod loopback;
 pub mod msgloop;
 pub mod network;
 pub mod power;

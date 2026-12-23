@@ -17,6 +17,7 @@ pub mod notifications;
 pub mod reminders;
 pub mod phone;
 pub mod shelf;
+pub mod sound;
 pub mod system;
 pub mod timer;
 pub mod volume;

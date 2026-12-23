@@ -129,10 +129,10 @@ pub fn set_live(ctx: &AppCtx, on: bool) {
 }
 
 fn saving(ctx: &AppCtx) -> bool {
-    let (on_battery, saver) = win::power::source();
+    let saver = win::power::saver();
     let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
     let mode = ctx.settings.read().system.efficiency;
-    ash_core::rest::save_power(mode, on_battery, saver, cores, win::resources::memory().1)
+    ash_core::rest::save_power(mode, saver, cores, win::resources::memory().1)
 }
 
 fn update_saving(ctx: &AppCtx) {

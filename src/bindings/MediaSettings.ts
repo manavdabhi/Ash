@@ -2,7 +2,11 @@
 
 export type MediaSettings = { 
 /**
- * Look lyrics up on lrclib.net. Off until you turn it on: it's the only
- * thing Ash itself ever sends to the internet (song title and artist).
+ * Look lyrics up on lrclib.net while the Music card is open. It's the
+ * only thing Ash itself sends to the internet (song title and artist).
  */
-onlineLyrics: boolean, };
+findLyrics: boolean, 
+/**
+ * Wireless headphones play this much later (ms); the bars wait for them.
+ */
+wirelessDelay: number, };

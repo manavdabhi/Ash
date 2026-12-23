@@ -1,5 +1,5 @@
 //! Getting out of the way: puts the UI to sleep whenever it can't be seen,
-//! and turns everything down while nobody is using it.
+//! and, when saving power, turns everything down while nobody is using it.
 //!
 //! `ash_core::rest` decides *what* should be running; this file makes it so.
 //! Any thread may change the state; the WebView is only touched on the main
@@ -90,7 +90,7 @@ pub fn deliver<T: Serialize + Clone>(app: &AppHandle, event: &str, payload: T) {
             r.hold(name, serde_json::to_value(&payload).unwrap_or_default(), time::now_ms())
         }
     };
-    if name != "cursor" {
+    if !matches!(name, "cursor" | "sound") {
         log::debug!("{name}: {delivery:?}");
     }
     match delivery {
@@ -118,7 +118,11 @@ pub fn touch() {
 
 /// From the tick: turn down once the island has been left alone for a while.
 pub fn on_tick(ctx: &AppCtx) {
-    if ctx.overlay.is_expanded() {
+    // Only when asked to save: turned down, the first move afterwards stutters.
+    let live = ctx.live.lock();
+    let (saving, playing) = (live.system.saving, live.media.playing);
+    drop(live);
+    if ctx.overlay.is_expanded() || !saving || playing {
         touch();
     } else if !EASED.load(Ordering::Relaxed) && time::now_ms() - LAST.load(Ordering::Relaxed) > EASE_AFTER_MS {
         ease(true);
@@ -171,10 +175,11 @@ fn converge(webview: tauri::webview::PlatformWebview) {
     }
     if want.awake {
         if !have.awake {
-            win::webview::wake(&webview);
+            // Full speed first, so coming out is smooth from its first frame.
             LAST.store(time::now_ms(), Ordering::Relaxed);
             EASED.store(false, Ordering::Relaxed);
             win::webview::set_eased(&webview, false);
+            win::webview::wake(&webview);
         }
         let missed = REST.lock().catch_up(time::now_ms());
         if !have.awake {
