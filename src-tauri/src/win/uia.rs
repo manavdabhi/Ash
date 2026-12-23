@@ -6,7 +6,7 @@
 use std::collections::{HashMap, HashSet};
 use std::ffi::c_void;
 
-use ash_core::approvals::{choose, describe, is_yes, label, AiApp};
+use ash_core::approvals::{choose, describe, is_yes, label, AiApp, NO_LINE};
 use windows::core::{Interface, BOOL};
 use windows::Win32::Foundation::{CloseHandle, FILETIME, HWND, LPARAM};
 use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
@@ -18,7 +18,7 @@ use windows::Win32::System::Threading::{GetProcessTimes, OpenProcess, PROCESS_QU
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{
     CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationCacheRequest, IUIAutomationCondition, IUIAutomationElement,
-    IUIAutomationInvokePattern, IUIAutomationTreeWalker, TreeScope_Descendants, TreeScope_Element, UIA_ButtonControlTypeId,
+    IUIAutomationInvokePattern, IUIAutomationTreeWalker, TreeScope_Descendants, TreeScope_Element, UIA_BoundingRectanglePropertyId, UIA_ButtonControlTypeId,
     UIA_ControlTypePropertyId, UIA_DocumentControlTypeId, UIA_InvokePatternId, UIA_IsEnabledPropertyId, UIA_NamePropertyId,
     UIA_TextControlTypeId, UIA_WindowControlTypeId,
 };
@@ -146,9 +146,10 @@ pub enum Press {
 }
 
 impl Found {
-    /// The same question, word for word, with the same buttons?
+    /// The same question, word for word, with the same buttons? (Where the
+    /// title ends may differ: a minimised window has no lines to go by.)
     pub fn same(&self, title: &str, detail: &str, yes: &str, no: &str, always: Option<&str>) -> bool {
-        self.title == title && self.detail == detail && self.yes == yes && self.no == no && self.always.as_deref() == always
+        format!("{} {}", self.title, self.detail).trim() == format!("{title} {detail}").trim() && self.yes == yes && self.no == no && self.always.as_deref() == always
     }
 
     pub fn press(&self, what: Press) -> windows::core::Result<()> {
@@ -191,6 +192,7 @@ impl Reader {
             let names = uia.CreateCacheRequest()?;
             names.AddProperty(UIA_NamePropertyId)?;
             names.AddProperty(UIA_ControlTypePropertyId)?;
+            names.AddProperty(UIA_BoundingRectanglePropertyId)?;
             names.SetTreeScope(TreeScope_Element)?;
             let walker = uia.ControlViewWalker()?;
             Ok(Reader { uia, buttons, texts, names, walker })
@@ -245,7 +247,13 @@ impl Reader {
             if texts.len() as i32 > MOST_TEXTS {
                 return Ok(None);
             }
-            let texts: Vec<String> = texts.into_iter().map(|(n, _)| n).collect();
+            let texts: Vec<(String, i32)> = texts
+                .into_iter()
+                .map(|(n, e)| {
+                    let r = unsafe { e.CachedBoundingRectangle() }.unwrap_or_default();
+                    (n, if r.bottom > r.top { (r.top + r.bottom) / 2 } else { NO_LINE })
+                })
+                .collect();
             let Some((title, detail)) = describe(&texts, &labels) else { continue };
             return Ok(Some(Found {
                 title,

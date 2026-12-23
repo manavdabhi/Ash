@@ -174,28 +174,33 @@ pub fn choose(labels: &[String]) -> Option<Choice> {
 const TITLE: usize = 110;
 const DETAIL: usize = 700;
 
-/// What the question says, from the texts in its card (in reading order).
+/// A text's height on the screen (its middle), when that isn't known.
+pub const NO_LINE: i32 = i32::MIN;
+
+/// What the question says, from the texts in its card (in reading order) and
+/// how high each one is on the screen, so a line drawn in pieces stays whole.
 /// `None`: nothing that explains it, so there's nothing to say yes to.
-pub fn describe(texts: &[String], buttons: &[String]) -> Option<(String, String)> {
+pub fn describe(texts: &[(String, i32)], buttons: &[String]) -> Option<(String, String)> {
     let names: Vec<String> = buttons.iter().map(|b| label(b).to_lowercase()).collect();
-    let mut parts: Vec<String> = Vec::new();
-    for t in texts {
+    let mut parts: Vec<(String, i32)> = Vec::new();
+    for (t, line) in texts {
         let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
         let bare = label(&t).to_lowercase();
-        if !t.chars().any(char::is_alphanumeric) || names.contains(&bare) || names.contains(&t.to_lowercase()) || parts.last() == Some(&t) {
+        if !t.chars().any(char::is_alphanumeric) || names.contains(&bare) || names.contains(&t.to_lowercase()) || parts.last().is_some_and(|(l, _)| *l == t) {
             continue;
         }
-        parts.push(t);
+        parts.push((t, *line));
     }
-    if parts.iter().map(|p| p.chars().count()).sum::<usize>() < 6 {
+    if parts.iter().map(|(p, _)| p.chars().count()).sum::<usize>() < 6 {
         return None;
     }
     // Sentences arrive in pieces ("Claude wants to run", "npm test", "in", "ash").
-    let mut title = parts.remove(0);
-    while title.chars().count() < 18 && !parts.is_empty() && !title.ends_with(['?', '.', ':']) {
-        title = format!("{title} {}", parts.remove(0));
+    let (mut title, line) = parts.remove(0);
+    let level = |l: i32| line != NO_LINE && l != NO_LINE && l.abs_diff(line) <= 6;
+    while !parts.is_empty() && !title.ends_with(['?', '.', ':']) && (title.chars().count() < 18 || level(parts[0].1)) {
+        title = format!("{title} {}", parts.remove(0).0);
     }
-    let detail = parts.join(" ");
+    let detail = parts.into_iter().map(|(p, _)| p).collect::<Vec<_>>().join(" ");
     if title.chars().count() > TITLE {
         let whole = format!("{title} {detail}");
         let (a, b) = cut(&whole, TITLE);
@@ -288,7 +293,9 @@ mod tests {
     #[test]
     fn says_what_it_is_about() {
         let b = v(&["Deny", "Allow once Ctrl+Enter"]);
-        let d = |t: &[&str]| describe(&v(t), &b);
+        let d = |t: &[&str]| describe(&v(t).into_iter().map(|t| (t, NO_LINE)).collect::<Vec<_>>(), &b);
+        let line = [("Claude wants to run", 300), ("a command", 301), ("npm test", 340), ("Deny", 380)].map(|(t, y)| (t.to_string(), y));
+        assert_eq!(describe(&line, &b), Some(("Claude wants to run a command".into(), "npm test".into())));
         assert_eq!(d(&["Claude wants to run", "npm test", "in ash", "Deny", "Allow once"]), Some(("Claude wants to run".into(), "npm test in ash".into())));
         assert_eq!(d(&["Bash", "rm -rf build", "Removes the build folder"]), Some(("Bash rm -rf build Removes the build folder".into(), "".into())));
         assert_eq!(d(&["Allow Claude to use Gmail?", "search_threads", "from:bank"]).unwrap().0, "Allow Claude to use Gmail?");

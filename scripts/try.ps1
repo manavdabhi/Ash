@@ -14,8 +14,7 @@ function Check($what, $ok) { if ($ok) { "ok    $what" } else { $script:bad++; ":
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -Namespace Win -Name Mouse -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
-[DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, System.UIntPtr e);
+[DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, System.UIntPtr e);
 '@
 [void][Win.Mouse]::SetProcessDPIAware()
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -25,11 +24,22 @@ function Shot($name) {
   [System.Drawing.Graphics]::FromImage($img).CopyFromScreen(0, 0, 0, 0, $screen.Size)
   $img.Save((Join-Path $Shots "$name.png"))
 }
+# Real movement, in steps like a hand's: Ash sleeps until the mouse moves.
+$script:at = @(900, 700)
+function Move($x, $y) {
+  $a, $b = $script:at
+  for ($i = 1; $i -le 12; $i++) {
+    $px = $a + ($x - $a) * $i / 12; $py = $b + ($y - $b) * $i / 12
+    [Win.Mouse]::mouse_event(0x8001, [int](65536 * $px / $screen.Width) + 1, [int](65536 * $py / $screen.Height) + 1, 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 25
+  }
+  $script:at = @($x, $y)
+}
 function Click($x, $y) {
-  [void][Win.Mouse]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 250
+  Move $x $y; Start-Sleep -Milliseconds 300
   [Win.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60
   [Win.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 200
-  [void][Win.Mouse]::SetCursorPos(900, 700)
+  Move 900 700
 }
 function Until($secs, [scriptblock]$ready) {
   $end = (Get-Date).AddSeconds($secs)
@@ -112,7 +122,7 @@ $beats = @($sound | ForEach-Object { if ($_ -match 'sound: (\d+) beats in (\d+) 
 if (Get-CimInstance Win32_SoundDevice) { Check 'the beat is heard' (@($beats | Where-Object { $_ -gt 100 -and $_ -lt 140 }).Count -gt 0) } else { '      (no sound device here)' }
 
 '── log'
-LogSince 0 | Select-Object -Last 60
+LogSince 0 | Select-Object -Last 80
 Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
 "$($script:bad) failed"
 if ($script:bad) { exit 1 }
