@@ -41,6 +41,19 @@ fn main() {
         }
         for s in &all { top = top.max(s.abs()); }
         println!("  Ash's code: {} samples at {} Hz, loudest {top:.3}", all.len(), l.rate);
+        println!("  meter {:.3}", loopback::meter());
+        match loopback::Loopback::open_apps() {
+            Ok(l) => {
+                let (mut all, mut top) = (Vec::new(), 0f32);
+                for _ in 0..200 {
+                    std::thread::sleep(std::time::Duration::from_millis(15));
+                    if let Err(e) = l.read(&mut all) { println!("  apps: {e}"); break; }
+                }
+                for s in &all { top = top.max(s.abs()); }
+                println!("  Ash's code, from the apps: {} samples, loudest {top:.3}", all.len());
+            }
+            Err(e) => println!("  apps: {e}"),
+        }
         for role in [eConsole, eMultimedia] { if let Err(e) = raw(role) { println!("  by hand: {e}"); } }
     }
 }

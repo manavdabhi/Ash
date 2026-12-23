@@ -2,11 +2,47 @@
 //! so the bars and eyes can move with it. Samples go straight to the
 //! analyser and are dropped.
 
+use std::mem::ManuallyDrop;
+use std::sync::mpsc::{channel, Sender};
+use std::time::Duration;
+
+use windows::core::{implement, Interface, IUnknown, HRESULT};
+use windows::Win32::Foundation::E_FAIL;
+use windows::Win32::Media::Audio::Endpoints::IAudioMeterInformation;
 use windows::Win32::Media::Audio::{
-    eMultimedia, eRender, IAudioCaptureClient, IAudioClient, IMMDeviceEnumerator, MMDeviceEnumerator, AUDCLNT_BUFFERFLAGS_SILENT,
-    AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, WAVEFORMATEX, WAVEFORMATEXTENSIBLE,
+    eMultimedia, eRender, ActivateAudioInterfaceAsync, IActivateAudioInterfaceAsyncOperation, IActivateAudioInterfaceCompletionHandler,
+    IActivateAudioInterfaceCompletionHandler_Impl, IAudioCaptureClient, IAudioClient, IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator,
+    AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, AUDIOCLIENT_ACTIVATION_PARAMS,
+    AUDIOCLIENT_ACTIVATION_PARAMS_0, AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK, AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS,
+    PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE, VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, WAVEFORMATEX, WAVEFORMATEXTENSIBLE,
 };
-use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_ALL};
+use windows::Win32::System::Com::StructuredStorage::{PROPVARIANT, PROPVARIANT_0, PROPVARIANT_0_0, PROPVARIANT_0_0_0};
+use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, BLOB, CLSCTX_ALL};
+use windows::Win32::System::Variant::VT_BLOB;
+
+fn speakers() -> windows::core::Result<IMMDevice> {
+    unsafe {
+        let e: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+        e.GetDefaultAudioEndpoint(eRender, eMultimedia)
+    }
+}
+
+/// How loud the speakers are right now (0 to 1), by Windows' own meter.
+pub fn meter() -> f32 {
+    let peak = || unsafe { speakers()?.Activate::<IAudioMeterInformation>(CLSCTX_ALL, None)?.GetPeakValue() };
+    peak().unwrap_or(0.0)
+}
+
+/// Tells the waiting thread that Windows is done.
+#[implement(IActivateAudioInterfaceCompletionHandler)]
+struct Done(Sender<()>);
+
+impl IActivateAudioInterfaceCompletionHandler_Impl for Done_Impl {
+    fn ActivateCompleted(&self, _: windows::core::Ref<IActivateAudioInterfaceAsyncOperation>) -> windows::core::Result<()> {
+        let _ = self.0.send(());
+        Ok(())
+    }
+}
 
 pub struct Loopback {
     client: IAudioClient,
@@ -20,8 +56,7 @@ pub struct Loopback {
 impl Loopback {
     pub fn open() -> windows::core::Result<Loopback> {
         unsafe {
-            let e: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
-            let client: IAudioClient = e.GetDefaultAudioEndpoint(eRender, eMultimedia)?.Activate(CLSCTX_ALL, None)?;
+            let client: IAudioClient = speakers()?.Activate(CLSCTX_ALL, None)?;
             let format = client.GetMixFormat()?;
             let f: WAVEFORMATEX = std::ptr::read_unaligned(format);
             // 3 = float, either directly or as the first part of an extensible format's id.
@@ -40,6 +75,51 @@ impl Loopback {
                 float,
                 bytes: (f.wBitsPerSample / 8).max(1) as usize,
             })
+        }
+    }
+
+    /// The same, taken from the apps on their way to the speakers. For sound
+    /// cards whose driver only hands out silence (Windows 10 2004 or newer).
+    pub fn open_apps() -> windows::core::Result<Loopback> {
+        const RATE: u32 = 48_000;
+        unsafe {
+            let mut what = AUDIOCLIENT_ACTIVATION_PARAMS {
+                ActivationType: AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK,
+                Anonymous: AUDIOCLIENT_ACTIVATION_PARAMS_0 {
+                    ProcessLoopbackParams: AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS {
+                        TargetProcessId: std::process::id(),
+                        ProcessLoopbackMode: PROCESS_LOOPBACK_MODE_EXCLUDE_TARGET_PROCESS_TREE,
+                    },
+                },
+            };
+            let blob = BLOB { cbSize: std::mem::size_of_val(&what) as u32, pBlobData: &mut what as *mut _ as *mut u8 };
+            // Points at `what`, so it must not be freed as a PROPVARIANT would be.
+            let params = ManuallyDrop::new(PROPVARIANT {
+                Anonymous: PROPVARIANT_0 {
+                    Anonymous: ManuallyDrop::new(PROPVARIANT_0_0 { vt: VT_BLOB, Anonymous: PROPVARIANT_0_0_0 { blob }, ..Default::default() }),
+                },
+            });
+            let (tx, rx) = channel();
+            let handler: IActivateAudioInterfaceCompletionHandler = Done(tx).into();
+            let op = ActivateAudioInterfaceAsync(VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, &IAudioClient::IID, Some(&*params), &handler)?;
+            rx.recv_timeout(Duration::from_secs(3)).map_err(|_| windows::core::Error::from(E_FAIL))?;
+            let (mut result, mut client): (HRESULT, Option<IUnknown>) = (E_FAIL, None);
+            op.GetActivateResult(&mut result, &mut client)?;
+            result.ok()?;
+            let client: IAudioClient = client.ok_or(windows::core::Error::from(E_FAIL))?.cast()?;
+            let f = WAVEFORMATEX {
+                wFormatTag: 3,
+                nChannels: 2,
+                nSamplesPerSec: RATE,
+                nAvgBytesPerSec: RATE * 8,
+                nBlockAlign: 8,
+                wBitsPerSample: 32,
+                cbSize: 0,
+            };
+            client.Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, 2_000_000, 0, &f, None)?;
+            let capture: IAudioCaptureClient = client.GetService()?;
+            client.Start()?;
+            Ok(Loopback { client, capture, rate: RATE, channels: 2, float: true, bytes: 4 })
         }
     }
 

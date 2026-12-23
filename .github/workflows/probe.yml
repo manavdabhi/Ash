@@ -16,7 +16,6 @@ jobs:
         continue-on-error: true
       - shell: pwsh
         run: |
-          pip install -q PyAudioWPatch numpy
           cargo build -q --release --manifest-path scripts/probe/heard/Cargo.toml
       - shell: pwsh
         run: |
@@ -29,10 +28,7 @@ jobs:
           $p = New-Object System.Media.SoundPlayer "$env:TEMP/tone.wav"; $p.PlayLooping(); Start-Sleep 2
           $store = 'SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone'
           function Ask { foreach ($k in "HKLM:\$store", "HKCU:\$store", "HKCU:\$store\NonPackaged") { "  microphone permission $($k.Substring(0,4)) $(Split-Path $k -Leaf): $((Get-ItemProperty $k -ErrorAction SilentlyContinue).Value)" } }
-          function Listen { ./scripts/probe/heard/target/release/heard.exe; python scripts/probe/heard.py }
+          function Listen { ./scripts/probe/heard/target/release/heard.exe }
           'as it is'; Ask; Listen
-          'microphone allowed'
-          foreach ($k in "HKLM:\$store", "HKCU:\$store", "HKCU:\$store\NonPackaged") { New-Item -Force $k -ErrorAction SilentlyContinue | Out-Null; Set-ItemProperty $k Value Allow }
-          Start-Sleep 2; Ask; Listen
           $p.Stop()
           exit 0

@@ -8,13 +8,15 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ash_core::sound::{Analyzer, SoundFrame};
+use parking_lot::Mutex;
 
 use crate::ctx::{self, AppCtx};
-use crate::win::loopback::Loopback;
+use crate::win::loopback::{meter, Loopback};
 use crate::win::volume::default_id;
 use crate::{events, rest, win};
 
 static WANTED: AtomicBool = AtomicBool::new(false);
+static DEAF: Mutex<Option<String>> = Mutex::new(None);
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
 /// The UI started or stopped showing music.
@@ -51,9 +53,12 @@ fn wanted() -> bool {
 
 fn follow(ctx: &AppCtx) {
     let mut samples = Vec::with_capacity(4800);
+    // The speakers that only gave silence while something was playing.
+    let mut deaf = DEAF.lock();
     while wanted() {
         let device = default_id();
-        let input = match Loopback::open() {
+        let apps = device.is_some() && *deaf == device;
+        let input = match if apps { Loopback::open_apps() } else { Loopback::open() } {
             Ok(i) => i,
             Err(e) => {
                 log::info!("sound: cannot listen to the speakers: {e}");
@@ -66,7 +71,9 @@ fn follow(ctx: &AppCtx) {
                 continue;
             }
         };
-        log::debug!("sound: listening at {} Hz", input.rate);
+        log::debug!("sound: listening to the {} at {} Hz", if apps { "apps" } else { "speakers" }, input.rate);
+        let mut anything = false;
+        let mut tested = Instant::now();
         let mut analyzer = Analyzer::new(input.rate);
         // Frames waiting for wireless headphones, which play a little later.
         let mut held: VecDeque<(Instant, SoundFrame)> = VecDeque::new();
@@ -82,6 +89,15 @@ fn follow(ctx: &AppCtx) {
             heard += samples.len();
             loudest = samples.iter().fold(loudest, |l, s| l.max(s.abs()));
             let now = Instant::now();
+            anything |= samples.iter().any(|s| *s != 0.0);
+            if !apps && !anything && tested.elapsed() > Duration::from_millis(400) {
+                tested = now;
+                if meter() > 0.01 {
+                    log::info!("sound: the speakers' driver only gives silence; listening to the apps instead");
+                    *deaf = device;
+                    break;
+                }
+            }
             analyzer.feed(samples.drain(..), |f| {
                 beats += (f.beat > 0) as u32;
                 held.push_back((now + delay, f));
