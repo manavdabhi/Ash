@@ -1,4 +1,4 @@
-import { ExeList, Row, Section, Stepper, Toggle } from "../controls";
+import { ExeList, Row, Section, Select, Stepper, Toggle } from "../controls";
 import { useSettings } from "../useSettings";
 
 export function Activity() {
@@ -80,7 +80,7 @@ export function System() {
   const s = useSettings((st) => st.settings)!;
   const update = useSettings((st) => st.update);
   const y = s.system;
-  const rows: [keyof typeof y, string, string][] = [
+  const rows: [Exclude<keyof typeof y, "efficiency">, string, string][] = [
     ["mediaBanners", "Song changes", "A short banner when the track changes."],
     ["batteryBanners", "Battery", "At 20% and 10%, and when fully charged."],
     ["networkBanners", "Wi-Fi / internet", "When you go offline and when you're back."],
@@ -91,6 +91,19 @@ export function System() {
   ];
   return (
     <>
+    <Section title="Power" hint="Tucked away, behind a fullscreen app, or with the screen off or locked, Ash always sleeps.">
+      <Row label="Save power" hint="Leaves out what only looks nice: glances, nodding to music, the moving equaliser. &quot;On battery&quot; includes battery saver and PCs with little memory.">
+        <Select
+          value={y.efficiency}
+          options={[
+            { value: "auto", label: "On battery" },
+            { value: "always", label: "Always" },
+            { value: "off", label: "Never" },
+          ]}
+          onChange={(v) => update((x) => void (x.system.efficiency = v))}
+        />
+      </Row>
+    </Section>
     <Section title="Music">
       <Row label="Look lyrics up online" hint="Sends the song's title and artist to lrclib.net and keeps what it finds. Off, Ash only uses .lrc files in its lyrics folder. This is the only thing Ash itself sends to the internet.">
         <Toggle value={s.media.onlineLyrics} onChange={(v) => update((x) => void (x.media.onlineLyrics = v))} />

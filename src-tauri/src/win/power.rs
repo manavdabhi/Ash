@@ -21,3 +21,12 @@ pub fn battery() -> Option<BatteryState> {
         minutes_left: (s.BatteryLifeTime != u32::MAX && !plugged).then_some(s.BatteryLifeTime / 60),
     })
 }
+
+/// (running on battery, battery saver on)
+pub fn source() -> (bool, bool) {
+    let mut s = SYSTEM_POWER_STATUS::default();
+    if unsafe { GetSystemPowerStatus(&mut s) }.is_err() {
+        return (false, false);
+    }
+    (s.ACLineStatus == 0, s.SystemStatusFlag == 1)
+}

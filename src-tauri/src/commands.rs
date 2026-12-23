@@ -45,6 +45,12 @@ pub fn set_hit_rect(rect: Rect, catch: Option<Rect>, ghost: Option<bool>) -> Res
     Ok(())
 }
 
+/// Tucked away with nothing to show: let the UI sleep. `false` = not now.
+#[tauri::command]
+pub async fn doze(color: [u8; 3]) -> Res<bool> {
+    Ok(crate::rest::doze(ctx()?, color))
+}
+
 #[tauri::command]
 pub async fn set_expanded(expanded: bool) -> Res<()> {
     overlay::set_expanded(ctx()?, expanded);

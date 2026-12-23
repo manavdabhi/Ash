@@ -123,7 +123,7 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Wake>) {
 
             // Wait for the next change, then gather a burst of events (apps
             // often fire several in a row) before re-reading once.
-            match rx.recv_timeout(Duration::from_secs(60)) {
+            match rx.recv_timeout(Duration::from_secs(600)) {
                 Ok(w) => {
                     pending.push(w);
                     std::thread::sleep(Duration::from_millis(90));

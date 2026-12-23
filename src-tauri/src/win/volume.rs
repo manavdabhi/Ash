@@ -1,14 +1,50 @@
 //! The default speakers' volume: read, set, and a callback when it changes.
 
 use ash_core::types::VolumeState;
-use windows::core::implement;
+use windows::core::{implement, PCWSTR};
 use windows::Win32::Media::Audio::Endpoints::{
     IAudioEndpointVolume, IAudioEndpointVolumeCallback, IAudioEndpointVolumeCallback_Impl,
 };
 use windows::Win32::Media::Audio::{
-    eMultimedia, eRender, IMMDeviceEnumerator, MMDeviceEnumerator, AUDIO_VOLUME_NOTIFICATION_DATA,
+    eMultimedia, eRender, EDataFlow, ERole, IMMDeviceEnumerator, IMMNotificationClient, IMMNotificationClient_Impl,
+    MMDeviceEnumerator, AUDIO_VOLUME_NOTIFICATION_DATA, DEVICE_STATE,
 };
+use windows::Win32::Foundation::PROPERTYKEY;
 use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_ALL};
+
+#[implement(IMMNotificationClient)]
+struct DeviceCallback(Box<dyn Fn() + Send + Sync>);
+
+impl IMMNotificationClient_Impl for DeviceCallback_Impl {
+    fn OnDeviceStateChanged(&self, _: &PCWSTR, _: DEVICE_STATE) -> windows::core::Result<()> {
+        Ok(())
+    }
+    fn OnDeviceAdded(&self, _: &PCWSTR) -> windows::core::Result<()> {
+        Ok(())
+    }
+    fn OnDeviceRemoved(&self, _: &PCWSTR) -> windows::core::Result<()> {
+        Ok(())
+    }
+    fn OnDefaultDeviceChanged(&self, flow: EDataFlow, role: ERole, _: &PCWSTR) -> windows::core::Result<()> {
+        if flow == eRender && role == eMultimedia {
+            (self.0)();
+        }
+        Ok(())
+    }
+    fn OnPropertyValueChanged(&self, _: &PCWSTR, _: &PROPERTYKEY) -> windows::core::Result<()> {
+        Ok(())
+    }
+}
+
+/// Calls back when another output becomes the default. Keep the result alive.
+pub fn watch_default(on_change: Box<dyn Fn() + Send + Sync>) -> Option<(IMMDeviceEnumerator, IMMNotificationClient)> {
+    unsafe {
+        let e: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
+        let cb: IMMNotificationClient = DeviceCallback(on_change).into();
+        e.RegisterEndpointNotificationCallback(&cb).ok()?;
+        Some((e, cb))
+    }
+}
 
 type OnChange = Box<dyn Fn(VolumeState) + Send + Sync>;
 

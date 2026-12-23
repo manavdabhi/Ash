@@ -3,7 +3,7 @@
 use tauri::AppHandle;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, ShortcutState};
 
-use crate::{ctx, events, overlay};
+use crate::{ctx, events, overlay, rest};
 
 /// Replace the registered hotkey.
 pub fn register(app: &AppHandle, accelerator: &str) -> Result<(), String> {
@@ -27,6 +27,7 @@ pub fn toggle(app: &AppHandle) {
     if !c.overlay.is_visible() {
         return;
     }
+    rest::wake(c);
     let expand = !c.overlay.is_expanded();
     overlay::set_expanded(c, expand);
     events::emit_overlay(app, events::TOGGLE, expand);

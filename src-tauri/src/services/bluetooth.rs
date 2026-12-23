@@ -137,7 +137,10 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Msg>) {
                 s.push();
             }
             let now = Instant::now();
-            let regular = if s.list.iter().any(|e| e.dev.connected) { Duration::from_secs(60) } else { Duration::from_secs(3600) };
+            let regular = if s.list.iter().any(|e| e.dev.connected) {
+                // Windows doesn't announce charge changes. Look less often while nobody can see it.
+                Duration::from_secs(if ctx.overlay.is_visible() { 120 } else { 600 })
+            } else { Duration::from_secs(3600) };
             let wait = s.checks.iter().map(|t| t.saturating_duration_since(now)).min().unwrap_or(regular).min(regular);
             match rx.recv_timeout(wait) {
                 Ok(_) if !on && watch.is_none() => {}

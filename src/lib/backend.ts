@@ -85,6 +85,7 @@ export const EV = {
   cursor: "ash://cursor",
   visibility: "ash://visibility",
   toggle: "ash://toggle",
+  wake: "ash://wake",
   focus: "ash://focus",
   mood: "ash://mood",
   banner: "ash://banner",
@@ -136,6 +137,8 @@ export const api = {
   shelfClear: () => call<void>("shelf_clear"),
   shelfCopy: (id: number) => call<boolean>("shelf_copy", { id }),
   shelfReveal: (id: number) => call<void>("shelf_reveal", { id }),
+  /** Let the UI sleep while tucked (`false`: not now). */
+  doze: (color: [number, number, number]) => call<boolean>("doze", { color }),
   systemLive: (on: boolean) => call<void>("system_live", { on }),
   claudeConnect: () => call<ClaudeState>("claude_connect"),
   claudeDisconnect: () => call<ClaudeState>("claude_disconnect"),

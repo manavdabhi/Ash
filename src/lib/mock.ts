@@ -75,7 +75,7 @@ const defaultSettings: Settings = {
   ask: { engine: "local", model: "llama3.2:3b", port: 11434 },
   media: { onlineLyrics: false },
   bluetooth: { enabled: true, buds: true, connectBanner: true, lowBanner: true },
-  system: { batteryBanners: true, networkBanners: true, downloadBanners: true, diskWarning: true, mediaBanners: true, clipboardFileBanners: true, volumeHud: true },
+  system: { efficiency: "auto", batteryBanners: true, networkBanners: true, downloadBanners: true, diskWarning: true, mediaBanners: true, clipboardFileBanners: true, volumeHud: true },
   ashley: { enabled: true, port: 47653 },
   personality: { name: "Zain", playful: true, greet: true, ambient: true, vibeToMusic: true, liveliness: 1 },
   focus: { defaultMinutes: 25, holdBanners: true, chime: true },
@@ -190,7 +190,7 @@ export function createMockBackend() {
       todaySecs: 5 * 3600 + 12 * 60,
       sampledAt: Date.now(),
     },
-    system: { battery: { percent: 76, charging: true, plugged: true, minutesLeft: null }, network: { online: true, connected: true, wifi: true }, disk: { drive: "C:", freeBytes: 121e9, totalBytes: 476e9 } },
+    system: { battery: { percent: 76, charging: true, plugged: true, minutesLeft: null }, network: { online: true, connected: true, wifi: true }, disk: { drive: "C:", freeBytes: 121e9, totalBytes: 476e9 }, saving: false },
     claude: claude.state(),
     volume: claude.volume(),
     bluetooth: bluetooth.list(),
@@ -327,6 +327,8 @@ export function createMockBackend() {
           shelf = [];
           emit("ash://shelf", null);
           return undefined as T;
+        case "doze":
+          return true as never;
         case "system_live":
           live = !!a.on;
           return undefined as T;

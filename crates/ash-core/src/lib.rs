@@ -27,6 +27,7 @@ pub mod ollama;
 pub mod qr;
 pub mod relay;
 pub mod reminders;
+pub mod rest;
 pub mod settings;
 pub mod time;
 pub mod types;

@@ -8,6 +8,8 @@ use tauri::{AppHandle, Emitter};
 
 pub const CURSOR: &str = "ash://cursor";
 pub const VISIBILITY: &str = "ash://visibility";
+/// The overlay was asleep and runs again.
+pub const WAKE: &str = "ash://wake";
 pub const TOGGLE: &str = "ash://toggle";
 pub const FOCUS: &str = "ash://focus";
 pub const MOOD: &str = "ash://mood";
@@ -37,14 +39,13 @@ pub const SETTINGS_WINDOW: &str = "settings";
 
 /// Emit to every window.
 pub fn emit<T: Serialize + Clone>(app: &AppHandle, event: &str, payload: T) {
-    if let Err(e) = app.emit(event, payload) {
+    crate::rest::deliver(app, event, payload.clone());
+    if let Err(e) = app.emit_to(SETTINGS_WINDOW, event, payload) {
         log::warn!("emit {event} failed: {e}");
     }
 }
 
-/// Emit only to the overlay (high-frequency events like the cursor).
+/// Emit only to the overlay. While it sleeps the event waits (see `rest.rs`).
 pub fn emit_overlay<T: Serialize + Clone>(app: &AppHandle, event: &str, payload: T) {
-    if let Err(e) = app.emit_to(OVERLAY, event, payload) {
-        log::debug!("emit_to overlay {event} failed: {e}");
-    }
+    crate::rest::deliver(app, event, payload);
 }

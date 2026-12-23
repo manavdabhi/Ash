@@ -71,10 +71,10 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force shots | Out-Null
           $quiet = '"personality":{"greet":false}'
-          ./scripts/measure.ps1 -Exe target/release/ash.exe -Name resting -Settings "{$quiet}" -Shot "$pwd/shots/resting.png"
-          ./scripts/measure.ps1 -Exe target/release/ash.exe -Name tucked -Settings "{$quiet,`"general`":{`"tucked`":true}}" -Shot "$pwd/shots/tucked.png"
+          ./scripts/measure.ps1 -Exe target/release/ash.exe -Name resting -Settings "{$quiet}" -Shot "$pwd/shots/resting.png" -Poke
+          ./scripts/measure.ps1 -Exe target/release/ash.exe -Name tucked -Settings "{$quiet,`"general`":{`"tucked`":true}}" -Shot "$pwd/shots/tucked.png" -Poke
           "exe: {0:n1} MB" -f ((Get-Item target/release/ash.exe).Length / 1MB)
-          Get-Content "$env:APPDATA/Ash/logs/ash.log" -Tail 40
+          Get-Content "$env:APPDATA/Ash/logs/ash.log" -Tail 60
       - uses: actions/upload-artifact@v4
         with:
           name: ash-measurements

@@ -9,6 +9,7 @@ import { reactions, type ReactionName } from "@/components/eyes/reactions";
 import type { EyesEngine } from "@/components/eyes/engine";
 import { EV, isTauri, on } from "@/lib/backend";
 import { mixHex, parseHex } from "@/lib/format";
+import { unwatched } from "@/overlay/sight";
 import { useData } from "@/store/data";
 import { makeBanner } from "@/overlay/banners";
 import { useUi } from "@/store/ui";
@@ -272,8 +273,8 @@ function scheduleYawn() {
   if (useData.getState().mood !== "sleepy") return;
   const wait = (45_000 + Math.random() * 45_000) * tempo().yawn;
   yawnTimer = window.setTimeout(() => {
-    const { mood, visible } = useData.getState();
-    if (mood === "sleepy" && visible && useUi.getState().mode === "collapsed") react("yawn");
+    const { mood, system } = useData.getState();
+    if (mood === "sleepy" && !unwatched() && !system.saving && useUi.getState().mode === "collapsed") react("yawn");
     scheduleYawn();
   }, wait);
 }

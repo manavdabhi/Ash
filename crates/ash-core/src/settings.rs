@@ -273,10 +273,23 @@ pub enum HomeLook {
     Apps,
 }
 
+/// When to leave out decoration that costs power (glances, nodding, equaliser).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum Efficiency {
+    /// On battery, in battery saver and on small PCs.
+    #[default]
+    Auto,
+    Always,
+    Off,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct SystemSettings {
+    pub efficiency: Efficiency,
     pub battery_banners: bool,
     pub network_banners: bool,
     pub download_banners: bool,
@@ -290,6 +303,7 @@ pub struct SystemSettings {
 impl Default for SystemSettings {
     fn default() -> Self {
         Self {
+            efficiency: Efficiency::Auto,
             battery_banners: true,
             network_banners: true,
             download_banners: true,

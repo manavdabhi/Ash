@@ -9,6 +9,7 @@ mod ctx;
 mod events;
 mod hotkey;
 mod overlay;
+mod rest;
 mod services;
 mod settings_window;
 mod tray;
@@ -58,6 +59,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_snapshot,
             commands::set_hit_rect,
+            commands::doze,
             commands::set_expanded,
             commands::set_internal_drag,
             commands::open_settings,
@@ -126,6 +128,8 @@ pub fn run() {
             commands::open_notification_settings,
             commands::quit,
         ])
+        // Ash never uses raw device events; don't let every key and mouse move wake it.
+        .device_event_filter(tauri::DeviceEventFilter::Always)
         .setup(move |app| {
             log::info!("Ash {} starting; data in {}", env!("CARGO_PKG_VERSION"), paths.root.display());
             let handle = app.handle().clone();
@@ -279,6 +283,9 @@ pub(crate) fn apply_settings(ctx: &AppCtx, old: &Settings, new: &Settings) {
     }
     if old.clipboard.history_size != new.clipboard.history_size {
         clipboard::apply_settings(ctx);
+    }
+    if old.system.efficiency != new.system.efficiency {
+        system::on_power_change();
     }
     if old.bluetooth != new.bluetooth {
         ctx.bluetooth.send(services::bluetooth::Msg::SettingsChanged);

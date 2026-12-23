@@ -21,14 +21,30 @@ pub mod system;
 pub mod timer;
 pub mod volume;
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicI64, Ordering};
 
+use ash_core::rest::Why;
+use ash_core::time;
 use ash_core::types::Banner;
 
 use crate::ctx::{self, AppCtx};
-use crate::{events, overlay, win};
+use crate::win::msgloop::Pace;
+use crate::{events, overlay, rest, win};
 
-static TICKS: AtomicU64 = AtomicU64::new(0);
+/// When the minute and ten-minute checks last ran (Unix ms).
+static MINUTE: AtomicI64 = AtomicI64::new(0);
+static TEN_MINUTES: AtomicI64 = AtomicI64::new(0);
+/// No input for this long: the tick slows down.
+const QUIET_MS: i64 = 30_000;
+
+fn due(last: &AtomicI64, every_ms: i64) -> bool {
+    let now = time::now_ms();
+    let due = (now - last.load(Ordering::Relaxed)).abs() >= every_ms;
+    if due {
+        last.store(now, Ordering::Relaxed);
+    }
+    due
+}
 
 /// Show a Live Activity banner (the UI queues them, one at a time).
 pub fn banner(ctx: &AppCtx, banner: Banner) {
@@ -43,38 +59,57 @@ pub fn on_foreground_changed(_hwnd: isize) {
     overlay::raise(ctx);
 }
 
-/// Every second, on the Win32 event thread. Keep it cheap.
-pub fn on_tick() {
-    let Some(ctx) = ctx::get() else { return };
-    let n = TICKS.fetch_add(1, Ordering::Relaxed);
+/// Every few seconds, on the Win32 event thread. Keep it cheap. Returns how
+/// soon to look again.
+pub fn on_tick() -> Pace {
+    let Some(ctx) = ctx::get() else { return Pace::Active };
+    let v = rest::view();
+    if v.away {
+        return Pace::Off;
+    }
     activity::on_tick(ctx);
     check_fullscreen(ctx);
-    if n.is_multiple_of(60) {
+    rest::on_tick(ctx);
+    if due(&MINUTE, 60_000) {
         mood::update_late_night(ctx);
         system::on_power_change();
     }
-    if n % 600 == 5 {
+    if due(&TEN_MINUTES, 600_000) {
         system::check_disk(ctx);
+    }
+    if win::window::idle_ms() > QUIET_MS {
+        Pace::Quiet
+    } else {
+        Pace::Active
     }
 }
 
 fn check_fullscreen(ctx: &AppCtx) {
-    let hide = ctx.settings.read().general.hide_in_fullscreen && {
-        let mut ours = vec![ctx.overlay.hwnd()];
-        if let Some(w) = tauri::Manager::get_webview_window(&ctx.app, events::SETTINGS_WINDOW) {
-            if let Ok(h) = w.hwnd() {
-                ours.push(h.0 as isize);
-            }
-        }
-        win::foreground::fullscreen_on_primary(&ours)
-    };
-    overlay::set_fullscreen_hidden(ctx, hide);
+    let hide = ctx.settings.read().general.hide_in_fullscreen && win::foreground::fullscreen_on_primary();
+    let (before, after) = rest::set(ctx, Why::Fullscreen, hide);
+    if !before.present && after.present {
+        notifications::look(ctx);
+    }
 }
 
-pub fn on_session_lock(locked: bool) {
-    let Some(ctx) = ctx::get() else { return };
-    activity::set_locked(ctx, locked);
-    notifications::set_locked(locked);
+/// Locked, going to sleep, display off, or back again.
+pub fn on_rest(why: Why, on: bool) -> Pace {
+    let Some(ctx) = ctx::get() else { return Pace::Active };
+    let (before, after) = rest::set(ctx, why, on);
+    if before.away != after.away {
+        activity::set_locked(ctx, after.away);
+        notifications::set_locked(after.away);
+        if !after.away {
+            reminders::changed();
+            notifications::look(ctx);
+            return on_tick();
+        }
+    }
+    if after.away {
+        Pace::Off
+    } else {
+        Pace::Active
+    }
 }
 
 pub fn on_display_change() {

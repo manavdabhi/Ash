@@ -4,6 +4,7 @@
 
 import { useEffect, useRef } from "react";
 import { attachEyes, tempo } from "@/personality/director";
+import { unwatched } from "@/overlay/sight";
 import { useData } from "@/store/data";
 import { useUi } from "@/store/ui";
 import { EyesEngine } from "./engine";
@@ -21,17 +22,18 @@ export function Eyes({ className }: { className?: string }) {
     const e = new EyesEngine(canvas, useData.getState().mood);
     e.reduceMotion = useData.getState().settings?.appearance.reduceMotion ?? false;
     const detach = attachEyes(e);
-    const alive = () => useData.getState().visible && !document.hidden;
+    // Nothing moves when nobody would see it, and less while saving power.
+    const saving = () => useData.getState().system.saving;
 
     // ── blinking: every 3–7 s (slower at night), sometimes twice
     let blinkTimer = 0;
     const blink = () => {
-      if (alive() && !e.reacting && e.mood !== "happy") {
+      if (!unwatched() && !e.reacting && e.mood !== "happy") {
         const slow = e.mood === "sleepy";
         e.blink(slow);
         if (!slow && Math.random() < 0.18) e.after(240, () => e.blink());
       }
-      blinkTimer = window.setTimeout(blink, rand(3000, 7000) * tempo().blink);
+      blinkTimer = window.setTimeout(blink, rand(3000, 7000) * tempo().blink * (saving() ? 2.5 : 1));
     };
     blinkTimer = window.setTimeout(blink, rand(1500, 4000));
 
@@ -39,11 +41,11 @@ export function Eyes({ className }: { className?: string }) {
     let driftTimer = 0;
     const drift = () => {
       const { cursor, mode } = useUi.getState();
-      if (alive() && !cursor && !e.reduceMotion && mode !== "expanded" && !e.reacting) {
+      if (!unwatched() && !saving() && !cursor && !e.reduceMotion && mode !== "expanded" && !e.reacting) {
         if (e.mood === "thinking") e.setGaze(rand(-0.9, 0.1), rand(-0.1, 0.2));
         else e.setGaze(rand(-0.28, 0.28), rand(-0.18, 0.12));
       }
-      const base = e.mood === "thinking" ? rand(900, 1600) : rand(3500, 7000);
+      const base = e.mood === "thinking" ? rand(900, 1600) : rand(5000, 10000);
       driftTimer = window.setTimeout(drift, base * tempo().drift);
     };
     driftTimer = window.setTimeout(drift, rand(2500, 4500));
@@ -51,7 +53,7 @@ export function Eyes({ className }: { className?: string }) {
     // ── breathing glow while Ashley is listening / thinking / working
     let breathTimer = 0;
     const breathe = (up: boolean) => {
-      if (!e.isAnimatedMood() || e.reduceMotion) {
+      if (!e.isAnimatedMood() || e.reduceMotion || saving()) {
         e.glowBoost = 0;
         return;
       }
@@ -76,6 +78,7 @@ export function Eyes({ className }: { className?: string }) {
     // ── gaze follows the cursor while it's near or inside
     const unsubUi = useUi.subscribe((st, prev) => {
       if (st.cursor !== prev.cursor) {
+        e.resting = !st.cursor;
         if (st.cursor) {
           const c = e.center();
           e.setGaze(

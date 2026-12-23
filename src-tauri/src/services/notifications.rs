@@ -96,6 +96,11 @@ pub fn set_locked(locked: bool) {
     LOCKED.store(locked, Ordering::Relaxed);
 }
 
+/// Back at the PC, or a fullscreen app is gone: there may be a summary to show.
+pub fn look(ctx: &AppCtx) {
+    ctx.notifications.send(Cmd::Wake);
+}
+
 fn is_away(ctx: &AppCtx) -> bool {
     if LOCKED.load(Ordering::Relaxed) || !ctx.overlay.is_visible() {
         return true;
@@ -176,7 +181,15 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Cmd>) {
 
             let waiting = !ctx.notifications.state.lock().away.is_empty();
             // The watcher is the real trigger; the timeout is a safety net.
-            let wait = if waiting { Duration::from_secs(2) } else { Duration::from_secs(30) };
+            let wait = Duration::from_secs(if !ctx.overlay.is_visible() {
+                600 // `look` says when that's over
+            } else if waiting {
+                if is_away(&ctx) { 5 } else { 2 }
+            } else if watcher.is_some() || !enabled {
+                600
+            } else {
+                30
+            });
             match rx.recv_timeout(wait) {
                 Ok(cmd) => {
                     // Windows writes in bursts; settle, then read once.

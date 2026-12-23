@@ -77,7 +77,10 @@
     inset 0 0 14px -4px var(--ring);
 }
 .isle__rim[data-ring="run"]::after {
-  animation: ring 1.6s ease-in-out infinite alternate;
+  transition: opacity 0.6s ease-in-out;
+}
+.isle__rim[data-ring="run"][data-low]::after {
+  opacity: 0.5;
 }
 @keyframes ring {
   from {
@@ -187,8 +190,8 @@
   border-radius: 6px;
   object-fit: cover;
 }
-.cmark.is-on {
-  animation: spin 3.2s cubic-bezier(0.6, 0, 0.4, 1) infinite;
+.cmark {
+  transition: transform 0.36s cubic-bezier(0.5, 0, 0.3, 1);
 }
 @keyframes spin {
   to {

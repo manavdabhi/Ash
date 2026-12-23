@@ -7,7 +7,8 @@
 //! only while the cursor is inside it.
 
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
+use std::thread::Thread;
 use std::time::{Duration, Instant};
 
 use ash_core::types::{CursorEvent, Rect};
@@ -16,6 +17,7 @@ use tauri::{Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, 
 
 use crate::ctx::{self, AppCtx};
 use crate::events;
+use crate::rest;
 use crate::win;
 
 /// Logical size of the overlay window: room for the expanded card at the
@@ -44,7 +46,6 @@ pub struct OverlayState {
     /// Larger "catch" rectangle used while something is being dragged nearby.
     catch: Mutex<Rect>,
     geom: Mutex<Geometry>,
-    visible: AtomicBool,
     expanded: AtomicBool,
     hwnd: AtomicIsize,
     prev_foreground: AtomicIsize,
@@ -60,7 +61,6 @@ impl Default for OverlayState {
             hit: Mutex::new(Rect { x: WIDTH / 2.0 - 60.0, y: 8.0, w: 120.0, h: 32.0 }),
             catch: Mutex::new(Rect { x: WIDTH / 2.0 - 180.0, y: 0.0, w: 360.0, h: 120.0 }),
             geom: Mutex::new(Geometry { x: 0, y: 0, scale: 1.0 }),
-            visible: AtomicBool::new(true),
             expanded: AtomicBool::new(false),
             hwnd: AtomicIsize::new(0),
             prev_foreground: AtomicIsize::new(0),
@@ -71,8 +71,9 @@ impl Default for OverlayState {
 }
 
 impl OverlayState {
+    /// Not hidden by a fullscreen app, the lock screen or a dark display.
     pub fn is_visible(&self) -> bool {
-        self.visible.load(Ordering::Relaxed)
+        rest::view().present
     }
     pub fn is_expanded(&self) -> bool {
         self.expanded.load(Ordering::Relaxed)
@@ -82,9 +83,11 @@ impl OverlayState {
     }
     pub fn set_hit(&self, rect: Rect) {
         *self.hit.lock() = rect;
+        nudge_watch();
     }
     pub fn set_catch(&self, rect: Rect) {
         *self.catch.lock() = rect;
+        nudge_watch();
     }
     pub fn geometry(&self) -> Geometry {
         *self.geom.lock()
@@ -94,6 +97,7 @@ impl OverlayState {
     }
     pub fn set_ghost(&self, on: bool) {
         self.ghost.store(on, Ordering::Relaxed);
+        nudge_watch();
     }
     pub fn internal_drag(&self) -> bool {
         self.internal_drag.load(Ordering::Relaxed)
@@ -166,29 +170,14 @@ pub fn reposition(ctx: &AppCtx) {
     log::info!("overlay at {x},{y} size {w}x{h} scale {scale}");
 }
 
-/// Hide while a fullscreen app is in front; show again (without stealing focus) after.
-pub fn set_fullscreen_hidden(ctx: &AppCtx, hidden: bool) {
-    let visible = !hidden;
-    if ctx.overlay.visible.swap(visible, Ordering::Relaxed) == visible {
-        return;
-    }
-    let hwnd = ctx.overlay.hwnd();
-    if hwnd != 0 {
-        if hidden {
-            win::window::hide(hwnd);
-        } else {
-            win::window::show_no_activate(hwnd);
-        }
-    }
-    log::info!("overlay {}", if hidden { "hidden (fullscreen app)" } else { "shown" });
-    events::emit_overlay(&ctx.app, events::VISIBILITY, visible);
-}
-
 /// Re-assert topmost (another topmost window may have been raised above us).
 pub fn raise(ctx: &AppCtx) {
+    let view = rest::view();
     let hwnd = ctx.overlay.hwnd();
-    if hwnd != 0 && ctx.overlay.is_visible() {
+    if view.window && hwnd != 0 {
         win::window::bring_topmost(hwnd);
+    } else if view.glint {
+        win::glint::raise();
     }
 }
 
@@ -208,6 +197,7 @@ pub fn set_expanded(ctx: &AppCtx, expanded: bool) {
         if let Some(w) = overlay_window(ctx) {
             let _ = w.set_focus();
         }
+        crate::services::activity::refresh(ctx, 20_000);
     } else if win::window::foreground() == ours {
         let prev = ctx.overlay.prev_foreground.swap(0, Ordering::Relaxed);
         if prev != 0 {
@@ -216,39 +206,62 @@ pub fn set_expanded(ctx: &AppCtx, expanded: bool) {
     }
 }
 
+// ───────────── the cursor ─────────────
+
+static WATCH: OnceLock<Thread> = OnceLock::new();
+
+/// Something changed that the resting watcher should look at.
+pub fn nudge_watch() {
+    if let Some(t) = WATCH.get() {
+        t.unpark();
+    }
+}
+
 /// Watches the cursor to toggle click-through and feed the eyes' gaze.
 ///
-/// Polls `GetCursorPos` at ~120 Hz while the cursor is near the pill and
-/// ~16 Hz when it is far away; the cost is negligible. Crossing the pill's
-/// edge flips click-through within one poll (well inside the 80 ms hover
-/// intent delay).
+/// Reads `GetCursorPos` at ~120 Hz while the cursor moves near the pill and
+/// ~16 Hz while it moves far away. As soon as it rests the thread sleeps until
+/// Windows reports the next movement (`msgloop::wait_for_mouse`), and while
+/// Ash is hidden it doesn't run at all. Crossing the pill's edge flips
+/// click-through within one poll (well inside the 80 ms hover intent delay).
 pub fn start_cursor_watch(ctx: Arc<AppCtx>) {
     ctx::spawn("cursor-watch", move || {
         const NEAR: f64 = 220.0;
+        /// Tucked and asleep: only the edge itself wakes Ash.
+        const NEAR_ASLEEP: f64 = 40.0;
+        const STILL: Duration = Duration::from_millis(300);
+        let _ = WATCH.set(std::thread::current());
         let mut inside = false;
         let mut pressed_inside = false;
         let mut prev_button = false;
         let mut last_pos = (i32::MIN, i32::MIN);
+        let mut last_move = Instant::now();
         let mut last_emit = Instant::now();
         let mut was_near = false;
         let mut through = true;
         loop {
-            if !ctx.overlay.is_visible() {
+            let view = rest::view();
+            if !view.present {
                 inside = false;
+                was_near = false;
                 if !through {
                     through = true;
                     set_click_through(&ctx, true);
                 }
-                std::thread::sleep(Duration::from_millis(250));
+                std::thread::park();
                 continue;
             }
             let Some((sx, sy)) = win::window::cursor_pos() else {
-                std::thread::sleep(Duration::from_millis(100));
+                // No cursor to read (a password prompt's secure desktop).
+                std::thread::park_timeout(Duration::from_millis(1000));
                 continue;
             };
             let (x, y) = ctx.overlay.to_logical(sx, sy);
             let hit = *ctx.overlay.hit.lock();
             let button = win::window::left_button_down();
+            if (sx, sy) != last_pos || button || button != prev_button {
+                last_move = Instant::now();
+            }
 
             let in_hit = hit.contains(x, y);
             // A press that starts on the pill keeps capture until release
@@ -270,7 +283,7 @@ pub fn start_cursor_watch(ctx: Arc<AppCtx>) {
                 && win::window::foreground_has_capture();
             let now_inside = in_hit || pressed_inside || dragging_near;
             let dist = hit.distance(x, y);
-            let near = dist < NEAR;
+            let near = dist < if view.awake { NEAR } else { NEAR_ASLEEP };
 
             let want_through = !now_inside || (ctx.overlay.ghost.load(Ordering::Relaxed) && !pressed_inside && !dragging_near);
             if want_through != through {
@@ -281,6 +294,9 @@ pub fn start_cursor_watch(ctx: Arc<AppCtx>) {
                 inside = now_inside;
                 emit_cursor(&ctx, x, y, inside, near, dragging_near);
                 last_emit = Instant::now();
+                if inside {
+                    crate::services::activity::refresh(&ctx, 60_000);
+                }
             } else if near && (sx, sy) != last_pos && last_emit.elapsed() >= Duration::from_millis(16) {
                 emit_cursor(&ctx, x, y, inside, near, dragging_near);
                 last_emit = Instant::now();
@@ -289,7 +305,15 @@ pub fn start_cursor_watch(ctx: Arc<AppCtx>) {
             }
             was_near = near;
             last_pos = (sx, sy);
-            std::thread::sleep(Duration::from_millis(if near || inside { 8 } else { 60 }));
+            if last_move.elapsed() >= STILL {
+                if win::msgloop::wait_for_mouse((sx, sy)) {
+                    std::thread::park();
+                } else {
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+            } else {
+                std::thread::sleep(Duration::from_millis(if near || inside { 8 } else { 60 }));
+            }
         }
     });
 }

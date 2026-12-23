@@ -378,6 +378,8 @@ pub struct SystemState {
     pub battery: Option<BatteryState>,
     pub network: NetworkState,
     pub disk: Option<DiskState>,
+    /// Leave out decoration that costs power (battery, small PC, or by choice).
+    pub saving: bool,
 }
 
 /// CPU/RAM sample, only streamed while the System card is open.

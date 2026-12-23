@@ -3,4 +3,8 @@ import type { BatteryState } from "./BatteryState";
 import type { DiskState } from "./DiskState";
 import type { NetworkState } from "./NetworkState";
 
-export type SystemState = { battery: BatteryState | null, network: NetworkState, disk: DiskState | null, };
+export type SystemState = { battery: BatteryState | null, network: NetworkState, disk: DiskState | null, 
+/**
+ * Leave out decoration that costs power (battery, small PC, or by choice).
+ */
+saving: boolean, };

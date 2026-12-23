@@ -96,6 +96,13 @@ fn next_event(items: &[Reminder], now: i64, hour: u32) -> Option<i64> {
         .min()
 }
 
+/// Look again: the clock changed, or the PC was asleep.
+pub fn changed() {
+    if let Some(ctx) = crate::ctx::get() {
+        ctx.reminders.changed();
+    }
+}
+
 pub fn start(ctx: Arc<AppCtx>, rx: Receiver<RemCmd>) {
     ctx::spawn("reminders", move || loop {
         let now = time::now_ms();
@@ -106,7 +113,7 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<RemCmd>) {
             events::emit_overlay(&ctx.app, events::REMINDERS, ());
         }
         let items = ctx.db.lock().reminders_all().unwrap_or_default();
-        let wait = next_event(&items, now, hour).map(|t| (t - now).clamp(200, 30_000)).unwrap_or(30_000);
+        let wait = next_event(&items, now, hour).map(|t| (t - now).clamp(200, 600_000)).unwrap_or(600_000);
         match rx.recv_timeout(Duration::from_millis(wait as u64)) {
             Ok(RemCmd::Changed) | Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => return,

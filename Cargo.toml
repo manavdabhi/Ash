@@ -18,7 +18,8 @@ thiserror = "2"
 # Small, fast binary: Ash should feel instant and light.
 codegen-units = 1
 lto = true
-opt-level = 3
+# Size over speed: nothing here is hot, and less code means less memory.
+opt-level = "s"
 strip = true
 
 [profile.dev.package."*"]

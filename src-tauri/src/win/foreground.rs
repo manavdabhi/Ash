@@ -122,6 +122,12 @@ fn uwp_child_pid(h: HWND, host_pid: u32) -> Option<u32> {
     (s.found != 0).then_some(s.found)
 }
 
+/// Handle and title only: enough to notice a change, and much cheaper.
+pub fn glance() -> (isize, String) {
+    let h = unsafe { GetForegroundWindow() }.0 as isize;
+    (h, if h == 0 { String::new() } else { window_title(h) })
+}
+
 /// Describe the foreground window, or `None` when nothing is in front.
 pub fn foreground() -> Option<FgWindow> {
     let h = unsafe { GetForegroundWindow() };
@@ -203,10 +209,10 @@ fn version_description(path: &str) -> Option<String> {
 }
 
 /// Is a fullscreen app or game in front on the primary monitor?
-pub fn fullscreen_on_primary(ignore: &[isize]) -> bool {
+pub fn fullscreen_on_primary() -> bool {
     unsafe {
         let h = GetForegroundWindow();
-        if h.0.is_null() || ignore.contains(&(h.0 as isize)) {
+        if h.0.is_null() || pid_of(h) == std::process::id() {
             return false;
         }
         let class = class_name(h);

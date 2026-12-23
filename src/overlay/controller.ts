@@ -10,13 +10,17 @@ import type { DropEvent } from "@/bindings/DropEvent";
 import type { Settings } from "@/bindings/Settings";
 import type { VolumeState } from "@/bindings/VolumeState";
 import { api, EV, on } from "@/lib/backend";
+import { mixHex, parseHex } from "@/lib/format";
+import { PHASES } from "@/personality/ambient";
 import { startPersonality } from "@/personality/director";
+import { usePersonality } from "@/personality/store";
 import { useData } from "@/store/data";
 import { MODULES, useUi, type Mode, type ModuleId } from "@/store/ui";
 import { breaksFocus, dequeue, enqueue, makeBanner, type Queued } from "./banners";
 import { applyZone, DRAG_START, zoneFor, type DockState } from "./dock";
 import { BUBBLE, BUBBLE_GAP, cardSize, catchRect, edgeRect, hitRect, isRichBanner, sizeFor } from "./layout";
-import { DONE_MS, liveKinds } from "./live";
+import { DONE_MS, liveKinds, liveSession } from "./live";
+import { isHidden } from "./sight";
 
 const HOVER_INTENT_MS = 80;
 const LEAVE_DELAY_MS = 400;
@@ -24,6 +28,8 @@ const BANNER_GAP_MS = 380;
 /** Resting at the very edge this long brings a tucked island out. */
 const PEEK_INTENT_MS = 170;
 const HUD_MS = 1500;
+/** Tucked with nothing going on for this long: the whole UI goes to sleep. */
+const DOZE_MS = 5000;
 
 let queue: Queued[] = [];
 /** Quiet banners held back during a focus session (latest per key). */
@@ -64,9 +70,7 @@ function dockState(): DockState {
 }
 
 /** Out of sight right now (tucked and not peeking or saying anything). */
-export function isHidden(mode: Mode, peek: boolean, tucked: boolean, sliding: boolean) {
-  return tucked && !peek && !sliding && mode === "collapsed";
-}
+export { isHidden };
 
 // ───────────── public API for components ─────────────
 
@@ -618,6 +622,47 @@ function reportHitRect() {
   api.setHitRect(rect, catchRect(y), hidden).catch(() => {});
 }
 
+// ───────────── dozing ─────────────
+
+let dozeTimer: number | undefined;
+let dozing = false;
+
+/** Tucked, nobody near, nothing to say and nothing running. */
+function canDoze() {
+  const { cursor, inside, timerDraft, mode, peek, slide } = ui();
+  const data = useData.getState();
+  const tucked = isHidden(mode, peek, dockState().tucked, !!slide);
+  return tucked && data.visible && !cursor && !inside && timerDraft === null && queue.length === 0 && !liveSession(data);
+}
+
+/** The light Windows keeps showing for us while we sleep. */
+export function glintColor(): string {
+  return useData.getState().unread > 0 ? "#c4b5fd" : mixHex("#8b5cf6", PHASES[usePersonality.getState().phase].tint, 0.5);
+}
+
+function considerDozing() {
+  if (!canDoze()) {
+    clear(dozeTimer);
+    dozeTimer = undefined;
+    dozing = false;
+    return;
+  }
+  if (dozing || dozeTimer !== undefined) return;
+  dozeTimer = window.setTimeout(() => {
+    dozeTimer = undefined;
+    if (!canDoze()) return;
+    dozing = true;
+    api
+      .doze(parseHex(glintColor()) ?? [139, 92, 246])
+      .then((ok) => {
+        if (ok) return;
+        dozing = false;
+        considerDozing();
+      })
+      .catch(() => {});
+  }, DOZE_MS);
+}
+
 // ───────────── startup ─────────────
 
 let started = false;
@@ -657,6 +702,12 @@ export function startOverlay() {
       if (ui().mode !== "expanded" && ui().mode !== "permit") setUi({ mode: "collapsed", banner: null, peek: false });
     } else schedulePump(600);
   });
+  on(EV.wake, () => {
+    dozing = false;
+    clear(dozeTimer);
+    dozeTimer = undefined;
+    considerDozing();
+  });
   on<boolean>(EV.toggle, (expanded) => (expanded ? expand() : collapse()));
   on<boolean>(EV.focus, (focused) => {
     if (!focused) collapse();
@@ -680,6 +731,8 @@ export function startOverlay() {
   on(EV.clipboard, () => useData.setState((s) => ({ clipVersion: s.clipVersion + 1 })));
   on(EV.shelf, () => useData.setState((s) => ({ shelfVersion: s.shelfVersion + 1 })));
 
+  useUi.subscribe(considerDozing);
+  useData.subscribe(considerDozing);
   useUi.subscribe((s, prev) => {
     if (s.mode !== prev.mode || s.banner !== prev.banner || s.module !== prev.module || s.cardHeights !== prev.cardHeights || s.peek !== prev.peek) {
       reportHitRect();

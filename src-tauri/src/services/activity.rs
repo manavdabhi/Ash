@@ -1,6 +1,6 @@
 //! Live activity: which app is in front, for how long, and screen time.
 //!
-//! Driven by the foreground hook and the 1-second tick from `win::msgloop`.
+//! Driven by the foreground hook and the tick from `win::msgloop`.
 //! The core logic lives in `ash_core::activity::Tracker`; this file feeds it
 //! from Windows and writes through SQLite.
 
@@ -19,8 +19,8 @@ use crate::{events, services, win};
 
 pub struct ActivityService {
     tracker: Mutex<Tracker>,
-    /// (exe path, title) last reported, to detect title changes on the tick.
-    last: Mutex<Option<(String, String)>>,
+    /// (window, title) last seen, to detect title changes on the tick.
+    last: Mutex<(isize, String)>,
     day: Mutex<NaiveDate>,
     last_push: AtomicI64,
 }
@@ -29,7 +29,7 @@ impl ActivityService {
     pub fn new(settings: &Settings) -> Self {
         ActivityService {
             tracker: Mutex::new(Tracker::new(TrackerConfig::from_settings(&settings.activity))),
-            last: Mutex::new(None),
+            last: Mutex::new((0, String::new())),
             day: Mutex::new(time::today()),
             last_push: AtomicI64::new(0),
         }
@@ -55,8 +55,8 @@ fn current_foreground() -> Result<Option<Foreground>, ()> {
 }
 
 pub fn on_foreground(ctx: &AppCtx) {
+    *ctx.activity.last.lock() = win::foreground::glance();
     let Ok(fg) = current_foreground() else { return };
-    *ctx.activity.last.lock() = fg.as_ref().map(|f| (f.path.clone(), f.title.clone().unwrap_or_default()));
     let now = time::now_ms();
     let evs = {
         let mut tracker = ctx.activity.tracker.lock();
@@ -68,13 +68,9 @@ pub fn on_foreground(ctx: &AppCtx) {
 
 pub fn on_tick(ctx: &AppCtx) {
     // Window titles change without a foreground event (browser tabs…).
-    if let Some(fg) = win::foreground::foreground() {
-        if fg.pid != std::process::id() {
-            let changed = ctx.activity.last.lock().as_ref() != Some(&(fg.path.clone(), fg.title.clone()));
-            if changed {
-                on_foreground(ctx);
-            }
-        }
+    let changed = *ctx.activity.last.lock() != win::foreground::glance();
+    if changed {
+        on_foreground(ctx);
     }
 
     let now = time::now_ms();
@@ -94,7 +90,7 @@ pub fn on_tick(ctx: &AppCtx) {
         let db = ctx.db.lock();
         tracker.on_tick(now, idle, &mut DbSink(&db))
     };
-    let stale = now - ctx.activity.last_push.load(Ordering::Relaxed) >= 60_000;
+    let stale = now - ctx.activity.last_push.load(Ordering::Relaxed) >= 300_000;
     if stale || new_day {
         push(ctx);
     }
@@ -122,6 +118,13 @@ fn handle(ctx: &AppCtx, evs: Vec<TrackerEvent>) {
         }
     }
     if changed {
+        push(ctx);
+    }
+}
+
+/// Someone is looking: push if the last push is older than `max_age_ms`.
+pub fn refresh(ctx: &AppCtx, max_age_ms: i64) {
+    if time::now_ms() - ctx.activity.last_push.load(Ordering::Relaxed) > max_age_ms {
         push(ctx);
     }
 }

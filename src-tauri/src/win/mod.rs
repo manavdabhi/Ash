@@ -6,6 +6,7 @@ pub mod clipboard;
 pub mod drop;
 pub mod folders;
 pub mod foreground;
+pub mod glint;
 pub mod icons;
 pub mod msgloop;
 pub mod network;
@@ -15,6 +16,7 @@ pub mod shell;
 pub mod smtc;
 pub mod sound;
 pub mod volume;
+pub mod webview;
 pub mod window;
 
 use windows::core::PCWSTR;

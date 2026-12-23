@@ -6,6 +6,7 @@
 import { animate, AnimatePresence, motion, useMotionTemplate, useMotionValue, useTransform, type MotionValue, type Transition } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, type PointerEvent as RPointerEvent } from "react";
 import { api } from "@/lib/backend";
+import { useBeat, useCalm } from "@/lib/beat";
 import { mixHex, rgba } from "@/lib/format";
 import * as springs from "@/lib/springs";
 import { isHidden, onPillClick, onPillWheel, onSlideEnd, onSlideMove, onSlideStart } from "@/overlay/controller";
@@ -169,6 +170,12 @@ export function Pill() {
   const strength = (mode === "collapsed" ? 0.26 : mode === "hover" ? 0.46 : full ? 0.5 : 0.36) * glow * (notch ? 0.8 : 1);
   const spread = mode === "collapsed" ? 16 : full ? 52 : 32;
 
+  // ── what keeps moving at rest, on a shared beat
+  const calm = useCalm();
+  const nod = playing && !calm && !hidden && mode !== "expanded" && (settings?.personality.vibeToMusic ?? true);
+  const breathing = !!ring && claude === "working" && !calm;
+  const beat = useBeat(nod || breathing);
+
   // ── a soft light that follows the cursor over the open card
   const isle = useRef<HTMLDivElement>(null);
   const lx = useMotionValue(0);
@@ -271,11 +278,11 @@ export function Pill() {
               }}
             />
             {mode === "expanded" && !reduce ? <motion.div className="isle__light" style={{ background: light }} /> : null}
-            <div className="isle__rim" style={{ ["--ring" as string]: ring ?? "transparent" }} data-ring={ring ? (claude === "working" ? "run" : "on") : undefined} />
+            <div className="isle__rim" style={{ ["--ring" as string]: ring ?? "transparent" }} data-ring={ring ? (claude === "working" ? "run" : "on") : undefined} data-low={breathing && beat % 4 < 2 ? "" : undefined} />
 
             <motion.div className="face" style={{ x: ex, y: ey, width: face, height: face, opacity: faceOpacity }} />
             <motion.div className="eyes-slot" style={{ x: ex, y: ey, scale: es }}>
-              <div className={playing && (settings?.personality.vibeToMusic ?? true) && !reduce ? "eyes-vibe is-vibing" : "eyes-vibe"}>
+              <div className="eyes-vibe" style={nod ? { transform: beat % 2 ? "translateY(0.9px) rotate(1.4deg)" : "translateY(-0.7px) rotate(-1.4deg)" } : undefined}>
                 <Eyes />
               </div>
             </motion.div>

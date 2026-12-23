@@ -91,7 +91,7 @@ export const useData = create<DataState>((set) => ({
   mood: "calm",
   media: emptyMedia,
   activity: emptyActivity,
-  system: { battery: null, network: { online: true, connected: true, wifi: false }, disk: null },
+  system: { battery: null, network: { online: true, connected: true, wifi: false }, disk: null, saving: false },
   resources: null,
   claude: { connected: false, sessions: [] },
   volume: { level: 0, muted: false },

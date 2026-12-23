@@ -7,12 +7,14 @@ use std::time::Duration;
 use ash_core::types::VolumeState;
 
 use crate::ctx::{self, AppCtx};
-use crate::win::volume::{default_id, Endpoint};
+use crate::win::volume::{default_id, watch_default, Endpoint};
 use crate::{events, win};
 
 pub enum VolMsg {
     Changed(VolumeState),
     Set(VolumeState),
+    /// Another output is the default now (headphones in or out).
+    Device,
 }
 
 pub struct VolumeHandle(Sender<VolMsg>);
@@ -39,6 +41,12 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<VolMsg>) {
     ctx::spawn("volume", move || {
         win::shell::init_com();
         let mut ep = open(&tx);
+        let dev_tx = tx.clone();
+        let watch = watch_default(Box::new(move || {
+            let _ = dev_tx.send(VolMsg::Device);
+        }));
+        // The callback is the trigger; without it, look now and then.
+        let wait = Duration::from_secs(if watch.is_some() { 3600 } else { 15 });
         let push = |v: VolumeState| {
             let changed = std::mem::replace(&mut ctx.live.lock().volume, v) != v;
             if changed {
@@ -50,7 +58,7 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<VolMsg>) {
             ctx.live.lock().volume = e.state();
         }
         loop {
-            match rx.recv_timeout(Duration::from_secs(15)) {
+            match rx.recv_timeout(wait) {
                 Ok(VolMsg::Changed(v)) => push(v),
                 Ok(VolMsg::Set(v)) => {
                     // Only the newest of a burst of slider moves matters.
@@ -64,7 +72,7 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<VolMsg>) {
                         e.set(v);
                     }
                 }
-                Err(mpsc::RecvTimeoutError::Timeout) => {
+                Ok(VolMsg::Device) | Err(mpsc::RecvTimeoutError::Timeout) => {
                     // Headphones plugged in or out: follow the new default.
                     if default_id() != ep.as_ref().map(|e| e.id.clone()) {
                         ep = open(&tx);
