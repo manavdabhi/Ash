@@ -615,7 +615,7 @@ function reportHitRect() {
   const live = liveKinds(data);
   const size = sizeFor({ mode, scale, dock, live: live[0] ?? null, rich: isRichBanner(banner), card: cardSize(module, cardHeights) });
   const bubble = live[1] && (mode === "collapsed" || mode === "hover") ? (BUBBLE + BUBBLE_GAP) * scale : 0;
-  const rect = hidden ? edgeRect() : hitRect(size, y, bubble);
+  const rect = hidden ? edgeRect() : hitRect(size, y, bubble, tucked);
   const key = JSON.stringify([rect, hidden]);
   if (key === lastRect) return;
   lastRect = key;

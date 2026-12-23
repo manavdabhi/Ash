@@ -138,11 +138,22 @@ fn ease(on: bool) {
 
 fn apply(ctx: &AppCtx) {
     overlay::nudge_watch();
+    // On the main thread `with_webview` runs at once and holds one of Tauri's
+    // locks meanwhile; sending the missed events from there would wait for
+    // that same lock forever.
+    if std::thread::current().name() == Some("main") {
+        ctx::spawn("rest", || {
+            if let Some(ctx) = ctx::get() {
+                apply(ctx);
+            }
+        });
+        return;
+    }
     let Some(w) = ctx.app.get_webview_window(events::OVERLAY) else { return };
     let _ = w.with_webview(converge);
 }
 
-/// Main thread only.
+/// Main thread only, and only posted there (see [`apply`]).
 fn converge(webview: tauri::webview::PlatformWebview) {
     let Some(ctx) = ctx::get() else { return };
     let want = view();

@@ -82,6 +82,7 @@ jobs:
           $lines
           $sizes = $lines | Select-String 'island (\d+)x(\d+)$' | ForEach-Object { [int]$_.Matches[0].Groups[2].Value }
           if (-not ($sizes | Where-Object { $_ -lt 100 })) { Write-Output '::error::Ash did not come out on hover' }
+          if (@($sizes | Where-Object { $_ -lt 100 }).Count -gt 1) { Write-Output '::error::Ash went in and out while hovering' }
           if (-not ($sizes | Where-Object { $_ -gt 150 })) { Write-Output '::error::Ash did not open on F3' }
           "exe: {0:n1} MB" -f ((Get-Item target/release/ash.exe).Length / 1MB)
       - uses: actions/upload-artifact@v4

@@ -20,9 +20,16 @@ pub fn on_shortcut(app: &AppHandle, _shortcut: &Shortcut, event: ShortcutEvent) 
     }
 }
 
-/// Open or close the card. Focus is taken right here (the hotkey grants
+/// Open or close the card. Focus is taken right away (the hotkey grants
 /// Windows' permission to come to the foreground); the UI then animates.
+/// On its own thread, so each step on the main thread follows the one before:
+/// wake up, show the window, take focus.
 pub fn toggle(app: &AppHandle) {
+    let app = app.clone();
+    ctx::spawn("toggle", move || toggle_now(&app));
+}
+
+fn toggle_now(app: &AppHandle) {
     let Some(c) = ctx::get() else { return };
     if !c.overlay.is_visible() {
         return;

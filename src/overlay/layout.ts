@@ -80,10 +80,15 @@ export function sizeFor({ mode, scale, dock, live, rich, card }: SizeInput): Siz
 export const BUBBLE = 32;
 export const BUBBLE_GAP = 8;
 
-/** The interactive rectangle (window-relative) for a given island size. */
-export function hitRect(size: Size, y: number, bubble: number) {
+/**
+ * The interactive rectangle (window-relative) for a given island size. A
+ * tucked island that came out keeps the strip above it too: the cursor that
+ * called it is still resting at the edge.
+ */
+export function hitRect(size: Size, y: number, bubble: number, tucked = false) {
   const pad = 3;
-  return { x: (WINDOW_W - size.w) / 2 - pad, y: y - pad, w: size.w + bubble + pad * 2, h: size.h + pad * 2 };
+  const top = tucked ? Math.min(y, 0) : y;
+  return { x: (WINDOW_W - size.w) / 2 - pad, y: top - pad, w: size.w + bubble + pad * 2, h: y - top + size.h + pad * 2 };
 }
 
 /** Tucked away: only the very edge of the screen, at the island's place. */
