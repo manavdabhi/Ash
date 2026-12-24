@@ -11,7 +11,10 @@ const HOLD = 260;
 /** How quickly waves travel along the ring. */
 const TENSION = 30_000;
 const DRAG = 7;
-const STEP = 1 / 240;
+/** Smooths out ripples too short to see. */
+const THICK = 60;
+/** Always the same step: an uneven one makes the shortest waves grow without end. */
+const STEP = 1 / 480;
 
 export class Ripple {
   readonly h = new Float32Array(POINTS);
@@ -19,6 +22,10 @@ export class Ripple {
   /** The whole ring swells with the beat, then settles. */
   swell = 0;
   private side = 1;
+  /** Time not yet stepped through. */
+  private left = 0;
+  private pull = new Float32Array(POINTS);
+  private push = new Float32Array(POINTS);
   /** How far the current has carried the crests: sound pushes it, silence stops it. */
   private flow = 0;
 
@@ -36,17 +43,19 @@ export class Ripple {
 
   /** `note(x)`: how loud it is at x, from 0 (lowest) to 1 (highest). */
   step(dt: number, note: (x: number) => number) {
-    const { h, v } = this;
-    const pull = new Float32Array(POINTS);
+    const { h, v, pull, push } = this;
     for (let i = 0; i < POINTS; i++) pull[i] = HOLD * 0.8 * note(Math.abs(away(i)) / (POINTS / 2));
-    for (let left = Math.min(dt, 0.1); left > 1e-5; left -= STEP) {
-      const t = Math.min(left, STEP);
+    this.left = Math.min(this.left + dt, 0.1);
+    for (; this.left >= STEP; this.left -= STEP) {
       for (let i = 0; i < POINTS; i++) {
-        const l = h[(i + POINTS - 1) % POINTS];
-        const r = h[(i + 1) % POINTS];
-        v[i] += (pull[i] - HOLD * h[i] + TENSION * (l + r - 2 * h[i]) - DRAG * v[i]) * t;
+        const l = i ? i - 1 : POINTS - 1;
+        const r = i < POINTS - 1 ? i + 1 : 0;
+        push[i] = pull[i] - HOLD * h[i] + TENSION * (h[l] + h[r] - 2 * h[i]) - DRAG * v[i] + THICK * (v[l] + v[r] - 2 * v[i]);
       }
-      for (let i = 0; i < POINTS; i++) h[i] += v[i] * t;
+      for (let i = 0; i < POINTS; i++) {
+        v[i] += push[i] * STEP;
+        h[i] += v[i] * STEP;
+      }
     }
     this.flow += dt * (3.2 * this.energy() + 9 * this.swell);
     this.swell *= Math.exp(-dt * 6);

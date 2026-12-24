@@ -63,6 +63,32 @@ describe("the light around the island", () => {
       expect(Number.isFinite(most)).toBe(true);
     }
   });
+
+  // Real PCs draw unevenly. This once built up into spikes, then nothing at all.
+  it("stays smooth for minutes, however uneven the frames", () => {
+    for (const ms of [7, 14, 17, 33, 50, 120]) {
+      const r = new Ripple();
+      let seed = 7;
+      const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      let most = 0;
+      let jag = 0;
+      let next = 0;
+      for (let t = 0; t < 120_000; ) {
+        const dt = ms * (0.6 + 0.8 * random());
+        t += dt;
+        if (t > next) {
+          r.beat(1);
+          next = t + 500;
+        }
+        // One band shouting beside silent ones, as in a simple song.
+        r.step(dt / 1000, (x) => (x > 0.3 && x < 0.4 ? 1 : 0));
+        most = Math.max(most, top(r));
+        for (let i = 0; i < POINTS; i++) jag = Math.max(jag, Math.abs(r.h[i] - (r.h[(i + 1) % POINTS] + r.h[(i + POINTS - 1) % POINTS]) / 2));
+      }
+      expect(most, `${ms} ms`).toBeLessThan(2);
+      expect(jag, `${ms} ms`).toBeLessThan(0.12);
+    }
+  });
 });
 
 describe("the outline", () => {

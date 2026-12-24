@@ -179,6 +179,26 @@ if (-not ($beats | Where-Object { $_ })) {
 }
 if (Get-CimInstance Win32_SoundDevice) { Check 'the beat is heard' (@($beats | Where-Object { $_ -gt 100 -and $_ -lt 140 }).Count -gt 0) } else { '      (no sound device here)' }
 
+# The edge: light all along the island's underside, in waves, not spikes. It has moved for a while by now.
+function Edge($name) {
+  $img = New-Object System.Drawing.Bitmap 160, 20
+  [System.Drawing.Graphics]::FromImage($img).CopyFromScreen($mid - 80, 38, 0, 0, $img.Size)
+  $img.Save((Join-Path $Shots "$name.png"))
+  $deep = for ($x = 0; $x -lt 160; $x++) {
+    $n = 0
+    for ($y = 0; $y -lt 20; $y++) { $c = $img.GetPixel($x, $y); if ($c.B -gt 140 -and $c.B -gt $c.G + 40) { $n++ } }
+    $n
+  }
+  $jump = 0
+  for ($x = 1; $x -lt 160; $x++) { $jump = [math]::Max($jump, [math]::Abs($deep[$x] - $deep[$x - 1])) }
+  [pscustomobject]@{ Lit = @($deep | Where-Object { $_ -gt 0 }).Count; Jump = $jump; Deep = ($deep | Measure-Object -Sum).Sum }
+}
+$edges = 1..6 | ForEach-Object { Edge "edge$_"; Start-Sleep -Milliseconds 230 }
+"      columns lit of 160: $($edges.Lit -join ', '); biggest step: $($edges.Jump -join ', ') px; area: $($edges.Deep -join ', ')"
+Check 'the edge glows all along' (($edges.Lit | Measure-Object -Minimum).Minimum -gt 130)
+Check 'in smooth waves' (($edges.Jump | Measure-Object -Maximum).Maximum -le 2)
+Check 'and moves' (@($edges.Deep | Sort-Object -Unique).Count -gt 2)
+
 # The card's own buttons, from the left: previous, 10 s back, pause, 10 s on, next.
 Click $mid 24; Glide $mid 226; Start-Sleep -Seconds 2; Shot 'player'
 function Press($name, $x, $want) {
