@@ -593,3 +593,105 @@ kbd {
   margin: 8px 0 2px 14px;
   align-self: flex-start;
 }
+
+/* ───────────── first start ───────────── */
+.s-welcome {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 48px 26px;
+}
+.s-welcome__face {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 150px;
+  height: 44px;
+  margin-top: 10px;
+  border-radius: 22px;
+  background: #07070b;
+  box-shadow:
+    inset 0 0 0 1px rgba(167, 139, 250, 0.45),
+    0 0 34px rgba(139, 92, 246, 0.5);
+}
+.s-welcome__face i {
+  width: 8px;
+  height: 18px;
+  border-radius: 4px;
+  background: #f5f3ff;
+  box-shadow: 0 0 12px #c4b5fd;
+}
+.s-welcome h1 {
+  margin: 20px 0 4px;
+  font-size: 25px;
+  letter-spacing: -0.02em;
+}
+.s-welcome__lead {
+  margin: 0;
+  color: var(--ash-text-2);
+  font-size: 13.5px;
+}
+.s-welcome__name {
+  display: grid;
+  gap: 8px;
+  width: 320px;
+  margin: 20px 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+}
+.s-welcome__name .s-input {
+  height: 38px;
+  font-size: 14px;
+  text-align: center;
+}
+.s-welcome__tips {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+  max-width: 660px;
+}
+.s-welcome__tips > div {
+  display: grid;
+  align-content: start;
+  grid-template-columns: 17px 1fr;
+  gap: 3px 11px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: rgba(139, 92, 246, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.13);
+}
+.s-welcome__tips svg {
+  color: var(--ash-glow);
+}
+.s-welcome__tips b {
+  font-size: 12.5px;
+}
+.s-welcome__tips span {
+  grid-column: 2;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--ash-text-2);
+}
+.s-welcome__end {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+.s-welcome__end .s-btn {
+  height: 36px;
+  padding: 0 22px;
+}
+.s-btn--go {
+  color: #fff;
+  background: linear-gradient(180deg, #8b5cf6, #6d28d9);
+}
+.s-btn--go:hover {
+  background: linear-gradient(180deg, #9d74f8, #7c3aed);
+}

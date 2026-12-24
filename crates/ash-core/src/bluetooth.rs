@@ -463,7 +463,7 @@ mod tests {
         assert_eq!(classify(0x240404, "boAt Airdopes 141"), BtKind::Earbuds);
         assert_eq!(classify(0x240418, "WH-1000XM4"), BtKind::Headphones);
         assert_eq!(classify(0x240414, "JBL Go"), BtKind::Speaker);
-        assert_eq!(classify(0x5A020C, "Zain's phone"), BtKind::Phone);
+        assert_eq!(classify(0x5A020C, "Sam's phone"), BtKind::Phone);
         assert_eq!(classify(0x002580, "Logi M720"), BtKind::Mouse);
         assert_eq!(classify(0x002540, "K380"), BtKind::Keyboard);
         assert_eq!(classify(0x002508, "Wireless Controller"), BtKind::Gamepad);

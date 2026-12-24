@@ -373,7 +373,7 @@ pub struct PersonalitySettings {
 impl Default for PersonalitySettings {
     fn default() -> Self {
         Self {
-            name: "Zain".into(),
+            name: String::new(),
             playful: true,
             greet: true,
             ambient: true,

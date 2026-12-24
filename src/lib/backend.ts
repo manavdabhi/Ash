@@ -56,9 +56,12 @@ async function load(): Promise<Backend> {
         };
       },
     };
-  } else {
+  } else if (import.meta.env.DEV) {
+    // A browser preview with demo data; not part of the app people install.
     const mock = await import("./mock");
     backend = mock.createMockBackend();
+  } else {
+    throw new Error("Ash runs in its own window, not in a browser");
   }
   return backend;
 }

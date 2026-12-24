@@ -8,13 +8,22 @@ use crate::events;
 use crate::overlay::BROWSER_ARGS;
 
 pub fn open(app: &AppHandle) -> tauri::Result<()> {
+    show(app, "settings.html")
+}
+
+/// The very first start: a short hello that asks for a name.
+pub fn welcome(app: &AppHandle) -> tauri::Result<()> {
+    show(app, "settings.html#welcome")
+}
+
+fn show(app: &AppHandle, page: &str) -> tauri::Result<()> {
     if let Some(w) = app.get_webview_window(events::SETTINGS_WINDOW) {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
         return Ok(());
     }
-    let w = WebviewWindowBuilder::new(app, events::SETTINGS_WINDOW, WebviewUrl::App("settings.html".into()))
+    let w = WebviewWindowBuilder::new(app, events::SETTINGS_WINDOW, WebviewUrl::App(page.into()))
         .title("Ash Settings")
         .inner_size(820.0, 600.0)
         .min_inner_size(680.0, 480.0)

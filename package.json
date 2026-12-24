@@ -1,7 +1,7 @@
 {
   "name": "ash",
   "private": true,
-  "version": "0.4.1",
+  "version": "1.0.0",
   "type": "module",
   "description": "Ash: a quiet floating-pill desktop companion for Windows",
   "scripts": {

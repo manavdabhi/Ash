@@ -51,12 +51,24 @@ function LogCount { if (Test-Path $log) { @(Get-Content $log).Count } else { 0 }
 
 '── one tap: install and start'
 New-Item -ItemType Directory -Force $home2 | Out-Null
-[IO.File]::WriteAllText((Join-Path $home2 'settings.json'), '{"personality":{"greet":false},"apps":{"claude":true},"general":{"autostart":false}}')
+Remove-Item (Join-Path $home2 'settings.json') -ErrorAction SilentlyContinue
 $t = Get-Date
 $p = Start-Process $Setup -PassThru
 Check 'setup finishes by itself' ($p.WaitForExit(120000) -and $p.ExitCode -eq 0)
 "      took $([int]((Get-Date) - $t).TotalSeconds) s"
 Check 'Ash is running' (Until 20 { Get-Process ash -ErrorAction SilentlyContinue })
+Check 'a first start says hello' (Until 20 { (LogSince 0) -match 'first start: saying hello' })
+Start-Sleep -Seconds 8; Shot 'welcome'
+$fresh = Get-Content (Join-Path $home2 'settings.json') -Raw
+Check 'and knows no name yet' ($fresh -match '"name":\s*""')
+[System.Windows.Forms.SendKeys]::SendWait('Robin{ENTER}'); Start-Sleep -Seconds 3
+Check 'it keeps the name it is told' ((Get-Content (Join-Path $home2 'settings.json') -Raw) -match '"name":\s*"Robin"')
+$exe = (Get-Process ash).Path
+Stop-Process -Name ash -Force; Start-Sleep -Seconds 2
+[IO.File]::WriteAllText((Join-Path $home2 'settings.json'), '{"personality":{"greet":false},"apps":{"claude":true},"general":{"autostart":false}}')
+$from = LogCount
+Start-Process $exe; Start-Sleep -Seconds 4
+Check 'the second start does not' (-not ((LogSince $from) -match 'saying hello'))
 $first = (Get-Process ash).Id
 Start-Sleep -Seconds 6
 $p = Start-Process $Setup -PassThru
@@ -209,8 +221,8 @@ function Press($name, $x, $want) {
     $at = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
     [Win.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40
     [Win.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
-    if (Until 3 { (Get-Content $env:FAKE_OUT -Raw) -match "$want @(\d+)" }) {
-      if ((Get-Content $env:FAKE_OUT -Raw) -match "$want @(\d+)") { "      $name took $([long]$Matches[1] - $at) ms" }
+    if (Until 3 { (Get-Content $env:FAKE_OUT -Raw) -match "$want @(?<at>\d+)" }) {
+      if ((Get-Content $env:FAKE_OUT -Raw) -match "$want @(?<at>\d+)") { "      $name took $([long]$Matches['at'] - $at) ms" }
       Check "$name works" $true
       return
     }

@@ -93,8 +93,8 @@ describe("ambient", () => {
   });
 
   it("greets by the time of day", () => {
-    expect(greeting(day(8, 0), "Zain")).toBe("Good morning, Zain");
-    expect(greeting(day(2, 0), "Zain")).toBe("Still up, Zain?");
+    expect(greeting(day(8, 0), "Sam")).toBe("Good morning, Sam");
+    expect(greeting(day(2, 0), "Sam")).toBe("Still up, Sam?");
     expect(greeting(day(15, 0), "")).toBe("Good afternoon");
   });
 });

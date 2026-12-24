@@ -688,7 +688,7 @@ mod tests {
         assert_eq!(t.apply(&ev("PermissionRequest", json!({"tool_name": "AskUserQuestion", "tool_input": {}})), 4), Outcome::Update);
     }
 
-    const EXE: &str = "C:\\Users\\Zain S\\Ash\\ash.exe";
+    const EXE: &str = "C:\\Users\\Sam S\\Ash\\ash.exe";
 
     #[test]
     fn hooks_are_added_and_removed_cleanly() {
@@ -699,7 +699,7 @@ mod tests {
         let mut s = original.clone();
         add_hooks(&mut s, EXE).unwrap();
         assert!(has_hooks(&s, EXE) && !has_hooks(&s, "C:\\other\\ash.exe"));
-        assert_eq!(s["hooks"]["Stop"][1]["hooks"][0]["command"], "C:/Users/Zain S/Ash/ash.exe");
+        assert_eq!(s["hooks"]["Stop"][1]["hooks"][0]["command"], "C:/Users/Sam S/Ash/ash.exe");
         assert_eq!(s["hooks"]["Stop"].as_array().unwrap().len(), 2);
         let once = s.clone();
         add_hooks(&mut s, EXE).unwrap();

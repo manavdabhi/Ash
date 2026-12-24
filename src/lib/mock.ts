@@ -80,7 +80,7 @@ const defaultSettings: Settings = {
   bluetooth: { enabled: true, buds: true, connectBanner: true, lowBanner: true },
   system: { efficiency: "auto", batteryBanners: true, networkBanners: true, downloadBanners: true, diskWarning: true, mediaBanners: true, clipboardFileBanners: true, volumeHud: true },
   ashley: { enabled: true, port: 47653 },
-  personality: { name: "Zain", playful: true, greet: true, ambient: true, vibeToMusic: true, liveliness: 1 },
+  personality: { name: "Sam", playful: true, greet: true, ambient: true, vibeToMusic: true, liveliness: 1 },
   focus: { defaultMinutes: 25, holdBanners: true, chime: true },
   reminders: { chime: true, countdownHour: 9 },
   notifications: { enabled: true, rules: [], codes: true, meetings: true, calls: true, awaySummary: true, shareWithAshley: false },
@@ -140,15 +140,15 @@ export function createMockBackend() {
   };
 
   let clips: ClipItem[] = [
-    { id: 1, kind: "link", preview: "https://github.com/zainshaikh4105-sketch/ash", color: null, thumb: null, sourceApp: "chrome.exe", createdAt: Date.now() - 60_000, pinned: true, length: 44 },
+    { id: 1, kind: "link", preview: "https://github.com/sam/holiday-plan", color: null, thumb: null, sourceApp: "chrome.exe", createdAt: Date.now() - 60_000, pinned: true, length: 44 },
     { id: 2, kind: "color", preview: "#8b5cf6", color: "#8b5cf6", thumb: null, sourceApp: "Figma.exe", createdAt: Date.now() - 300_000, pinned: false, length: 7 },
     { id: 3, kind: "text", preview: "Remember to send the report before lunch, and check the build logs on CI.", color: null, thumb: null, sourceApp: "Code.exe", createdAt: Date.now() - 900_000, pinned: false, length: 72 },
     { id: 4, kind: "image", preview: "Image · 1920×1080", color: null, thumb: art("#0ea5e9", "#6366f1"), sourceApp: "SnippingTool.exe", createdAt: Date.now() - 3_600_000, pinned: false, length: 0 },
     { id: 5, kind: "files", preview: "invoice-oct.pdf, notes.txt", color: null, thumb: null, sourceApp: "explorer.exe", createdAt: Date.now() - 7_200_000, pinned: false, length: 2 },
   ];
   let shelf: ShelfItem[] = [
-    { id: 1, kind: "file", name: "Project brief.pdf", path: "C:\\Users\\Zain\\Documents\\Project brief.pdf", text: null, thumb: appIcon("#dc2626", "P"), size: 1_240_000, exists: true, createdAt: Date.now() - 100_000 },
-    { id: 2, kind: "image", name: "Image 14:02", path: "C:\\Users\\Zain\\AppData\\Roaming\\Ash\\shelf\\image.png", text: null, thumb: art("#f59e0b", "#7c3aed"), size: 384_000, exists: true, createdAt: Date.now() - 200_000 },
+    { id: 1, kind: "file", name: "Project brief.pdf", path: "C:\\Users\\Sam\\Documents\\Project brief.pdf", text: null, thumb: appIcon("#dc2626", "P"), size: 1_240_000, exists: true, createdAt: Date.now() - 100_000 },
+    { id: 2, kind: "image", name: "Image 14:02", path: "C:\\Users\\Sam\\AppData\\Roaming\\Ash\\shelf\\image.png", text: null, thumb: art("#f59e0b", "#7c3aed"), size: 384_000, exists: true, createdAt: Date.now() - 200_000 },
     { id: 3, kind: "link", name: "tauri.app", path: null, text: "https://tauri.app/start/", thumb: null, size: null, exists: true, createdAt: Date.now() - 300_000 },
     { id: 4, kind: "text", name: "Shopping: dates, milk, bread", path: null, text: "Shopping: dates, milk, bread", thumb: null, size: null, exists: true, createdAt: Date.now() - 400_000 },
   ];
@@ -421,7 +421,7 @@ export function createMockBackend() {
           emit("ash://reminders", null);
           return undefined as T;
         case "app_info":
-          return { version: "0.1.0-preview", dataDir: "C:\\Users\\Zain\\AppData\\Roaming\\Ash", ashleyPort: 47653, trackingPaused: false } as T;
+          return { version: "0.1.0-preview", dataDir: "C:\\Users\\Sam\\AppData\\Roaming\\Ash", ashleyPort: 47653, trackingPaused: false } as T;
         default:
           return undefined as T;
       }

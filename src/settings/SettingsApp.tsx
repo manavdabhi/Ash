@@ -13,6 +13,7 @@ import { Appearance, General } from "./sections/General";
 import { Personality } from "./sections/Personality";
 import { Activity, Clipboard, System } from "./sections/Tracking";
 import { useSettings } from "./useSettings";
+import { Welcome } from "./Welcome";
 
 const PAGES: { id: string; label: string; icon: typeof Info; view: () => ReactElement }[] = [
   { id: "general", label: "General", icon: Settings2, view: General },
@@ -43,6 +44,7 @@ export function SettingsApp() {
   const toast = useSettings((s) => s.toast);
   const saving = useSettings((s) => s.saving);
   const [page, setPage] = useState(PAGES[0].id);
+  const [welcome, setWelcome] = useState(location.hash === "#welcome");
 
   useEffect(() => {
     useSettings.getState().load();
@@ -64,10 +66,10 @@ export function SettingsApp() {
             <i />
             <i />
           </span>
-          Ash Settings
+          {welcome ? "Welcome" : "Ash Settings"}
         </div>
         <div className="s-titlebar__status" data-tauri-drag-region>
-          {saving ? "Saving…" : error ? "" : settings ? "Saved" : ""}
+          {welcome || error || !settings ? "" : saving ? "Saving…" : "Saved"}
         </div>
         <button className="s-winbtn" aria-label="Minimise" onClick={() => windowAction("minimize")}>
           <Minus size={14} />
@@ -76,6 +78,9 @@ export function SettingsApp() {
           <X size={14} />
         </button>
       </header>
+      {welcome ? (
+        <Welcome onSettings={() => setWelcome(false)} onDone={() => windowAction("close")} />
+      ) : (
       <div className="s-body">
         <nav className="s-nav">
           {PAGES.map((p) => (
@@ -94,6 +99,7 @@ export function SettingsApp() {
           </motion.div>
         </main>
       </div>
+      )}
       <AnimatePresence>
         {toast && (
           <motion.div

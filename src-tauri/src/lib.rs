@@ -31,7 +31,8 @@ use crate::services::{activity, clipboard, media, mood, notifications, reminders
 pub fn run() {
     let paths = Paths::resolve();
     let (settings, issue) = Settings::load(&paths.settings);
-    if matches!(issue, Some(LoadIssue::Missing)) {
+    let first_start = matches!(issue, Some(LoadIssue::Missing));
+    if first_start {
         let _ = settings.save(&paths.settings);
     }
     let log_dir = paths.logs.clone();
@@ -212,6 +213,12 @@ pub fn run() {
                 log::warn!("tray icon failed: {e}");
             }
             sync_autostart(&handle, settings.general.autostart);
+            if first_start {
+                log::info!("first start: saying hello");
+                if let Err(e) = settings_window::welcome(&handle) {
+                    log::warn!("welcome window failed: {e}");
+                }
+            }
 
             // Replace the webview's drop target with Ash's (files, text, links, images)
             // once WebView2 has created its child windows; once more a little
