@@ -45,7 +45,8 @@
     const tell = (what) => ipcRenderer.send("answer", `${what} @${Date.now()}`);
     let was = 0;
     a.ontimeupdate = () => a.seeking || (was = a.currentTime);
-    a.onseeked = () => tell(`moved ${(a.currentTime - was).toFixed(1)}`);
+    // Not "seeked": by then timeupdate has already told the new position.
+    a.onseeking = () => tell(`moved ${(a.currentTime - was).toFixed(1)}`);
     for (const what of ["nexttrack", "previoustrack"]) navigator.mediaSession.setActionHandler(what, () => tell(what));
   }
 </script>

@@ -1,0 +1,52 @@
+# Temporary: why is the music edge missing on this machine? Uses an installer that is already built.
+name: diag
+on:
+  push:
+    paths: [".github/workflows/diag.yml", "scripts/diag.mjs"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  look:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: ash-setup, path: out, run-id: 51542092085, github-token: "${{ github.token }}" }
+      - uses: LABSN/sound-ci-helpers@v1
+        continue-on-error: true
+      - shell: pwsh
+        run: |
+          mkdir "$env:RUNNER_TEMP/el" | Out-Null
+          Push-Location "$env:RUNNER_TEMP/el"
+          npm init -y | Out-Null
+          npm install electron --no-fund --no-audit
+          node node_modules/electron/install.js
+          Pop-Location
+          New-Item -ItemType Directory -Force "$env:APPDATA/Ash", shots | Out-Null
+          Set-Content "$env:APPDATA/Ash/settings.json" '{"personality":{"greet":false},"general":{"autostart":false}}'
+          Start-Process "$pwd/out/Ash Setup.exe" -Wait
+          Start-Sleep 5
+          $exe = (Get-Process ash).Path
+          Stop-Process -Name ash -Force; Start-Sleep 3
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222 --remote-allow-origins=*'
+          Start-Process $exe
+          node scripts/diag.mjs song "$env:RUNNER_TEMP/beat.wav"
+          $env:FAKE_SONG = "$env:RUNNER_TEMP/beat.wav" -replace '\\', '/'
+          $env:FAKE_OUT = "$env:RUNNER_TEMP/o.txt"; $env:FAKE_IN = "$env:RUNNER_TEMP/i.txt"
+          Start-Process "$env:RUNNER_TEMP/el/node_modules/electron/dist/electron.exe" -ArgumentList "`"$pwd/scripts/fake-app`""
+          Start-Sleep 14
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          function Shot($n) { $i = New-Object System.Drawing.Bitmap $s.Width, 300; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$pwd/shots/$n.png") }
+          Shot 'before'
+          node scripts/diag.mjs look
+          Shot 'variants'
+          node scripts/diag.mjs after
+          Start-Sleep 1; Shot 'after'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: diag, path: shots, retention-days: 1 }

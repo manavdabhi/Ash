@@ -267,7 +267,8 @@ export function createMockBackend() {
     mood: (m: Mood) => emit("ash://mood", m),
     drop: (phase: "enter" | "drop" | "leave") =>
       emit("ash://drop", { phase, x: 320, y: 30, kinds: ["files"], caught: phase === "drop" ? 3 : 0 }),
-    media: (playing: boolean) => {
+    media: (playing: boolean, more: Partial<MediaState> = {}) => {
+      Object.assign(media, more);
       media.playing = playing;
       media.active = true;
       media.sampledAt = Date.now();
