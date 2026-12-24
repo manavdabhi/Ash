@@ -9,7 +9,7 @@ permissions:
 jobs:
   look:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,7 +28,7 @@ jobs:
           Pop-Location
           New-Item -ItemType Directory -Force "$env:APPDATA/Ash", shots | Out-Null
           Set-Content "$env:APPDATA/Ash/settings.json" '{"personality":{"greet":false},"general":{"autostart":false}}'
-          Start-Process "$pwd/out/Ash Setup.exe" -Wait
+          (Start-Process "$pwd/out/Ash Setup.exe" -PassThru).WaitForExit(60000)
           Start-Sleep 5
           $exe = (Get-Process ash).Path
           Stop-Process -Name ash -Force; Start-Sleep 3
