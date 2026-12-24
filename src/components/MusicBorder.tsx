@@ -10,6 +10,8 @@ import { outline, Ripple } from "@/lib/ripple";
 /** Room around the island for the waves and their glow. */
 const ROOM = 26;
 const SIDES = 220;
+/** The glow is drawn this small and scaled up: soft anyway, and a fraction of the work. */
+const SOFT = 0.25;
 
 interface Props {
   on: boolean;
@@ -31,6 +33,8 @@ export function MusicBorder({ on, color, w, h, top, bottom, notch, reach, glow }
   water.current ??= new Ripple();
   const line = useRef(new Float32Array(SIDES * 4));
   const beats = useRef(0);
+  const soft = useRef<HTMLCanvasElement>(null as unknown as HTMLCanvasElement);
+  soft.current ??= document.createElement("canvas");
   const height = useRef(reach);
 
   // The colour and the height of the waves glide over when the song or the shape changes.
@@ -67,6 +71,8 @@ export function MusicBorder({ on, color, w, h, top, bottom, notch, reach, glow }
       el.style.width = `${cw}px`;
       el.style.height = `${ch}px`;
       el.style.marginLeft = `${-cw / 2}px`;
+      soft.current.width = cw * SOFT;
+      soft.current.height = ch * SOFT;
     }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
@@ -119,10 +125,18 @@ export function MusicBorder({ on, color, w, h, top, bottom, notch, reach, glow }
     };
     ctx.lineJoin = "round";
     // The glow: thin veils on top of each other, so it fades without steps.
-    ctx.strokeStyle = paint((0.022 + 0.03 * e) * glow, 0);
-    for (let width = 26; width >= 3; width -= 2.5) {
-      ctx.lineWidth = width;
-      ctx.stroke(crest);
+    const g = soft.current.getContext("2d");
+    if (g) {
+      g.setTransform(SOFT, 0, 0, SOFT, 0, 0);
+      g.clearRect(0, 0, cw, ch);
+      g.translate(cw / 2, ROOM);
+      g.lineJoin = "round";
+      g.strokeStyle = paint((0.045 + 0.06 * e) * glow, 0);
+      for (let width = 26; width >= 6; width -= 5) {
+        g.lineWidth = width;
+        g.stroke(crest);
+      }
+      ctx.drawImage(soft.current, -cw / 2, -ROOM, cw, ch);
     }
     ctx.fillStyle = paint(0.2 + 0.2 * e, 0);
     ctx.fill(behind);
