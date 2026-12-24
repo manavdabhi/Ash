@@ -5,6 +5,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::Arc;
 use std::time::Duration;
 
+use ash_core::playhead::{Mark, Pace, SETTLE_MS, SKIP_MS};
 use ash_core::types::{Banner, BannerKind, BannerPriority, MediaAction, MediaState};
 use ash_core::{imaging, time};
 
@@ -35,6 +36,29 @@ const ASK_AGAIN: [Duration; 3] = [Duration::from_millis(400), Duration::from_mil
 const WHILE_PLAYING: Duration = Duration::from_secs(10);
 const OTHERWISE: Duration = Duration::from_secs(600);
 
+/// Do what a button asks, at once. Returns where a jump went.
+fn act(s: &smtc::Session, action: MediaAction, aim: Option<Mark>) -> Option<Mark> {
+    let now = time::now_ms();
+    let pb = smtc::playback(s, now);
+    let pace = Pace { playing: pb.playing, rate: pb.rate, duration_ms: pb.duration_ms };
+    let to = match action {
+        MediaAction::Back | MediaAction::Forward => {
+            let reported = Mark { pos_ms: pb.position_ms, at: pb.sampled_at };
+            let here = aim.map_or(reported, |a| a.or_reported(reported, pace, now));
+            here.skipped(if action == MediaAction::Back { -SKIP_MS } else { SKIP_MS }, pace, now)
+        }
+        // A video on its own has no previous one: start it over.
+        MediaAction::Prev if !pb.can_prev && pb.can_seek => Mark { pos_ms: 0, at: now },
+        _ => {
+            smtc::control(s, action);
+            return aim;
+        }
+    };
+    let taken = smtc::seek(s, to.pos_ms);
+    log::debug!("media: jump to {} ms {}", to.pos_ms, if taken { "taken" } else { "refused" });
+    if taken { Some(to) } else { aim }
+}
+
 struct Art {
     key: String,
     url: Option<String>,
@@ -60,16 +84,12 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Wake>) {
         let mut last = MediaState::default();
         let mut first = true;
         let mut asked = 0;
+        let mut aim: Option<Mark> = None;
         let mut pending = vec![Wake::SessionChanged];
 
         loop {
             let session_changed = pending.contains(&Wake::SessionChanged);
             let props_changed = session_changed || pending.contains(&Wake::PropsChanged);
-            for w in &pending {
-                if let (Wake::Action(a), Some(s)) = (w, &session) {
-                    smtc::control(s, *a);
-                }
-            }
             pending.clear();
 
             if session_changed {
@@ -85,6 +105,9 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Wake>) {
                         props = smtc::props(s).unwrap_or_default();
                     }
                     let key = format!("{}\u{1}{}\u{1}{}", props.title, props.artist, props.album);
+                    if key != art.key {
+                        aim = None;
+                    }
                     if key != art.key || (props_changed && art.url.is_none()) {
                         let image = props
                             .thumbnail
@@ -97,7 +120,12 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Wake>) {
                             accent: image.as_ref().and_then(imaging::dominant_color),
                         };
                     }
-                    let pb = smtc::playback(s, time::now_ms());
+                    let now = time::now_ms();
+                    let pb = smtc::playback(s, now);
+                    let mut mark = Mark { pos_ms: pb.position_ms, at: pb.sampled_at };
+                    if let Some(a) = aim {
+                        mark = a.or_reported(mark, Pace { playing: pb.playing, rate: pb.rate, duration_ms: pb.duration_ms }, now);
+                    }
                     MediaState {
                         active: !props.title.is_empty() || pb.playing,
                         playing: pb.playing,
@@ -105,15 +133,16 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Wake>) {
                         title: props.title.clone(),
                         artist: props.artist.clone(),
                         album: props.album.clone(),
-                        position_ms: pb.position_ms,
+                        position_ms: mark.pos_ms,
                         duration_ms: pb.duration_ms,
-                        sampled_at: pb.sampled_at,
+                        sampled_at: mark.at,
                         rate: pb.rate,
                         art: art.url.clone(),
                         accent: art.accent.clone(),
                         can_prev: pb.can_prev,
                         can_next: pb.can_next,
                         can_toggle: pb.can_toggle,
+                        can_seek: pb.can_seek,
                     }
                 }
             };
@@ -140,14 +169,30 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Wake>) {
                     _ if last.playing => WHILE_PLAYING,
                     _ => OTHERWISE,
                 };
+                // After a jump, look once more what the player made of it.
+                let wait = if aim.is_some() { wait.min(Duration::from_millis(SETTLE_MS as u64)) } else { wait };
                 match rx.recv_timeout(wait) {
+                    Ok(Wake::Action(a)) => {
+                        asked = 0;
+                        if let Some(s) = &session {
+                            aim = act(s, a, aim);
+                        }
+                        pending.push(Wake::PlaybackChanged);
+                    }
                     Ok(w) => {
                         asked = 0;
                         pending.push(w);
                         std::thread::sleep(Duration::from_millis(90));
                         while let Ok(w) = rx.try_recv() {
+                            if let (Wake::Action(a), Some(s)) = (w, &session) {
+                                aim = act(s, a, aim);
+                            }
                             pending.push(w);
                         }
+                    }
+                    Err(mpsc::RecvTimeoutError::Timeout) if aim.is_some() => {
+                        aim = None;
+                        pending.push(Wake::PlaybackChanged);
                     }
                     Err(mpsc::RecvTimeoutError::Timeout) => {
                         asked = (asked + 1).min(ASK_AGAIN.len());

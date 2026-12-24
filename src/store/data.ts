@@ -61,6 +61,7 @@ export const emptyMedia: MediaState = {
   canPrev: false,
   canNext: false,
   canToggle: false,
+  canSeek: false,
 };
 
 export const emptyActivity: ActivityNow = {

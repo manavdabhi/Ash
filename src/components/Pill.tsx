@@ -29,6 +29,7 @@ import { HoverLine } from "./HoverLine";
 import { Hud } from "./Hud";
 import { LiveLine } from "./LiveLine";
 import { PermitContent } from "./PermitContent";
+import { MusicBorder } from "./MusicBorder";
 import { Particles, PillFx } from "./PillFx";
 
 /** Where Ash's face sits inside a card (from the card's top centre), if it has one. */
@@ -311,6 +312,17 @@ export function Pill() {
               )}
             </AnimatePresence>
           </motion.div>
+          <MusicBorder
+            on={playing && !still && !hidden && !ring && mode !== "permit" && mode !== "catch"}
+            color={accent ?? "#8b5cf6"}
+            w={w}
+            h={h}
+            top={top}
+            bottom={r}
+            notch={notch}
+            reach={mode === "collapsed" ? 8 : 12}
+            glow={glow}
+          />
           <AnimatePresence>
             {slide ? (
               <motion.div

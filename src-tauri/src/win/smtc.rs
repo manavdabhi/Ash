@@ -5,8 +5,8 @@
 use std::sync::mpsc::Sender;
 
 use windows::Foundation::TypedEventHandler;
+pub use windows::Media::Control::GlobalSystemMediaTransportControlsSession as Session;
 use windows::Media::Control::{
-    GlobalSystemMediaTransportControlsSession as Session,
     GlobalSystemMediaTransportControlsSessionManager as Manager,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
 };
@@ -121,6 +121,7 @@ pub struct Playback {
     pub can_prev: bool,
     pub can_next: bool,
     pub can_toggle: bool,
+    pub can_seek: bool,
 }
 
 /// 100-ns ticks since 1601-01-01 → Unix ms.
@@ -143,12 +144,15 @@ pub fn playback(s: &Session, now_ms: i64) -> Playback {
             out.can_toggle = c.IsPlayPauseToggleEnabled().unwrap_or(false)
                 || c.IsPlayEnabled().unwrap_or(false)
                 || c.IsPauseEnabled().unwrap_or(false);
+            out.can_seek = c.IsPlaybackPositionEnabled().unwrap_or(false);
         }
     }
     if let Ok(tl) = s.GetTimelineProperties() {
         let start = tl.StartTime().map(|t| t.Duration).unwrap_or(0);
         let end = tl.EndTime().map(|t| t.Duration).unwrap_or(0);
         let pos = tl.Position().map(|t| t.Duration).unwrap_or(0);
+        // Not every player that can be moved also says so on its controls.
+        out.can_seek |= tl.MaxSeekTime().is_ok_and(|t| t.Duration > start);
         out.duration_ms = ((end - start).max(0) / 10_000) as u32;
         out.position_ms = ((pos - start).max(0) / 10_000) as u32;
         // Some apps never set LastUpdatedTime; then trust "now".
@@ -223,8 +227,15 @@ pub fn control(s: &Session, action: MediaAction) {
         MediaAction::Toggle => s.TryTogglePlayPauseAsync(),
         MediaAction::Next => s.TrySkipNextAsync(),
         MediaAction::Prev => s.TrySkipPreviousAsync(),
+        // These are a matter of where to: see `seek`.
+        MediaAction::Back | MediaAction::Forward => return,
     };
-    if let Ok(op) = r {
-        let _ = op.join();
-    }
+    let taken = r.and_then(|op| op.join()).unwrap_or(false);
+    log::debug!("media: {action:?} {}", if taken { "taken" } else { "refused" });
+}
+
+/// Move to a position in the song. False: the player didn't take it.
+pub fn seek(s: &Session, to_ms: u32) -> bool {
+    let start = s.GetTimelineProperties().and_then(|t| t.StartTime()).map_or(0, |t| t.Duration);
+    s.TryChangePlaybackPositionAsync(start + to_ms as i64 * 10_000).and_then(|op| op.join()).unwrap_or(false)
 }

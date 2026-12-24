@@ -28,6 +28,17 @@
   position: relative;
   pointer-events: none;
 }
+/* The song's colour, moving with its sound (MusicBorder.tsx). */
+.wave-rim {
+  position: absolute;
+  left: 50%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.wave-rim.is-on {
+  opacity: 1;
+}
 /* Rounded shoulders that melt the notch into the screen edge. */
 .ear {
   position: absolute;
@@ -1233,7 +1244,6 @@
 }
 .media__cover {
   flex: none;
-  will-change: transform;
 }
 /* The song, live: sixteen bars from low to high. */
 .spectrum {
@@ -1315,7 +1325,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 22px;
+  gap: 14px;
 }
 .ctl {
   display: grid;
@@ -1331,6 +1341,32 @@
 }
 .ctl:disabled {
   opacity: 0.3;
+}
+.ctl svg {
+  transition: transform 0.16s ease-out;
+}
+.ctl:not(:disabled):hover svg {
+  transform: scale(1.14);
+}
+.ctl:not(:disabled):not(.ctl--main):hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.ctl:not(:disabled):active svg {
+  transform: scale(0.86);
+  transition-duration: 0.05s;
+}
+.ctl--skip {
+  position: relative;
+}
+.ctl--skip b {
+  position: absolute;
+  inset: 1px 0 0;
+  display: grid;
+  place-items: center;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  pointer-events: none;
 }
 .ctl--main {
   width: 40px;

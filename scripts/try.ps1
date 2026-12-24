@@ -76,7 +76,7 @@ $env:FAKE_SONG = ''
 Set-Content $env:FAKE_OUT ''; Set-Content $env:FAKE_IN ''
 # A song with a kick twice a second.
 $song = Join-Path $env:TEMP 'beat.wav'
-$rate = 44100; $n = $rate * 20
+$rate = 44100; $n = $rate * 60
 $ms = New-Object IO.MemoryStream; $w = New-Object IO.BinaryWriter $ms
 $w.Write([Text.Encoding]::ASCII.GetBytes('RIFF')); $w.Write([int](36 + 2 * $n)); $w.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt '))
 $w.Write([int]16); $w.Write([int16]1); $w.Write([int16]1); $w.Write([int]$rate); $w.Write([int]($rate * 2)); $w.Write([int16]2); $w.Write([int16]16)
@@ -87,7 +87,7 @@ for ($i = 0; $i -lt $beat.Length; $i++) {
   $beat[$i] = [int16](30000 * (0.7 * [math]::Sin(2 * [math]::PI * 60 * $s) * [math]::Exp(-14 * $s) + 0.05 * [math]::Sin(2 * [math]::PI * 440 * $s)))
 }
 $bytes = New-Object byte[] ($beat.Length * 2); [Buffer]::BlockCopy($beat, 0, $bytes, 0, $bytes.Length)
-for ($i = 0; $i -lt 40; $i++) { $w.Write($bytes) }
+for ($i = 0; $i -lt 120; $i++) { $w.Write($bytes) }
 [IO.File]::WriteAllBytes($song, $ms.ToArray())
 $env:FAKE_SONG = $song -replace '\\', '/'
 
@@ -178,6 +178,32 @@ if (-not ($beats | Where-Object { $_ })) {
   "      beats a minute heard: $($beats -join ', ')"
 }
 if (Get-CimInstance Win32_SoundDevice) { Check 'the beat is heard' (@($beats | Where-Object { $_ -gt 100 -and $_ -lt 140 }).Count -gt 0) } else { '      (no sound device here)' }
+
+# The card's own buttons, from the left: previous, 10 s back, pause, 10 s on, next.
+Click $mid 24; Glide $mid 226; Start-Sleep -Seconds 2; Shot 'player'
+function Press($name, $x, $want) {
+  # Near its start or end the song can't move the full 10 seconds: then once more.
+  for ($try = 0; $try -lt 3; $try++) {
+    Set-Content $env:FAKE_OUT ''
+    Glide ($mid + $x) 224; Start-Sleep -Milliseconds 400
+    $at = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    [Win.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40
+    [Win.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+    if (Until 3 { (Get-Content $env:FAKE_OUT -Raw) -match "$want @(\d+)" }) {
+      if ((Get-Content $env:FAKE_OUT -Raw) -match "$want @(\d+)") { "      $name took $([long]$Matches[1] - $at) ms" }
+      Check "$name works" $true
+      return
+    }
+    "      $name, try $($try + 1): the player says '$((Get-Content $env:FAKE_OUT -Raw).Trim())'"
+  }
+  Check "$name works" $false
+}
+Press '10 seconds on' -76 'moved (9\.\d|10\.\d)'
+Press '10 seconds back' -176 'moved -(9\.\d|10\.\d)'
+Press 'Next' -31 'nexttrack'
+Press 'Previous' -223 'previoustrack'
+Shot 'pressed'
+Glide 900 700; Start-Sleep -Seconds 3
 
 # Players come and go: every time the bars must notice.
 $heard = 0

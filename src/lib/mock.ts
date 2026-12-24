@@ -135,6 +135,7 @@ export function createMockBackend() {
     canPrev: true,
     canNext: true,
     canToggle: true,
+    canSeek: true,
   };
 
   let clips: ClipItem[] = [
@@ -329,6 +330,12 @@ export function createMockBackend() {
           if (a.action === "toggle") {
             media.playing = !media.playing;
             media.sampledAt = Date.now();
+            emit("ash://media", { ...media });
+          } else {
+            const now = media.positionMs + (media.playing ? Date.now() - media.sampledAt : 0);
+            media.positionMs = a.action === "back" ? Math.max(0, now - 10_000) : a.action === "forward" ? Math.min(media.durationMs, now + 10_000) : 0;
+            media.sampledAt = Date.now();
+            claude.log.push(`media:${a.action as string}`);
             emit("ash://media", { ...media });
           }
           return undefined as T;

@@ -27,6 +27,9 @@ export class MusicMotion {
   nod = 0;
   /** How far it leans, alternating with the beats (−1…1). */
   lean = 0;
+  /** Beats so far, and how hard the last one hit (0–1). */
+  beats = 0;
+  force = 0;
 
   private target = new Float32Array(BANDS);
   private nodSpeed = 0;
@@ -42,7 +45,14 @@ export class MusicMotion {
     if (f.beat > 0) this.hit(f.beat / 100);
   }
 
+  /** 1 while real sound is heard, 0 once the rhythm is made up. */
+  get real() {
+    return 1 - this.made;
+  }
+
   private hit(force: number) {
+    this.beats++;
+    this.force = force;
     this.pulse = Math.max(this.pulse, 0.55 + 0.45 * force);
     this.nodSpeed += 13 * (0.5 + 0.5 * force);
     this.side = -this.side;
@@ -76,6 +86,14 @@ export class MusicMotion {
     this.nod = Math.max(-1, Math.min(1, this.nod));
   }
 
+  /** How loud it is at `x`, from 0 (lowest notes) to 1 (highest). */
+  note(x: number): number {
+    const p = Math.max(0, Math.min(1, x)) * (BANDS - 1);
+    const i = Math.min(BANDS - 2, Math.floor(p));
+    const v = this.bands[i] + (this.bands[i + 1] - this.bands[i]) * (p - i);
+    return v * v;
+  }
+
   /** `n` bars out of the bands, low notes left; never quite flat. */
   bar(i: number, n: number): number {
     const from = Math.floor((i * BANDS) / n);
@@ -101,7 +119,8 @@ function invented(i: number, now: number, pulse: number): number {
 
 // ───────────── one loop for everything ─────────────
 
-type Draw = (m: MusicMotion) => void;
+/** `dt`: seconds since the last frame. */
+type Draw = (m: MusicMotion, dt: number) => void;
 
 const motion = new MusicMotion();
 const draws = new Set<Draw>();
@@ -128,9 +147,10 @@ function frame(t: number) {
   acc += Math.min(d, 100);
   odd = (odd + 1) % everyNth(gap, useData.getState().system.saving);
   if (odd) return;
-  motion.step(acc / 1000, performance.now());
+  const dt = acc / 1000;
+  motion.step(dt, performance.now());
   acc = 0;
-  draws.forEach((fn) => fn(motion));
+  draws.forEach((fn) => fn(motion, dt));
 }
 
 function start() {
@@ -163,7 +183,7 @@ export function useMusic(active: boolean, draw: Draw) {
   latest.current = draw;
   useEffect(() => {
     if (!active) return;
-    const fn: Draw = (m) => latest.current(m);
+    const fn: Draw = (m, dt) => latest.current(m, dt);
     draws.add(fn);
     start();
     return () => {

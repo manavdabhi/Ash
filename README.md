@@ -78,7 +78,7 @@ The case only reports while it's open or holding a bud, so its last value stays 
 ## The cards
 
 - **Home** has four looks: clock, dials, colours, all apps. The palette icon at the top right chooses.
-- **Music** takes its colour from the album art. The bars, the eyes and the cover move with what your speakers really play. Lyrics follow the song: from `.lrc` files in `%APPDATA%\Ash\lyrics`, or found on lrclib.net, also when a browser only reports a video's title. None, or the wrong ones? Point at them and press the magnifier to pick them yourself; Ash remembers.
+- **Music** takes its colour from the album art. Ash's edge turns liquid in that colour: every beat sends a wave around it, and the bars and the eyes move along, all from what your speakers really play. Silence stops the edge. The arrows with a 10 skip ten seconds back or on in the same song or video, if the player allows it. Lyrics follow the song: from `.lrc` files in `%APPDATA%\Ash\lyrics`, or found on lrclib.net, also when a browser only reports a video's title. None, or the wrong ones? Point at them and press the magnifier to pick them yourself; Ash remembers.
 - **Focus** has a dial to turn, quick presets, and the time you'll be done.
 - **Calendar** shows your reminders and countdowns by week or month. It doesn't connect to Google or Outlook.
 - **Tray** keeps what you drop. **Send to phone** shows a QR code: the phone downloads straight from this PC over your Wi-Fi. The link has a random address and closes after an hour or when you press Stop. It's plain HTTP, so use it on a network you trust. Windows Firewall may ask the first time: allow *private networks*.
@@ -117,14 +117,14 @@ The first build compiles the Rust side and takes a few minutes; after that it's 
 ```powershell
 cd C:\Ash
 npm run tauri build
-# → target\release\bundle\nsis\Ash_0.4.0_x64-setup.exe   (per-user install, no admin)
-# → target\release\bundle\msi\Ash_0.4.0_x64_en-US.msi
-$env:ASH_INSTALLER = (Resolve-Path target\release\bundle\nsis\Ash_0.4.0_x64-setup.exe)
+# → target\release\bundle\nsis\Ash_0.4.1_x64-setup.exe   (per-user install, no admin)
+# → target\release\bundle\msi\Ash_0.4.1_x64_en-US.msi
+$env:ASH_INSTALLER = (Resolve-Path target\release\bundle\nsis\Ash_0.4.1_x64-setup.exe)
 cargo build --release -p ash-setup
 # → target\release\ash-setup.exe   (one double-click: installs the one above and starts Ash)
 ```
 
-Every push also builds it on GitHub Actions: open the repo's **Actions** tab, pick the latest **build** run, download **ash-setup**, unzip it and double-click **Ash Setup**. It closes a running Ash, installs without questions, keeps your settings and starts the new one. Pushing a tag like `v0.4.0` creates a draft release.
+Every push also builds it on GitHub Actions: open the repo's **Actions** tab, pick the latest **build** run, download **ash-setup**, unzip it and double-click **Ash Setup**. It closes a running Ash, installs without questions, keeps your settings and starts the new one. Pushing a tag like `v0.4.1` creates a draft release.
 
 It isn't code-signed, so Windows SmartScreen will say "Windows protected your PC". Click **More info → Run anyway**.
 
@@ -148,7 +148,7 @@ Run `npm run tauri dev`, then go through these. Logs are in `%APPDATA%\Ash\logs\
 - Test the Ashley moods: `powershell -ExecutionPolicy Bypass -File scripts\ashley-test.ps1 thinking` (also `listening`, `working`). It ends with `done`, which makes the eyes happy for a moment.
 - Banners queue one at a time; skipping several songs quickly gives just one banner.
 
-**3. Media.** Play something in Spotify, YouTube (any browser) or VLC. Equaliser beside the eyes, glow tinted by the album art, a banner on each track change. Card → Music: art, progress, lyrics, play/pause/next/prev. Change the volume with the keyboard: the bar appears.
+**3. Media.** Play something in Spotify, YouTube (any browser) or VLC. Equaliser beside the eyes, glow tinted by the album art, a banner on each track change. Card → Music: art, progress, lyrics, play/pause/next/prev, 10 seconds back and on. Change the volume with the keyboard: the bar appears.
 
 **4. Activity.** Use a few apps for a while. Card → Activity: today's screen time, top apps with icons, focus time, the 7-day chart. "Pause tracking" stops recording. After 90 min without a 5-minute break: "Take a short break".
 
@@ -407,7 +407,7 @@ Helpers: `cargo run -p ash-core --example hooks -- settings <path to ash.exe>` (
 - **No media.** Ash sees whatever appears in Windows' own media flyout (volume keys). If that flyout doesn't show the player, Ash can't either.
 - **No messages show up.** Settings → Messages says whether Ash can read Windows' notification centre. The app must be allowed to send notifications in Windows (System → Notifications), and *Show notifications in notification centre* must stay on for it. Apps Ash doesn't know start *Off*: turn them on in Settings → Messages once they've posted something.
 - **A desktop app asks, but the island doesn't.** Is it connected in the Claude card? Ash needs a yes button, a no button and readable text. With `ASH_LOG=debug` the log says when a question was noticed.
-- **The bars don't match the music.** They follow the *default* speakers. Wireless headphones play a little late, so the bars wait 180 ms; change `media.wirelessDelay` in `settings.json` if yours differ. If nothing can be heard, they move to a made-up rhythm.
+- **The bars don't match the music.** They follow the *default* speakers. Wireless headphones play a little late, so the bars wait 180 ms; change `media.wirelessDelay` in `settings.json` if yours differ. If nothing can be heard, they move to a made-up rhythm and the edge stays still.
 - **Claude Code doesn't show up.** Restart the Claude Code session after connecting. If the log says it cannot listen on the port, pick another in Settings → Claude and restart Ash.
 - **"Ollama isn't installed" in Ask.** Install it from [ollama.com/download](https://ollama.com/download/windows), then press *Try again*.
 - **Ask is slow.** The first answer loads the model. If every answer is slow, the PC is short on memory: try `llama3.2:1b` in Settings → Ask.

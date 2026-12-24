@@ -41,5 +41,11 @@
     a.loop = true;
     navigator.mediaSession.metadata = new MediaMetadata({ title: "Test Beat", artist: "Ash Checks" });
     a.play();
+    // Tell the check which buttons arrived, how far they moved the song, and when.
+    const tell = (what) => ipcRenderer.send("answer", `${what} @${Date.now()}`);
+    let was = 0;
+    a.ontimeupdate = () => a.seeking || (was = a.currentTime);
+    a.onseeked = () => tell(`moved ${(a.currentTime - was).toFixed(1)}`);
+    for (const what of ["nexttrack", "previoustrack"]) navigator.mediaSession.setActionHandler(what, () => tell(what));
   }
 </script>

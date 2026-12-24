@@ -262,6 +262,8 @@ pub struct MediaState {
     pub can_prev: bool,
     pub can_next: bool,
     pub can_toggle: bool,
+    /// The player lets others move the position.
+    pub can_seek: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -270,7 +272,12 @@ pub struct MediaState {
 pub enum MediaAction {
     Toggle,
     Next,
+    /// The previous song, or the start of this one if the player has none.
     Prev,
+    /// Ten seconds back.
+    Back,
+    /// Ten seconds on.
+    Forward,
 }
 
 // ──────────────────────────── activity ──────────────────────────────
