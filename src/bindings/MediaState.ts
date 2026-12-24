@@ -24,4 +24,8 @@ art: string | null,
 /**
  * Dominant colour of the art (hex), used to tint the glow.
  */
-accent: string | null, canPrev: boolean, canNext: boolean, canToggle: boolean, };
+accent: string | null, canPrev: boolean, canNext: boolean, canToggle: boolean, 
+/**
+ * The player lets others move the position.
+ */
+canSeek: boolean, };

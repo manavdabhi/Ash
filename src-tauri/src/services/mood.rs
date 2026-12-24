@@ -15,6 +15,7 @@ pub enum MoodCmd {
     Idle(bool),
     LateNight(bool),
     FocusedWork(bool),
+    FocusTimer(bool),
     Ashley(AshleyState),
     Pulse(Pulse),
 }
@@ -58,6 +59,7 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<MoodCmd>) {
                         MoodCmd::Idle(v) => engine.set_idle(v),
                         MoodCmd::LateNight(v) => engine.set_late_night(v),
                         MoodCmd::FocusedWork(v) => engine.set_focused_work(v),
+                        MoodCmd::FocusTimer(v) => engine.set_focus_timer(v),
                         MoodCmd::Ashley(s) => engine.set_ashley(s, now),
                         MoodCmd::Pulse(p) => engine.pulse(p, now, p.default_duration()),
                     }

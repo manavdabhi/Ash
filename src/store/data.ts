@@ -5,10 +5,16 @@ import type { ActivityNow } from "@/bindings/ActivityNow";
 import type { MediaState } from "@/bindings/MediaState";
 import type { Mood } from "@/bindings/Mood";
 import type { ResourceSample } from "@/bindings/ResourceSample";
-import type { SalahDay } from "@/bindings/SalahDay";
 import type { Settings } from "@/bindings/Settings";
 import type { Snapshot } from "@/bindings/Snapshot";
 import type { SystemState } from "@/bindings/SystemState";
+import type { TimerState } from "@/bindings/TimerState";
+import type { BtDevice } from "@/bindings/BtDevice";
+import type { AppsState } from "@/bindings/AppsState";
+import type { ClaudeState } from "@/bindings/ClaudeState";
+import type { Lyrics } from "@/bindings/Lyrics";
+import type { PhoneShare } from "@/bindings/PhoneShare";
+import type { VolumeState } from "@/bindings/VolumeState";
 
 export interface DataState {
   ready: boolean;
@@ -19,12 +25,23 @@ export interface DataState {
   activity: ActivityNow;
   system: SystemState;
   resources: ResourceSample | null;
-  salah: SalahDay | null;
+  claude: ClaudeState;
+  apps: AppsState;
+  volume: VolumeState;
+  bluetooth: BtDevice[];
+  lyrics: Lyrics | null;
+  phone: PhoneShare | null;
+  timer: TimerState;
   /** False while a fullscreen app hides Ash. */
   visible: boolean;
   /** Bumped when clipboard / shelf contents change (lists refetch). */
   clipVersion: number;
   shelfVersion: number;
+  remindersVersion: number;
+  /** Unread messages in the inbox. */
+  unread: number;
+  /** Bumped whenever the inbox changes (the Inbox card refetches). */
+  inboxVersion: number;
   applySnapshot: (s: Snapshot) => void;
 }
 
@@ -44,6 +61,7 @@ export const emptyMedia: MediaState = {
   canPrev: false,
   canNext: false,
   canToggle: false,
+  canSeek: false,
 };
 
 export const emptyActivity: ActivityNow = {
@@ -57,6 +75,18 @@ export const emptyActivity: ActivityNow = {
   sampledAt: 0,
 };
 
+export const emptyTimer: TimerState = {
+  active: false,
+  paused: false,
+  label: "",
+  startedAt: 0,
+  endsAt: 0,
+  totalMs: 0,
+  remainingMs: 0,
+  focusTodaySecs: 0,
+  sessionsToday: 0,
+};
+
 export const useData = create<DataState>((set) => ({
   ready: false,
   version: "",
@@ -64,12 +94,21 @@ export const useData = create<DataState>((set) => ({
   mood: "calm",
   media: emptyMedia,
   activity: emptyActivity,
-  system: { battery: null, network: { online: true, connected: true, wifi: false }, disk: null },
+  system: { battery: null, network: { online: true, connected: true, wifi: false }, disk: null, saving: false },
   resources: null,
-  salah: null,
+  claude: { connected: false, sessions: [] },
+  apps: { open: [], questions: [] },
+  volume: { level: 0, muted: false },
+  bluetooth: [],
+  lyrics: null,
+  phone: null,
+  timer: emptyTimer,
   visible: true,
   clipVersion: 0,
   shelfVersion: 0,
+  remindersVersion: 0,
+  unread: 0,
+  inboxVersion: 0,
   applySnapshot: (s) =>
     set({
       ready: true,
@@ -79,7 +118,12 @@ export const useData = create<DataState>((set) => ({
       media: s.media,
       activity: s.activity,
       system: s.system,
-      salah: s.salah,
+      claude: s.claude,
+      apps: s.apps,
+      volume: s.volume,
+      bluetooth: s.bluetooth,
+      timer: s.timer,
+      unread: s.unread,
       visible: s.visible,
     }),
 }));

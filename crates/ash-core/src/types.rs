@@ -9,7 +9,6 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::mood::Mood;
-use crate::salah::Prayer;
 use crate::settings::Settings;
 
 // ───────────────────────────── overlay ──────────────────────────────
@@ -99,6 +98,34 @@ pub struct Banner {
     pub accent: Option<String>,
     pub priority: BannerPriority,
     pub duration_ms: u32,
+    /// Longer text under the title (a message preview), up to two lines.
+    pub body: Option<String>,
+    /// Small app badge: the app's name (its first letter is drawn) …
+    pub badge: Option<String>,
+    /// … and the number of messages it stands for (shown when > 1).
+    #[serde(default)]
+    pub count: u32,
+    /// Buttons; clicking one calls `banner_action(key, id)`.
+    #[serde(default)]
+    pub actions: Vec<BannerAction>,
+    /// What clicking the banner itself does (an action id), if not "open the card".
+    pub click: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BannerAction {
+    pub id: String,
+    pub label: String,
+    /// The main button (filled).
+    pub primary: bool,
+}
+
+impl BannerAction {
+    pub fn new(id: &str, label: &str, primary: bool) -> Self {
+        BannerAction { id: id.into(), label: label.into(), primary }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -106,8 +133,10 @@ pub struct Banner {
 #[ts(export)]
 pub enum BannerKind {
     Media,
-    Salah,
-    SalahSoon,
+    /// Claude Code finished, or needs you.
+    Claude,
+    /// A Bluetooth device connected, or its battery is low.
+    Bluetooth,
     Battery,
     BatteryLow,
     Charged,
@@ -119,7 +148,23 @@ pub enum BannerKind {
     Shelf,
     Nudge,
     Ashley,
+    Greeting,
+    Reminder,
+    Countdown,
+    Focus,
     Info,
+    /// A message from another app (WhatsApp, Discord, …).
+    Message,
+    /// A sign-in code, ready to copy.
+    Code,
+    Meeting,
+    /// Someone is calling now.
+    Call,
+    MissedCall,
+    /// "While you were away" summary.
+    Away,
+    /// Ashley is about to send something: Cancel / Send now.
+    AshleyConfirm,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, TS)]
@@ -143,7 +188,29 @@ impl Banner {
             accent: None,
             priority: BannerPriority::Normal,
             duration_ms: 4000,
+            body: None,
+            badge: None,
+            count: 0,
+            actions: Vec::new(),
+            click: None,
         }
+    }
+    pub fn body(mut self, s: Option<String>) -> Self {
+        self.body = s;
+        self
+    }
+    pub fn badge(mut self, app: impl Into<String>, count: u32) -> Self {
+        self.badge = Some(app.into());
+        self.count = count;
+        self
+    }
+    pub fn action(mut self, a: BannerAction) -> Self {
+        self.actions.push(a);
+        self
+    }
+    pub fn click(mut self, action: &str) -> Self {
+        self.click = Some(action.into());
+        self
     }
     pub fn subtitle(mut self, s: impl Into<String>) -> Self {
         self.subtitle = Some(s.into());
@@ -195,6 +262,8 @@ pub struct MediaState {
     pub can_prev: bool,
     pub can_next: bool,
     pub can_toggle: bool,
+    /// The player lets others move the position.
+    pub can_seek: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -203,7 +272,12 @@ pub struct MediaState {
 pub enum MediaAction {
     Toggle,
     Next,
+    /// The previous song, or the start of this one if the player has none.
     Prev,
+    /// Ten seconds back.
+    Back,
+    /// Ten seconds on.
+    Forward,
 }
 
 // ──────────────────────────── activity ──────────────────────────────
@@ -311,6 +385,8 @@ pub struct SystemState {
     pub battery: Option<BatteryState>,
     pub network: NetworkState,
     pub disk: Option<DiskState>,
+    /// Leave out decoration that costs power (battery, small PC, or by choice).
+    pub saving: bool,
 }
 
 /// CPU/RAM sample, only streamed while the System card is open.
@@ -435,60 +511,272 @@ pub struct ShelfItem {
     pub created_at: i64,
 }
 
-// ───────────────────────────── salah ────────────────────────────────
+// ───────────────────────────── volume ───────────────────────────────
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+/// The speakers' volume, pushed when it changes.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct PrayerSlot {
-    pub prayer: Prayer,
-    /// Unix ms.
-    #[ts(type = "number")]
-    pub at: i64,
-    /// When it was marked as prayed (Unix ms). Never set for sunrise.
-    #[ts(type = "number | null")]
-    pub prayed_at: Option<i64>,
+pub struct VolumeState {
+    /// 0 – 100.
+    pub level: u8,
+    pub muted: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+// ───────────────────────────── notes ────────────────────────────────
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct SalahDay {
-    /// Local date of the chosen place, `YYYY-MM-DD`.
-    pub date: String,
-    pub city: String,
-    pub timezone: String,
-    /// Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha.
-    pub slots: Vec<PrayerSlot>,
-    /// Tomorrow's Fajr (for the countdown after Isha).
+pub struct Note {
     #[ts(type = "number")]
-    pub next_fajr: i64,
-    /// Sunset (for the sun arc).
+    pub id: i64,
+    pub text: String,
     #[ts(type = "number")]
-    pub sunset: i64,
-    /// Number of the five prayers marked today.
-    pub prayed_count: u8,
+    pub updated_at: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+// ───────────────────────── send to phone ────────────────────────────
+
+/// Files offered to a phone on the same Wi-Fi.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct SalahHistoryDay {
-    pub date: String,
-    /// Fajr, Dhuhr, Asr, Maghrib, Isha.
-    pub prayed: Vec<bool>,
+pub struct PhoneShare {
+    pub active: bool,
+    pub url: String,
+    /// The QR code as an SVG path on a `qr_size` × `qr_size` grid.
+    pub qr_path: String,
+    pub qr_size: u32,
+    /// Names of what is offered.
+    pub names: Vec<String>,
+    /// The phone opened the page.
+    pub opened: bool,
+    /// How many downloads finished.
+    pub downloads: u32,
+    #[ts(type = "number")]
+    pub expires_at: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+/// A piece of an answer from "Ask".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct CityResult {
+pub struct AskChunk {
+    pub id: u32,
+    pub text: String,
+    pub done: bool,
+    pub error: Option<String>,
+    /// What's missing to answer, so the card can offer it.
+    #[serde(default)]
+    pub need: Option<AskNeed>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum AskNeed {
+    /// Ollama isn't installed.
+    Ollama,
+    /// The chosen model isn't downloaded yet.
+    Model,
+}
+
+/// One question and its answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AskTurn {
+    pub q: String,
+    pub a: String,
+}
+
+/// Is the local model ready?
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AskStatus {
+    pub installed: bool,
+    pub running: bool,
+    pub has_model: bool,
+    pub models: Vec<String>,
+}
+
+/// Download of a local model.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AskPull {
+    pub model: String,
+    pub percent: Option<u8>,
+    pub done: bool,
+    pub error: Option<String>,
+}
+
+// ───────────────────────────── Bluetooth ────────────────────────────
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum BtKind {
+    Earbuds,
+    Headphones,
+    Speaker,
+    Phone,
+    Computer,
+    Watch,
+    Keyboard,
+    Mouse,
+    Gamepad,
+    Pen,
+    #[default]
+    Other,
+}
+
+/// One battery.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct BtCell {
+    pub percent: u8,
+    pub charging: bool,
+}
+
+/// A paired Bluetooth device. Anything it doesn't tell is `null`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BtDevice {
+    /// The Bluetooth address, `AABBCCDDEEFF`.
+    pub id: String,
     pub name: String,
-    pub country: String,
-    pub latitude: f64,
-    pub longitude: f64,
-    pub timezone: String,
-    pub population: u32,
+    pub kind: BtKind,
+    pub connected: bool,
+    /// Connecting or disconnecting right now, because you asked.
+    pub busy: bool,
+    /// The one number Windows (or an over-ear headphone) gives.
+    pub battery: Option<u8>,
+    pub charging: bool,
+    pub left: Option<BtCell>,
+    pub right: Option<BtCell>,
+    pub case: Option<BtCell>,
+    pub left_in_ear: Option<bool>,
+    pub right_in_ear: Option<bool>,
+    /// Told by the device, or worked out from how fast the charge falls.
+    pub minutes_left: Option<u16>,
+    pub firmware: Option<String>,
+    pub model: Option<String>,
+    /// Windows plays sound through it.
+    pub output: bool,
+    /// It has a sound output Ash can connect and disconnect.
+    pub can_connect: bool,
+    #[ts(type = "number | null")]
+    pub connected_at: Option<i64>,
+}
+
+// ──────────────────────── focus timer / reminders ───────────────────
+
+/// The focus timer, pushed whenever it changes.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TimerState {
+    /// A session exists (running or paused).
+    pub active: bool,
+    pub paused: bool,
+    pub label: String,
+    #[ts(type = "number")]
+    pub started_at: i64,
+    /// When it ends if it keeps running (Unix ms).
+    #[ts(type = "number")]
+    pub ends_at: i64,
+    pub total_ms: u32,
+    /// Remaining time when sampled (exact while paused).
+    pub remaining_ms: u32,
+    /// Focus time recorded today, in seconds (finished and stopped sessions).
+    pub focus_today_secs: u32,
+    pub sessions_today: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum ReminderKind {
+    /// Fires at a time.
+    Reminder,
+    /// A date to count down to.
+    Countdown,
+}
+
+impl ReminderKind {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            ReminderKind::Reminder => "reminder",
+            ReminderKind::Countdown => "countdown",
+        }
+    }
+    pub fn parse(s: &str) -> ReminderKind {
+        if s == "countdown" {
+            ReminderKind::Countdown
+        } else {
+            ReminderKind::Reminder
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum Repeat {
+    None,
+    Daily,
+    Weekly,
+    Yearly,
+}
+
+impl Repeat {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Repeat::None => "none",
+            Repeat::Daily => "daily",
+            Repeat::Weekly => "weekly",
+            Repeat::Yearly => "yearly",
+        }
+    }
+    pub fn parse(s: &str) -> Repeat {
+        match s {
+            "daily" => Repeat::Daily,
+            "weekly" => Repeat::Weekly,
+            "yearly" => Repeat::Yearly,
+            _ => Repeat::None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Reminder {
+    #[ts(type = "number")]
+    pub id: i64,
+    pub kind: ReminderKind,
+    pub title: String,
+    /// Reminder: when it fires. Countdown: local midnight of the day.
+    #[ts(type = "number")]
+    pub due_at: i64,
+    pub repeat: Repeat,
+    /// Reminder: already fired. Countdown: already announced today.
+    pub done: bool,
+}
+
+/// A reminder or countdown typed into the Today card (parsed in the UI).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct NewReminder {
+    pub kind: ReminderKind,
+    pub title: String,
+    #[ts(type = "number")]
+    pub due_at: i64,
+    pub repeat: Repeat,
 }
 
 // ───────────────────────────── snapshot ─────────────────────────────
@@ -503,7 +791,13 @@ pub struct Snapshot {
     pub media: MediaState,
     pub activity: ActivityNow,
     pub system: SystemState,
-    pub salah: Option<SalahDay>,
+    pub claude: crate::claude::ClaudeState,
+    pub apps: crate::approvals::AppsState,
+    pub volume: VolumeState,
+    pub bluetooth: Vec<BtDevice>,
+    pub timer: TimerState,
+    /// Unread messages in the inbox.
+    pub unread: u32,
     pub visible: bool,
     pub version: String,
 }

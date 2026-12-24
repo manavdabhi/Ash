@@ -1,47 +1,77 @@
-// The expanded card: header (eyes + title), a horizontally paged module area,
-// and the bottom dock. Swipe/scroll sideways or use ← → / 1–5 to switch.
+// The open card: tabs on top, the card's own content below. Swipe or
+// shift-scroll sideways, use ← → or 1–9, or click a tab to switch: the old
+// card fades out, the island resizes, the new one fades in.
 
 import { AnimatePresence, motion } from "motion/react";
-import { Settings2 } from "lucide-react";
 import { useRef, type WheelEvent } from "react";
-import { api } from "@/lib/backend";
-import { content, pager } from "@/lib/springs";
+import { blurIn, content, fadeIn, fadeOut } from "@/lib/springs";
 import { stepModule } from "@/overlay/controller";
+import { cardSize, TABS_H } from "@/overlay/layout";
+import { useData } from "@/store/data";
 import { useUi, type ModuleId } from "@/store/ui";
+import type { Box } from "../box";
 import { ActivityCard } from "../modules/ActivityCard";
+import { AskCard } from "../modules/AskCard";
+import { CalendarCard } from "../modules/CalendarCard";
+import { ClaudeCard } from "../modules/ClaudeCard";
+import { ClipsCard } from "../modules/ClipsCard";
+import { DevicesCard } from "../modules/DevicesCard";
+import { FocusCard } from "../modules/FocusCard";
+import { HomeCard } from "../modules/HomeCard";
+import { InboxCard } from "../modules/InboxCard";
 import { MediaCard } from "../modules/MediaCard";
-import { SalahCard } from "../modules/SalahCard";
+import { NotesCard } from "../modules/NotesCard";
 import { ShelfCard } from "../modules/ShelfCard";
 import { SystemCard } from "../modules/SystemCard";
-import { Dock, MODULE_META } from "./Dock";
-import { useCardSubtitle } from "./useCardSubtitle";
+import { Tabs } from "./Tabs";
 
-const VIEWS: Record<ModuleId, () => React.ReactElement> = {
-  activity: ActivityCard,
+const VIEWS: Record<ModuleId, () => React.ReactElement | null> = {
+  home: HomeCard,
+  claude: ClaudeCard,
   media: MediaCard,
+  ask: AskCard,
+  focus: FocusCard,
+  inbox: InboxCard,
+  calendar: CalendarCard,
   shelf: ShelfCard,
-  salah: SalahCard,
+  clips: ClipsCard,
+  notes: NotesCard,
+  activity: ActivityCard,
+  devices: DevicesCard,
   system: SystemCard,
 };
 
-const slide = {
-  enter: (dir: number) => ({ x: dir * 48, opacity: 0 }),
-  center: { x: 0, opacity: 1 },
-  exit: (dir: number) => ({ x: dir * -48, opacity: 0 }),
+const through = {
+  enter: (dir: number) => ({ opacity: 0, x: dir * 18, scale: 0.97 }),
+  center: {
+    opacity: 1,
+    x: 0,
+    scale: 1,
+    transition: { default: fadeIn, x: content, scale: content },
+  },
+  exit: (dir: number) => ({ opacity: 0, x: dir * -12, scale: 0.98, transition: fadeOut }),
 };
 
-export function ExpandedCard() {
+const fadeOnly = {
+  enter: { opacity: 0 },
+  center: { opacity: 1, transition: { duration: 0.12 } },
+  exit: { opacity: 0, transition: { duration: 0.06 } },
+};
+
+export function ExpandedCard({ box }: { box: Box }) {
   const module = useUi((s) => s.module);
   const direction = useUi((s) => s.direction);
-  const subtitle = useCardSubtitle(module);
+  const heights = useUi((s) => s.cardHeights);
+  const reduce = useData((s) => s.settings?.appearance.reduceMotion ?? false);
   const View = VIEWS[module];
   const wheel = useRef({ acc: 0, lockedUntil: 0 });
 
   const onWheel = (e: WheelEvent) => {
     const w = wheel.current;
     const now = performance.now();
-    const horizontal = Math.abs(e.deltaX) > Math.abs(e.deltaY);
-    const delta = horizontal ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+    // Rows that scroll sideways keep the wheel to themselves.
+    if ((e.target as HTMLElement).closest(".hscroll")) return;
+    const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
     if (!delta || now < w.lockedUntil) return;
     w.acc += delta;
     if (Math.abs(w.acc) > 60) {
@@ -52,52 +82,25 @@ export function ExpandedCard() {
   };
 
   return (
-    <motion.div
-      layout="position"
-      className="card"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1, transition: { ...content, delay: 0.08 } }}
-      exit={{ opacity: 0, transition: { duration: 0.08 } }}
-      onClick={(e) => e.stopPropagation()}
-      onWheel={onWheel}
-    >
-      <header className="card__head">
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div
-            key={module}
-            className="card__title"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={content}
-          >
-            <span>{MODULE_META[module].label}</span>
-            {subtitle ? <small>{subtitle}</small> : null}
-          </motion.div>
-        </AnimatePresence>
-        <button className="icon-btn" title="Settings (or right-click the pill)" onClick={() => api.openSettings()}>
-          <Settings2 size={16} />
-        </button>
-      </header>
-
+    <motion.div className="in card" style={box} {...blurIn(reduce, { delay: 0.03, scale: 0.95, blur: 0 })} onClick={(e) => e.stopPropagation()} onWheel={onWheel}>
+      <Tabs />
       <div className="card__body">
-        <AnimatePresence custom={direction} initial={false} mode="popLayout">
+        <AnimatePresence custom={direction} initial={false} mode="wait">
           <motion.div
             key={module}
-            className="card__page"
+            className={`card__page page--${module}`}
+            // Laid out for this card's size even while the island is still another's.
+            style={{ height: cardSize(module, heights).h - TABS_H - 14 }}
             custom={direction}
-            variants={slide}
+            variants={reduce ? fadeOnly : through}
             initial="enter"
             animate="center"
             exit="exit"
-            transition={pager}
           >
             <View />
           </motion.div>
         </AnimatePresence>
       </div>
-
-      <Dock />
     </motion.div>
   );
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Ash",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "identifier": "dev.zainshaikh.ash",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -26,7 +26,7 @@
     "publisher": "Zain Shaikh",
     "category": "Utility",
     "shortDescription": "A quiet floating-pill companion",
-    "longDescription": "Ash is a small, alive pill at the top of your screen that keeps you updated: now playing, screen time, shelf and clipboard, system pulse and salah times. Fully offline.",
+    "longDescription": "Ash is a small, alive pill at the top of your screen that keeps you updated: now playing, messages, Claude Code, focus, shelf and clipboard, notes and calendar.",
     "copyright": "© 2026 Zain Shaikh",
     "icon": [
       "icons/32x32.png",

@@ -3,13 +3,24 @@
 // UI can be previewed and screenshot-tested without Windows.
 
 import type { ActivityStats } from "@/bindings/ActivityStats";
-import type { CityResult } from "@/bindings/CityResult";
+import type { ClaudeState } from "@/bindings/ClaudeState";
+import type { Lyrics } from "@/bindings/Lyrics";
+import type { LyricsHit } from "@/bindings/LyricsHit";
+import type { Note } from "@/bindings/Note";
+import type { PermissionChoice } from "@/bindings/PermissionChoice";
+import type { PhoneShare } from "@/bindings/PhoneShare";
+import type { VolumeState } from "@/bindings/VolumeState";
 import type { ClearScope } from "@/bindings/ClearScope";
+import type { AskStatus } from "@/bindings/AskStatus";
+import type { AskTurn } from "@/bindings/AskTurn";
 import type { ClipItem } from "@/bindings/ClipItem";
 import type { MediaAction } from "@/bindings/MediaAction";
-import type { Prayer } from "@/bindings/Prayer";
+import type { NewReminder } from "@/bindings/NewReminder";
+import type { NotifApp } from "@/bindings/NotifApp";
+import type { NotifItem } from "@/bindings/NotifItem";
+import type { NotifStatus } from "@/bindings/NotifStatus";
 import type { Rect } from "@/bindings/Rect";
-import type { SalahHistoryDay } from "@/bindings/SalahHistoryDay";
+import type { Reminder } from "@/bindings/Reminder";
 import type { Settings } from "@/bindings/Settings";
 import type { ShelfItem } from "@/bindings/ShelfItem";
 import type { Snapshot } from "@/bindings/Snapshot";
@@ -45,9 +56,12 @@ async function load(): Promise<Backend> {
         };
       },
     };
-  } else {
+  } else if (import.meta.env.DEV) {
+    // A browser preview with demo data; not part of the app people install.
     const mock = await import("./mock");
     backend = mock.createMockBackend();
+  } else {
+    throw new Error("Ash runs in its own window, not in a browser");
   }
   return backend;
 }
@@ -75,6 +89,7 @@ export const EV = {
   cursor: "ash://cursor",
   visibility: "ash://visibility",
   toggle: "ash://toggle",
+  wake: "ash://wake",
   focus: "ash://focus",
   mood: "ash://mood",
   banner: "ash://banner",
@@ -82,11 +97,22 @@ export const EV = {
   activity: "ash://activity",
   system: "ash://system",
   resources: "ash://resources",
-  salah: "ash://salah",
+  claude: "ash://claude",
+  apps: "ash://apps",
+  ask: "ash://ask",
+  model: "ash://model",
+  bluetooth: "ash://bluetooth",
+  volume: "ash://volume",
+  phone: "ash://phone",
+  lyrics: "ash://lyrics",
+  sound: "ash://sound",
   clipboard: "ash://clipboard",
   shelf: "ash://shelf",
   drop: "ash://drop",
   settings: "ash://settings",
+  timer: "ash://timer",
+  reminders: "ash://reminders",
+  inbox: "ash://inbox",
 } as const;
 
 export interface AppInfo {
@@ -99,7 +125,7 @@ export interface AppInfo {
 /** Typed command wrappers (argument names are camelCase on this side). */
 export const api = {
   snapshot: () => call<Snapshot>("get_snapshot"),
-  setHitRect: (rect: Rect, catchRect?: Rect) => call<void>("set_hit_rect", { rect, catch: catchRect ?? null }),
+  setHitRect: (rect: Rect, catchRect?: Rect, ghost = false) => call<void>("set_hit_rect", { rect, catch: catchRect ?? null, ghost }),
   setExpanded: (expanded: boolean) => call<void>("set_expanded", { expanded }),
   setInternalDrag: (active: boolean) => call<void>("set_internal_drag", { active }),
   openSettings: () => call<void>("open_settings"),
@@ -117,10 +143,36 @@ export const api = {
   shelfClear: () => call<void>("shelf_clear"),
   shelfCopy: (id: number) => call<boolean>("shelf_copy", { id }),
   shelfReveal: (id: number) => call<void>("shelf_reveal", { id }),
+  /** Let the UI sleep while tucked (`false`: not now). */
+  doze: (color: [number, number, number]) => call<boolean>("doze", { color }),
   systemLive: (on: boolean) => call<void>("system_live", { on }),
-  salahMark: (prayer: Prayer, prayed: boolean) => call<void>("salah_mark", { prayer, prayed }),
-  salahHistory: (days: number) => call<SalahHistoryDay[]>("salah_history", { days }),
-  citySearch: (query: string) => call<CityResult[]>("city_search", { query }),
+  claudeConnect: () => call<ClaudeState>("claude_connect"),
+  claudeDisconnect: () => call<ClaudeState>("claude_disconnect"),
+  appDecide: (id: number, choice: PermissionChoice) => call<void>("app_decide", { id, choice }),
+  appOpen: (id: number) => call<void>("app_open", { id }),
+  claudeDecide: (id: number, choice: PermissionChoice) => call<boolean>("claude_decide", { id, choice }),
+  claudeForget: (id: string) => call<void>("claude_forget", { id }),
+  ask: (id: number, prompt: string, history: AskTurn[]) => call<void>("ask", { id, prompt, history }),
+  askWarm: () => call<void>("ask_warm"),
+  askStatus: () => call<AskStatus>("ask_status"),
+  askPull: () => call<void>("ask_pull"),
+  getOllama: () => call<void>("get_ollama"),
+  btConnect: (id: string, on: boolean) => call<void>("bt_connect", { id, on }),
+  btRefresh: () => call<void>("bt_refresh"),
+  openBluetoothSettings: () => call<void>("open_bluetooth_settings"),
+  askStop: () => call<void>("ask_stop"),
+  setVolume: (volume: VolumeState) => call<void>("set_volume", { volume }),
+  soundLive: (on: boolean) => call<void>("sound_live", { on }),
+  lyricsSearch: (query: string) => call<LyricsHit[]>("lyrics_search", { query }),
+  lyricsPick: (id: number) => call<void>("lyrics_pick", { id }),
+  lyrics: (retry = false) => call<Lyrics>("lyrics", { retry }),
+  phoneShare: (ids: number[]) => call<PhoneShare>("phone_share", { ids }),
+  phoneStop: () => call<void>("phone_stop"),
+  notesList: () => call<Note[]>("notes_list"),
+  noteSave: (id: number, text: string) => call<Note>("note_save", { id, text }),
+  noteDelete: (id: number) => call<void>("note_delete", { id }),
+  copyText: (text: string) => call<boolean>("write_clipboard", { text }),
+  lastCopied: () => call<string | null>("last_copied"),
   getSettings: () => call<Settings>("get_settings"),
   saveSettings: (settings: Settings) => call<Settings>("save_settings", { settings }),
   clearData: (scope: ClearScope) => call<void>("clear_data", { scope }),
@@ -128,5 +180,24 @@ export const api = {
   appInfo: () => call<AppInfo>("app_info"),
   openDataFolder: () => call<void>("open_data_folder"),
   previewChime: () => call<void>("preview_chime"),
+  timerStart: (minutes: number, label?: string) => call<void>("timer_start", { minutes, label: label ?? null }),
+  timerPause: () => call<void>("timer_pause"),
+  timerResume: () => call<void>("timer_resume"),
+  timerStop: () => call<void>("timer_stop"),
+  timerAdd: (minutes: number) => call<void>("timer_add", { minutes }),
+  remindersList: () => call<Reminder[]>("reminders_list"),
+  reminderAdd: (reminder: NewReminder) => call<Reminder>("reminder_add", { reminder }),
+  reminderDelete: (id: number) => call<void>("reminder_delete", { id }),
+  notificationsList: () => call<NotifItem[]>("notifications_list"),
+  notificationsRead: () => call<void>("notifications_read"),
+  notificationRemove: (id: number) => call<void>("notification_remove", { id }),
+  notificationsClear: () => call<void>("notifications_clear"),
+  notificationOpen: (id: number) => call<boolean>("notification_open", { id }),
+  notificationCopy: (id: number) => call<boolean>("notification_copy", { id }),
+  notificationJoin: (id: number) => call<boolean>("notification_join", { id }),
+  notificationsApps: () => call<NotifApp[]>("notifications_apps"),
+  notificationsStatus: () => call<NotifStatus>("notifications_status"),
+  bannerAction: (key: string, action: string) => call<void>("banner_action", { key, action }),
+  openNotificationSettings: () => call<void>("open_notification_settings"),
   quit: () => call<void>("quit"),
 };

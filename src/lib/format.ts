@@ -22,6 +22,16 @@ export function trackTime(ms: number): string {
   return clock(ms / 1000);
 }
 
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+/** A date in words. Formatters are slow to make, so each is made once. */
+export function fmtDate(d: Date, options: Intl.DateTimeFormatOptions, locale?: string): string {
+  const key = (locale ?? "") + JSON.stringify(options);
+  let f = formats.get(key);
+  if (!f) formats.set(key, (f = new Intl.DateTimeFormat(locale, options)));
+  return f.format(d);
+}
+
 const timeFormats = new Map<string, Intl.DateTimeFormat>();
 
 /** Unix ms → "5:42 PM" in a given IANA time zone (default: this PC). */

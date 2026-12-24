@@ -91,7 +91,8 @@ pub enum TrackerEvent {
 /// Quick switches shorter than this don't break focus.
 const FOCUS_GRACE_MS: i64 = 60_000;
 /// How often the open session's end time is written to the database.
-const FLUSH_MS: i64 = 60_000;
+/// (Seldom, so a sleeping disk can stay asleep; switching apps writes at once.)
+const FLUSH_MS: i64 = 300_000;
 
 #[derive(Debug, Clone)]
 struct Current {

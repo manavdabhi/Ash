@@ -1,0 +1,86 @@
+//! Putting WebView2 to sleep, and asking Windows to run Ash efficiently.
+//! Everything here is best effort: an older WebView2 or Windows just skips it.
+
+use tauri::webview::PlatformWebview;
+use webview2_com::Microsoft::Web::WebView2::Win32::{
+    ICoreWebView2Environment8, ICoreWebView2_19, ICoreWebView2_3, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+};
+use webview2_com::TrySuspendCompletedHandler;
+use windows::core::Interface;
+use windows::Win32::Foundation::CloseHandle;
+use windows::Win32::System::Threading::{
+    GetCurrentProcess, OpenProcess, ProcessPowerThrottling, SetProcessInformation, PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+    PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE, PROCESS_SET_INFORMATION,
+};
+
+/// Stop drawing, scripts and timers.
+pub fn sleep(w: &PlatformWebview) {
+    unsafe {
+        let c = w.controller();
+        if let Err(e) = c.SetIsVisible(false) {
+            log::warn!("webview: could not hide: {e}");
+            return;
+        }
+        let Ok(core) = c.CoreWebView2().and_then(|v| v.cast::<ICoreWebView2_3>()) else { return };
+        let done = TrySuspendCompletedHandler::create(Box::new(|res, ok| {
+            log::info!("webview: asleep ({})", if res.is_ok() && ok { "suspended" } else { "hidden only" });
+            Ok(())
+        }));
+        if let Err(e) = core.TrySuspend(&done) {
+            log::info!("webview: suspend refused: {e}");
+        }
+    }
+}
+
+pub fn wake(w: &PlatformWebview) {
+    unsafe {
+        let c = w.controller();
+        if let Ok(core) = c.CoreWebView2().and_then(|v| v.cast::<ICoreWebView2_3>()) {
+            let _ = core.Resume();
+        }
+        if let Err(e) = c.SetIsVisible(true) {
+            log::warn!("webview: could not show: {e}");
+        }
+    }
+    log::debug!("webview: awake");
+}
+
+/// Efficient cores and clock speeds, and a smaller memory footprint.
+pub fn set_eased(w: &PlatformWebview, on: bool) {
+    unsafe {
+        if let Ok(core) = w.controller().CoreWebView2().and_then(|v| v.cast::<ICoreWebView2_19>()) {
+            let level =
+                if on { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL };
+            let _ = core.SetMemoryUsageTargetLevel(level);
+        }
+        let state = PROCESS_POWER_THROTTLING_STATE {
+            Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+            ControlMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+            StateMask: if on { PROCESS_POWER_THROTTLING_EXECUTION_SPEED } else { 0 },
+        };
+        let set = |h| {
+            SetProcessInformation(
+                h,
+                ProcessPowerThrottling,
+                &state as *const _ as *const _,
+                std::mem::size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32,
+            )
+        };
+        let _ = set(GetCurrentProcess());
+        let Ok(list) = w.environment().cast::<ICoreWebView2Environment8>().and_then(|e| e.GetProcessInfos()) else { return };
+        let mut n = 0;
+        let _ = list.Count(&mut n);
+        for i in 0..n {
+            let mut pid = 0;
+            let Ok(p) = list.GetValueAtIndex(i) else { continue };
+            if p.ProcessId(&mut pid).is_err() {
+                continue;
+            }
+            if let Ok(h) = OpenProcess(PROCESS_SET_INFORMATION, false, pid as u32) {
+                let _ = set(h);
+                let _ = CloseHandle(h);
+            }
+        }
+    }
+}

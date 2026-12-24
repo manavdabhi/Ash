@@ -13,8 +13,8 @@ export function Data() {
       .catch((e) => toast(String(e)));
   return (
     <>
-      <Section title="Your data" hint="Everything Ash stores lives in one folder on this PC. Nothing is ever uploaded.">
-        <Row label="Export everything" hint="Activity, clipboard, shelf, prayer record and settings as one JSON file.">
+      <Section title="Your data" hint="Everything Ash stores lives in one folder on this PC. Nothing is uploaded.">
+        <Row label="Export everything" hint="Activity, clipboard, shelf, notes, reminders and settings as one JSON file.">
           <button
             className="s-btn"
             onClick={() =>
@@ -43,8 +43,11 @@ export function Data() {
         <Row label="Shelf">
           <ConfirmButton label="Clear" onConfirm={() => clear("shelf", "Shelf")} />
         </Row>
-        <Row label="Prayer record">
-          <ConfirmButton label="Clear" onConfirm={() => clear("salah", "Prayer record")} />
+        <Row label="Reminders & focus history">
+          <ConfirmButton label="Clear" onConfirm={() => clear("reminders", "Reminders & focus history")} />
+        </Row>
+        <Row label="Notes">
+          <ConfirmButton label="Clear" onConfirm={() => clear("notes", "Notes")} />
         </Row>
         <Row label="Everything">
           <ConfirmButton danger label="Clear all data" onConfirm={() => clear("all", "All data")} />
@@ -98,9 +101,6 @@ export function About() {
           <span className="s-mono s-ellipsis" title={info?.dataDir}>
             {info?.dataDir ?? "…"}
           </span>
-        </Row>
-        <Row label="Credits" hint="Prayer times: a port of the Adhan algorithm (MIT). City list: GeoNames (CC BY 4.0).">
-          <span />
         </Row>
         <Row label="Quit Ash" hint="Ash will start again with Windows if autostart is on.">
           <button className="s-btn s-btn--danger" onClick={() => api.quit()}>

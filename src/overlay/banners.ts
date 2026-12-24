@@ -6,6 +6,23 @@
 import type { Banner } from "@/bindings/Banner";
 import type { BannerPriority } from "@/bindings/BannerPriority";
 
+/** Build a banner with defaults for the optional parts. */
+export function makeBanner(b: Partial<Banner> & Pick<Banner, "key" | "kind" | "title">): Banner {
+  return {
+    subtitle: null,
+    image: null,
+    accent: null,
+    priority: "normal",
+    durationMs: 4000,
+    body: null,
+    badge: null,
+    count: 0,
+    actions: [],
+    click: null,
+    ...b,
+  };
+}
+
 export interface Queued {
   banner: Banner;
   at: number;
@@ -24,6 +41,11 @@ export function enqueue(queue: Queued[], banner: Banner, now: number): Queued[] 
   const idx = rest.findIndex((q) => RANK[q.banner.priority] < RANK[banner.priority]);
   if (idx === -1) return [...rest, item];
   return [...rest.slice(0, idx), item, ...rest.slice(idx)];
+}
+
+/** Can this banner interrupt a focus session? Only important ones. */
+export function breaksFocus(b: Banner): boolean {
+  return RANK[b.priority] >= RANK.high;
 }
 
 /** Next banner worth showing, and the remaining queue. */

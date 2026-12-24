@@ -5,8 +5,8 @@
 use std::sync::mpsc::Sender;
 
 use windows::Foundation::TypedEventHandler;
+pub use windows::Media::Control::GlobalSystemMediaTransportControlsSession as Session;
 use windows::Media::Control::{
-    GlobalSystemMediaTransportControlsSession as Session,
     GlobalSystemMediaTransportControlsSessionManager as Manager,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
 };
@@ -27,8 +27,19 @@ pub fn manager() -> Option<Manager> {
     Manager::RequestAsync().ok()?.join().ok()
 }
 
+/// The player to show: the one Windows puts first, unless it's paused while
+/// another one plays.
 pub fn current(mgr: &Manager) -> Option<Session> {
-    mgr.GetCurrentSession().ok()
+    let first = mgr.GetCurrentSession().ok();
+    if first.as_ref().is_some_and(is_playing) {
+        return first;
+    }
+    let playing = mgr.GetSessions().ok().and_then(|all| all.into_iter().find(is_playing));
+    playing.or(first)
+}
+
+pub fn is_playing(s: &Session) -> bool {
+    s.GetPlaybackInfo().and_then(|i| i.PlaybackStatus()).is_ok_and(|st| st == Status::Playing)
 }
 
 pub fn subscribe_manager(mgr: &Manager, tx: Sender<Wake>) {
@@ -110,6 +121,7 @@ pub struct Playback {
     pub can_prev: bool,
     pub can_next: bool,
     pub can_toggle: bool,
+    pub can_seek: bool,
 }
 
 /// 100-ns ticks since 1601-01-01 → Unix ms.
@@ -120,7 +132,7 @@ fn filetime_to_unix_ms(t: i64) -> i64 {
 pub fn playback(s: &Session, now_ms: i64) -> Playback {
     let mut out = Playback { rate: 1.0, sampled_at: now_ms, ..Default::default() };
     if let Ok(info) = s.GetPlaybackInfo() {
-        out.playing = info.PlaybackStatus().map(|st| st == Status::Playing).unwrap_or(false);
+        out.playing = info.PlaybackStatus().is_ok_and(|st| st == Status::Playing);
         if let Ok(rate) = info.PlaybackRate().and_then(|r| r.Value()) {
             if rate > 0.0 {
                 out.rate = rate;
@@ -132,12 +144,15 @@ pub fn playback(s: &Session, now_ms: i64) -> Playback {
             out.can_toggle = c.IsPlayPauseToggleEnabled().unwrap_or(false)
                 || c.IsPlayEnabled().unwrap_or(false)
                 || c.IsPauseEnabled().unwrap_or(false);
+            out.can_seek = c.IsPlaybackPositionEnabled().unwrap_or(false);
         }
     }
     if let Ok(tl) = s.GetTimelineProperties() {
         let start = tl.StartTime().map(|t| t.Duration).unwrap_or(0);
         let end = tl.EndTime().map(|t| t.Duration).unwrap_or(0);
         let pos = tl.Position().map(|t| t.Duration).unwrap_or(0);
+        // Not every player that can be moved also says so on its controls.
+        out.can_seek |= tl.MaxSeekTime().is_ok_and(|t| t.Duration > start);
         out.duration_ms = ((end - start).max(0) / 10_000) as u32;
         out.position_ms = ((pos - start).max(0) / 10_000) as u32;
         // Some apps never set LastUpdatedTime; then trust "now".
@@ -212,8 +227,15 @@ pub fn control(s: &Session, action: MediaAction) {
         MediaAction::Toggle => s.TryTogglePlayPauseAsync(),
         MediaAction::Next => s.TrySkipNextAsync(),
         MediaAction::Prev => s.TrySkipPreviousAsync(),
+        // These are a matter of where to: see `seek`.
+        MediaAction::Back | MediaAction::Forward => return,
     };
-    if let Ok(op) = r {
-        let _ = op.join();
-    }
+    let taken = r.and_then(|op| op.join()).unwrap_or(false);
+    log::debug!("media: {action:?} {}", if taken { "taken" } else { "refused" });
+}
+
+/// Move to a position in the song. False: the player didn't take it.
+pub fn seek(s: &Session, to_ms: u32) -> bool {
+    let start = s.GetTimelineProperties().and_then(|t| t.StartTime()).map_or(0, |t| t.Duration);
+    s.TryChangePlaybackPositionAsync(start + to_ms as i64 * 10_000).and_then(|op| op.join()).unwrap_or(false)
 }

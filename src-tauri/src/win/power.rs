@@ -21,3 +21,9 @@ pub fn battery() -> Option<BatteryState> {
         minutes_left: (s.BatteryLifeTime != u32::MAX && !plugged).then_some(s.BatteryLifeTime / 60),
     })
 }
+
+/// Is Windows' battery saver on?
+pub fn saver() -> bool {
+    let mut s = SYSTEM_POWER_STATUS::default();
+    unsafe { GetSystemPowerStatus(&mut s) }.is_ok() && s.SystemStatusFlag == 1
+}

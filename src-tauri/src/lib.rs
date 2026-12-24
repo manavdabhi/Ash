@@ -9,6 +9,7 @@ mod ctx;
 mod events;
 mod hotkey;
 mod overlay;
+mod rest;
 mod services;
 mod settings_window;
 mod tray;
@@ -25,12 +26,13 @@ use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 use crate::ctx::{AppCtx, Live, Paths};
-use crate::services::{activity, clipboard, media, mood, salah, shelf, system};
+use crate::services::{activity, clipboard, media, mood, notifications, reminders, shelf, system, timer, volume};
 
 pub fn run() {
     let paths = Paths::resolve();
     let (settings, issue) = Settings::load(&paths.settings);
-    if matches!(issue, Some(LoadIssue::Missing)) {
+    let first_start = matches!(issue, Some(LoadIssue::Missing));
+    if first_start {
         let _ = settings.save(&paths.settings);
     }
     let log_dir = paths.logs.clone();
@@ -46,7 +48,12 @@ pub fn run() {
                     file_name: Some("ash".into()),
                 }))
                 .target(tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout))
-                .level(log::LevelFilter::Info)
+                // ASH_LOG=debug tells more (what happened when, never what was in it).
+                .level(if std::env::var("ASH_LOG").is_ok_and(|v| v == "debug") { log::LevelFilter::Debug } else { log::LevelFilter::Info })
+                .format(|out, message, record| {
+                    let at = chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f");
+                    out.finish(format_args!("[{at}][{}][{}] {message}", record.target(), record.level()))
+                })
                 .max_file_size(512 * 1024)
                 .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepOne)
                 .build(),
@@ -58,6 +65,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_snapshot,
             commands::set_hit_rect,
+            commands::doze,
             commands::set_expanded,
             commands::set_internal_drag,
             commands::open_settings,
@@ -76,9 +84,33 @@ pub fn run() {
             commands::shelf_copy,
             commands::shelf_reveal,
             commands::system_live,
-            commands::salah_mark,
-            commands::salah_history,
-            commands::city_search,
+            commands::claude_connect,
+            commands::claude_disconnect,
+            commands::claude_decide,
+            commands::claude_forget,
+            commands::app_decide,
+            commands::app_open,
+            commands::ask,
+            commands::ask_warm,
+            commands::ask_status,
+            commands::ask_pull,
+            commands::bt_connect,
+            commands::bt_refresh,
+            commands::open_bluetooth_settings,
+            commands::get_ollama,
+            commands::ask_stop,
+            commands::set_volume,
+            commands::sound_live,
+            commands::lyrics,
+            commands::lyrics_search,
+            commands::lyrics_pick,
+            commands::phone_share,
+            commands::phone_stop,
+            commands::notes_list,
+            commands::note_save,
+            commands::note_delete,
+            commands::write_clipboard,
+            commands::last_copied,
             commands::get_settings,
             commands::save_settings,
             commands::clear_data,
@@ -86,8 +118,29 @@ pub fn run() {
             commands::app_info,
             commands::open_data_folder,
             commands::preview_chime,
+            commands::timer_start,
+            commands::timer_pause,
+            commands::timer_resume,
+            commands::timer_stop,
+            commands::timer_add,
+            commands::reminders_list,
+            commands::reminder_add,
+            commands::reminder_delete,
+            commands::notifications_list,
+            commands::notifications_read,
+            commands::notification_remove,
+            commands::notifications_clear,
+            commands::notification_open,
+            commands::notification_copy,
+            commands::notification_join,
+            commands::notifications_apps,
+            commands::notifications_status,
+            commands::banner_action,
+            commands::open_notification_settings,
             commands::quit,
         ])
+        // Ash never uses raw device events; don't let every key and mouse move wake it.
+        .device_event_filter(tauri::DeviceEventFilter::Always)
         .setup(move |app| {
             log::info!("Ash {} starting; data in {}", env!("CARGO_PKG_VERSION"), paths.root.display());
             let handle = app.handle().clone();
@@ -102,7 +155,12 @@ pub fn run() {
             let (media_h, media_rx) = media::MediaHandle::channel();
             let (clip_s, clip_rx) = clipboard::ClipboardService::channel();
             let (sys_h, sys_rx) = system::SystemHandle::channel();
-            let (salah_h, salah_rx) = salah::SalahHandle::channel();
+            let (volume_h, volume_rx) = volume::VolumeHandle::channel();
+            let (bluetooth_h, bluetooth_rx) = services::bluetooth::BluetoothHandle::channel();
+            let (apps_h, apps_rx) = services::apps::AppsHandle::channel();
+            let (timer_h, timer_rx) = timer::TimerHandle::channel();
+            let (rem_h, rem_rx) = reminders::RemindersHandle::channel();
+            let (notif_s, notif_rx) = notifications::NotifService::channel();
 
             let ctx = Arc::new(AppCtx {
                 app: handle.clone(),
@@ -117,7 +175,16 @@ pub fn run() {
                 clipboard: clip_s,
                 shelf: Default::default(),
                 system: sys_h,
-                salah: salah_h,
+                claude: Default::default(),
+                lyrics: Default::default(),
+                phone: Default::default(),
+                volume: volume_h,
+                ask: Default::default(),
+                bluetooth: bluetooth_h,
+                apps: apps_h,
+                timer: timer_h,
+                reminders: rem_h,
+                notifications: notif_s,
             });
             ctx::install(ctx.clone());
             app.manage(ctx.clone());
@@ -128,7 +195,13 @@ pub fn run() {
             media::start(ctx.clone(), media_rx);
             clipboard::start(ctx.clone(), clip_rx);
             system::start(ctx.clone(), sys_rx);
-            salah::start(ctx.clone(), salah_rx);
+            volume::start(ctx.clone(), volume_rx);
+            services::claude::start(ctx.clone());
+            services::bluetooth::start(ctx.clone(), bluetooth_rx);
+            services::apps::start(ctx.clone(), apps_rx);
+            timer::start(ctx.clone(), timer_rx);
+            reminders::start(ctx.clone(), rem_rx);
+            notifications::start(ctx.clone(), notif_rx);
             services::ashley::start(ctx.clone());
             win::msgloop::start();
             overlay::start_cursor_watch(ctx.clone());
@@ -140,6 +213,12 @@ pub fn run() {
                 log::warn!("tray icon failed: {e}");
             }
             sync_autostart(&handle, settings.general.autostart);
+            if first_start {
+                log::info!("first start: saying hello");
+                if let Err(e) = settings_window::welcome(&handle) {
+                    log::warn!("welcome window failed: {e}");
+                }
+            }
 
             // Replace the webview's drop target with Ash's (files, text, links, images)
             // once WebView2 has created its child windows; once more a little
@@ -158,6 +237,12 @@ pub fn run() {
             window.on_window_event(move |event| match event {
                 // Clicking anywhere else closes the card.
                 WindowEvent::Focused(false) if win_ctx.overlay.is_expanded() => {
+                    // Right after opening it's Windows shuffling focus, not a click.
+                    if overlay::just_expanded(&win_ctx) {
+                        log::debug!("focus lost while opening; taking it back");
+                        overlay::refocus(win_ctx.clone());
+                        return;
+                    }
                     events::emit_overlay(&win_ctx.app, events::FOCUS, false);
                 }
                 WindowEvent::ScaleFactorChanged { .. } => overlay::reposition(&win_ctx),
@@ -184,6 +269,7 @@ pub fn run() {
     app.run(|_app, event| {
         if let RunEvent::Exit = event {
             if let Some(c) = ctx::get() {
+                services::ask::stop(c);
                 activity::stop(c);
             }
         }
@@ -224,8 +310,15 @@ pub(crate) fn apply_settings(ctx: &AppCtx, old: &Settings, new: &Settings) {
     if old.clipboard.history_size != new.clipboard.history_size {
         clipboard::apply_settings(ctx);
     }
-    if old.salah != new.salah {
-        ctx.salah.recompute();
+    if old.system.efficiency != new.system.efficiency {
+        system::on_power_change();
     }
+    if old.apps != new.apps {
+        ctx.apps.send(services::apps::Msg::SettingsChanged);
+    }
+    if old.bluetooth != new.bluetooth {
+        ctx.bluetooth.send(services::bluetooth::Msg::SettingsChanged);
+    }
+    notifications::apply_settings(ctx, old, new);
     mood::update_late_night(ctx);
 }

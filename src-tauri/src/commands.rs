@@ -5,18 +5,22 @@
 
 use std::sync::Arc;
 
+use ash_core::claude::{ClaudeState, PermissionChoice};
 use ash_core::db::ClearScope;
-use ash_core::salah::Prayer;
+use ash_core::lyrics::{Lyrics, LyricsHit};
+use ash_core::notifications::{NotifApp, NotifItem, NotifStatus};
 use ash_core::types::{
-    ActivityStats, CityResult, ClipItem, MediaAction, Rect, SalahHistoryDay, ShelfItem, Snapshot,
+    ActivityStats, AskStatus, AskTurn, ClipItem, MediaAction, NewReminder, Note, PhoneShare, Rect, Reminder, ShelfItem, Snapshot,
+    VolumeState,
 };
 use ash_core::Settings;
 use serde::Serialize;
 use tauri::AppHandle;
 
 use crate::ctx::{self, AppCtx};
-use crate::services::{activity, clipboard, salah, shelf, system};
-use crate::{events, hotkey, overlay, settings_window, tray};
+use crate::services::timer::TimerCmd;
+use crate::services::{activity, clipboard, notifications, reminders, shelf, system};
+use crate::{events, hotkey, overlay, services, settings_window, tray};
 
 type Res<T> = Result<T, String>;
 
@@ -31,13 +35,21 @@ pub async fn get_snapshot() -> Res<Snapshot> {
 
 /// The pill's interactive area (and the wider drag-catch area) in logical px.
 #[tauri::command]
-pub fn set_hit_rect(rect: Rect, catch: Option<Rect>) -> Res<()> {
+pub fn set_hit_rect(rect: Rect, catch: Option<Rect>, ghost: Option<bool>) -> Res<()> {
     let c = ctx()?;
+    log::debug!("island {:.0}x{:.0}{}", rect.w, rect.h, if ghost == Some(true) { " tucked" } else { "" });
+    c.overlay.set_ghost(ghost.unwrap_or(false));
     c.overlay.set_hit(rect);
     if let Some(r) = catch {
         c.overlay.set_catch(r);
     }
     Ok(())
+}
+
+/// Tucked away with nothing to show: let the UI sleep. `false` = not now.
+#[tauri::command]
+pub async fn doze(color: [u8; 3]) -> Res<bool> {
+    Ok(crate::rest::doze(ctx()?, color))
 }
 
 #[tauri::command]
@@ -145,20 +157,154 @@ pub async fn system_live(on: bool) -> Res<()> {
     Ok(())
 }
 
+// ───────────── Claude ─────────────
+
+/// Add Ash's hooks to Claude Code's settings.
 #[tauri::command]
-pub async fn salah_mark(prayer: Prayer, prayed: bool) -> Res<()> {
-    salah::mark(ctx()?, prayer, prayed);
+pub async fn claude_connect() -> Res<ClaudeState> {
+    services::claude::connect(ctx()?)
+}
+
+#[tauri::command]
+pub async fn claude_disconnect() -> Res<ClaudeState> {
+    services::claude::disconnect(ctx()?)
+}
+
+/// Answer a permission prompt. `false`: it was already answered elsewhere.
+#[tauri::command]
+pub async fn claude_decide(id: u32, choice: PermissionChoice) -> Res<bool> {
+    Ok(services::claude::decide(ctx()?, id, choice))
+}
+
+/// Your answer to a question from an AI desktop app.
+#[tauri::command]
+pub async fn app_decide(id: u32, choice: PermissionChoice) -> Res<()> {
+    ctx()?.apps.send(services::apps::Msg::Decide { id, choice });
+    Ok(())
+}
+
+/// Show the app that's asking.
+#[tauri::command]
+pub async fn app_open(id: u32) -> Res<()> {
+    ctx()?.apps.send(services::apps::Msg::Open { id });
     Ok(())
 }
 
 #[tauri::command]
-pub async fn salah_history(days: u32) -> Res<Vec<SalahHistoryDay>> {
-    Ok(salah::history(ctx()?, days.clamp(1, 60)))
+pub async fn claude_forget(id: String) -> Res<()> {
+    services::claude::forget(ctx()?, &id);
+    Ok(())
 }
 
 #[tauri::command]
-pub async fn city_search(query: String) -> Res<Vec<CityResult>> {
-    Ok(ash_core::cities::search(&query, 12))
+pub async fn ask(id: u32, prompt: String, history: Vec<AskTurn>) -> Res<()> {
+    services::ask::ask(ctx()?, id, prompt, history)
+}
+
+#[tauri::command]
+pub async fn ask_warm() -> Res<()> {
+    services::ask::warm(ctx()?);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn ask_status() -> Res<AskStatus> {
+    Ok(services::ask::status(ctx()?))
+}
+
+#[tauri::command]
+pub async fn ask_pull() -> Res<()> {
+    services::ask::pull(ctx()?);
+    Ok(())
+}
+
+// ───────────── Bluetooth ─────────────
+
+#[tauri::command]
+pub async fn bt_connect(id: String, on: bool) -> Res<()> {
+    ctx()?.bluetooth.send(services::bluetooth::Msg::Connect { address: id, on });
+    Ok(())
+}
+
+/// The Devices card opened: look at the charge now.
+#[tauri::command]
+pub async fn bt_refresh() -> Res<()> {
+    ctx()?.bluetooth.send(services::bluetooth::Msg::Refresh);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn ask_stop() -> Res<()> {
+    services::ask::stop(ctx()?);
+    Ok(())
+}
+
+// ───────────── volume, lyrics, phone, notes ─────────────
+
+#[tauri::command]
+pub async fn set_volume(volume: VolumeState) -> Res<()> {
+    ctx()?.volume.set(volume);
+    Ok(())
+}
+
+/// The UI shows (or stopped showing) something that moves with the music.
+#[tauri::command]
+pub async fn sound_live(on: bool) -> Res<()> {
+    services::sound::set_live(ctx()?, on);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn lyrics(retry: bool) -> Res<Lyrics> {
+    Ok(services::lyrics::get(ctx()?, retry))
+}
+
+#[tauri::command]
+pub async fn lyrics_search(query: String) -> Res<Vec<LyricsHit>> {
+    services::lyrics::search(&query)
+}
+
+#[tauri::command]
+pub async fn lyrics_pick(id: i64) -> Res<()> {
+    services::lyrics::pick(ctx()?, id)
+}
+
+#[tauri::command]
+pub async fn phone_share(ids: Vec<i64>) -> Res<PhoneShare> {
+    services::phone::share(ctx()?, ids)
+}
+
+#[tauri::command]
+pub async fn phone_stop() -> Res<()> {
+    services::phone::stop(ctx()?);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn notes_list() -> Res<Vec<Note>> {
+    ctx()?.db.lock().notes().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn note_save(id: i64, text: String) -> Res<Note> {
+    ctx()?.db.lock().note_save(id, &text, ash_core::time::now_ms()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn note_delete(id: i64) -> Res<()> {
+    ctx()?.db.lock().note_delete(id).map_err(|e| e.to_string())
+}
+
+/// The last text you copied, in full.
+#[tauri::command]
+pub async fn last_copied() -> Res<Option<String>> {
+    Ok(clipboard::last_text(ctx()?))
+}
+
+/// Copy text (an answer, a calculation).
+#[tauri::command]
+pub async fn write_clipboard(text: String) -> Res<bool> {
+    Ok(clipboard::write_text(ctx()?, &text))
 }
 
 #[tauri::command]
@@ -194,7 +340,6 @@ pub async fn clear_data(scope: ClearScope) -> Res<()> {
         let _ = std::fs::remove_file(f);
     }
     activity::push(c);
-    c.salah.recompute();
     events::emit_overlay(&c.app, events::CLIPBOARD, ());
     events::emit_overlay(&c.app, events::SHELF, ());
     Ok(())
@@ -247,7 +392,134 @@ pub async fn open_data_folder() -> Res<()> {
     Ok(())
 }
 
-/// Play the salah chime once (Settings → Salah → Preview).
+// ───────────── focus timer ─────────────
+
+#[tauri::command]
+pub async fn timer_start(minutes: u32, label: Option<String>) -> Res<()> {
+    ctx()?.timer.send(TimerCmd::Start { minutes, label: label.unwrap_or_default() });
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn timer_pause() -> Res<()> {
+    ctx()?.timer.send(TimerCmd::Pause);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn timer_resume() -> Res<()> {
+    ctx()?.timer.send(TimerCmd::Resume);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn timer_stop() -> Res<()> {
+    ctx()?.timer.send(TimerCmd::Stop);
+    Ok(())
+}
+
+/// Add (or with a negative number, remove) minutes from the running session.
+#[tauri::command]
+pub async fn timer_add(minutes: i32) -> Res<()> {
+    ctx()?.timer.send(TimerCmd::Add(minutes.clamp(-180, 180)));
+    Ok(())
+}
+
+// ───────────── reminders & countdowns ─────────────
+
+#[tauri::command]
+pub async fn reminders_list() -> Res<Vec<Reminder>> {
+    Ok(reminders::list(ctx()?))
+}
+
+#[tauri::command]
+pub async fn reminder_add(reminder: NewReminder) -> Res<Reminder> {
+    reminders::add(ctx()?, reminder)
+}
+
+#[tauri::command]
+pub async fn reminder_delete(id: i64) -> Res<()> {
+    reminders::delete(ctx()?, id);
+    Ok(())
+}
+
+// ───────────── messages from other apps ─────────────
+
+#[tauri::command]
+pub async fn notifications_list() -> Res<Vec<NotifItem>> {
+    Ok(notifications::list(ctx()?))
+}
+
+/// The inbox was looked at.
+#[tauri::command]
+pub async fn notifications_read() -> Res<()> {
+    notifications::mark_read(ctx()?);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn notification_remove(id: i64) -> Res<()> {
+    notifications::remove(ctx()?, id);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn notifications_clear() -> Res<()> {
+    notifications::clear(ctx()?);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn notification_open(id: i64) -> Res<bool> {
+    Ok(notifications::open(ctx()?, id))
+}
+
+#[tauri::command]
+pub async fn notification_copy(id: i64) -> Res<bool> {
+    Ok(notifications::copy(ctx()?, id).is_some())
+}
+
+#[tauri::command]
+pub async fn notification_join(id: i64) -> Res<bool> {
+    Ok(notifications::join(ctx()?, id))
+}
+
+#[tauri::command]
+pub async fn notifications_apps() -> Res<Vec<NotifApp>> {
+    Ok(notifications::apps(ctx()?))
+}
+
+#[tauri::command]
+pub async fn notifications_status() -> Res<NotifStatus> {
+    Ok(notifications::status(ctx()?))
+}
+
+/// A banner button (or the banner itself) was clicked.
+#[tauri::command]
+pub async fn banner_action(key: String, action: String) -> Res<()> {
+    notifications::banner_action(ctx()?, &key, &action)
+}
+
+/// Windows Settings → System → Notifications (to turn off Windows' own pop-ups).
+#[tauri::command]
+pub async fn open_notification_settings() -> Res<()> {
+    crate::win::shell::open_url("ms-settings:notifications");
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn open_bluetooth_settings() -> Res<()> {
+    crate::win::shell::open_url("ms-settings:bluetooth");
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn get_ollama() -> Res<()> {
+    crate::win::shell::open_url("https://ollama.com/download/windows");
+    Ok(())
+}
+
+/// Play the chime once.
 #[tauri::command]
 pub async fn preview_chime() -> Res<()> {
     crate::win::sound::play_chime();

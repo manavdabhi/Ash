@@ -1,7 +1,7 @@
 {
   "name": "ash",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "description": "Ash: a quiet floating-pill desktop companion for Windows",
   "scripts": {
@@ -29,7 +29,6 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.2.1",
-    "adhan": "^4.4.6",
     "typescript": "~5.9",
     "vite": "^8.3.6",
     "vitest": "^5.1.0"

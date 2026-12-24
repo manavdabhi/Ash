@@ -62,15 +62,19 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<SysMsg>) {
             live.system.battery = win::power::battery();
             live.system.network = network.clone();
             live.system.disk = win::resources::system_disk();
+            live.system.saving = saving(&ctx);
         }
         battery.last = ctx.live.lock().system.battery.clone();
         push(&ctx);
 
         loop {
             let live = ctx.system.live.load(Ordering::Relaxed);
-            let wait = if live { Duration::from_secs(1) } else { Duration::from_secs(300) };
+            let wait = if live { Duration::from_secs(1) } else { Duration::from_secs(3600) };
             match rx.recv_timeout(wait) {
-                Ok(SysMsg::Power) => on_battery(&ctx, &mut battery),
+                Ok(SysMsg::Power) => {
+                    on_battery(&ctx, &mut battery);
+                    update_saving(&ctx);
+                }
                 Ok(SysMsg::Network) => {
                     // Networks flap while (re)connecting; let it settle first.
                     std::thread::sleep(Duration::from_millis(2500));
@@ -122,6 +126,22 @@ pub fn on_power_change() {
 
 pub fn set_live(ctx: &AppCtx, on: bool) {
     let _ = ctx.system.tx.send(SysMsg::Live(on));
+}
+
+fn saving(ctx: &AppCtx) -> bool {
+    let saver = win::power::saver();
+    let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let mode = ctx.settings.read().system.efficiency;
+    ash_core::rest::save_power(mode, saver, cores, win::resources::memory().1)
+}
+
+fn update_saving(ctx: &AppCtx) {
+    let now = saving(ctx);
+    let changed = std::mem::replace(&mut ctx.live.lock().system.saving, now) != now;
+    if changed {
+        log::info!("saving power: {now}");
+        push(ctx);
+    }
 }
 
 fn on_battery(ctx: &AppCtx, w: &mut BatteryWatch) {
@@ -264,36 +284,24 @@ fn is_candidate(path: &Path) -> bool {
 }
 
 fn start_downloads_watch(ctx: Arc<AppCtx>) {
-    use notify::{EventKind, RecursiveMode, Watcher};
     let Some(dir) = win::folders::downloads() else {
         log::warn!("no Downloads folder found");
         return;
     };
     ctx::spawn("downloads", move || {
         let (tx, rx) = mpsc::channel::<PathBuf>();
-        let mut watcher = match notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
-            if let Ok(ev) = res {
-                let interesting = matches!(
-                    ev.kind,
-                    EventKind::Create(_) | EventKind::Modify(notify::event::ModifyKind::Name(_))
-                );
-                if interesting {
-                    for p in ev.paths {
-                        let _ = tx.send(p);
-                    }
-                }
+        let watcher = win::watch::folder(&dir, win::watch::What::Names, move |p| {
+            if let Some(p) = p {
+                let _ = tx.send(p);
             }
-        }) {
+        });
+        let _watcher = match watcher {
             Ok(w) => w,
             Err(e) => {
-                log::warn!("downloads watcher failed: {e}");
+                log::warn!("cannot watch {}: {e}", dir.display());
                 return;
             }
         };
-        if let Err(e) = watcher.watch(&dir, RecursiveMode::NonRecursive) {
-            log::warn!("cannot watch {}: {e}", dir.display());
-            return;
-        }
         log::info!("watching {}", dir.display());
         let mut announced: HashMap<PathBuf, Instant> = HashMap::new();
         let mut pending: HashMap<PathBuf, (u64, u8, Instant)> = HashMap::new();

@@ -1,17 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Banner } from "@/bindings/Banner";
-import { dequeue, enqueue, type Queued } from "./banners";
+import { dequeue, enqueue, makeBanner, type Queued } from "./banners";
 
-const b = (key: string, priority: Banner["priority"] = "normal", title = key): Banner => ({
-  key,
-  kind: "info",
-  title,
-  subtitle: null,
-  image: null,
-  accent: null,
-  priority,
-  durationMs: 4000,
-});
+const b = (key: string, priority: Banner["priority"] = "normal", title = key): Banner =>
+  makeBanner({ key, kind: "info", title, priority });
 
 describe("banner queue", () => {
   it("is FIFO within a priority", () => {

@@ -1,20 +1,23 @@
 // Shown while something is dragged over the pill: it opens wide to catch it.
 
+import type { Box } from "./box";
 import { Check, FileDown, Image, Link2, Type } from "lucide-react";
 import { motion } from "motion/react";
-import { content } from "@/lib/springs";
+import { blurIn } from "@/lib/springs";
+import { useData } from "@/store/data";
 import { useUi } from "@/store/ui";
 
-export function CatchContent() {
+export function CatchContent({ box }: { box: Box }) {
   const drag = useUi((s) => s.drag);
+  const reduce = useData((s) => s.settings?.appearance.reduceMotion ?? false);
   const kinds = drag?.kinds ?? [];
   const caught = drag?.caught ?? 0;
   const Icon = caught > 0 ? Check : kinds.includes("files") ? FileDown : kinds.includes("image") ? Image : kinds.includes("link") ? Link2 : Type;
   const label =
     caught > 0
-      ? `Caught ${caught} ${caught === 1 ? "item" : "items"}`
+      ? caught === 1 ? "Got it" : `Got all ${caught}`
       : kinds.includes("files")
-        ? "Drop to keep on the shelf"
+        ? "Let go, I’ll take it"
         : kinds.includes("image")
           ? "Drop the image here"
           : kinds.includes("link")
@@ -22,11 +25,9 @@ export function CatchContent() {
             : "Drop the text here";
   return (
     <motion.div
-      layout="position"
-      className={`catch${caught > 0 ? " catch--done" : ""}`}
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0, transition: { ...content, delay: 0.05 } }}
-      exit={{ opacity: 0, transition: { duration: 0.1 } }}
+      style={box}
+      className={`in catch${caught > 0 ? " catch--done" : ""}`}
+      {...blurIn(reduce, { delay: 0.03, y: 5 })}
     >
       <Icon size={16} strokeWidth={2.2} />
       <span>{label}</span>

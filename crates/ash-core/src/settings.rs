@@ -10,7 +10,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::salah::{CalcMethod, HighLatitudeRule, Madhab};
+use crate::notifications::AppRule;
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
@@ -20,9 +20,17 @@ pub struct Settings {
     pub appearance: AppearanceSettings,
     pub activity: ActivitySettings,
     pub clipboard: ClipboardSettings,
-    pub salah: SalahSettings,
+    pub claude: ClaudeSettings,
+    pub apps: AppsSettings,
+    pub ask: AskSettings,
+    pub media: MediaSettings,
+    pub bluetooth: BluetoothSettings,
     pub system: SystemSettings,
     pub ashley: AshleySettings,
+    pub personality: PersonalitySettings,
+    pub focus: FocusSettings,
+    pub reminders: ReminderSettings,
+    pub notifications: NotificationSettings,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -39,6 +47,10 @@ pub struct GeneralSettings {
     pub offset_x: i32,
     /// Small icon in the notification area with Settings / Pause / Quit.
     pub show_tray_icon: bool,
+    /// Floating pill or a notch hanging from the edge.
+    pub dock: DockStyle,
+    /// Slid up out of the way; it peeks out while you hover its place.
+    pub tucked: bool,
     /// Hide while a fullscreen app or game is in front (primary monitor).
     pub hide_in_fullscreen: bool,
     /// Eyes get sleepy after midnight.
@@ -52,6 +64,8 @@ impl Default for GeneralSettings {
             hotkey: "F3".into(),
             offset_y: 8,
             offset_x: 0,
+            dock: DockStyle::Floating,
+            tucked: false,
             show_tray_icon: true,
             hide_in_fullscreen: true,
             late_night_sleepy: true,
@@ -71,11 +85,12 @@ pub struct AppearanceSettings {
     pub pill_scale: f32,
     /// Use gentler, shorter motion.
     pub reduce_motion: bool,
+    pub home_look: HomeLook,
 }
 
 impl Default for AppearanceSettings {
     fn default() -> Self {
-        Self { glass_opacity: 0.92, glow_intensity: 1.0, pill_scale: 1.0, reduce_motion: false }
+        Self { glass_opacity: 0.92, glow_intensity: 1.0, pill_scale: 1.0, reduce_motion: false, home_look: HomeLook::Clock }
     }
 }
 
@@ -156,84 +171,167 @@ impl Default for ClipboardSettings {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+/// Ash and Claude Code: live progress, permission prompts and "Ask".
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
-pub struct PrayerAdjustments {
-    pub fajr: i32,
-    pub sunrise: i32,
-    pub dhuhr: i32,
-    pub asr: i32,
-    pub maghrib: i32,
-    pub isha: i32,
+pub struct ClaudeSettings {
+    /// Listen for Claude Code's hooks on 127.0.0.1.
+    pub enabled: bool,
+    pub port: u16,
+    /// Show Allow / Deny cards when Claude wants to do something.
+    pub permissions: bool,
+    /// Banner and a cheer when Claude finishes.
+    pub done_banner: bool,
+    /// Model for "Ask" (`haiku`, `sonnet`, `opus`).
+    pub ask_model: String,
+}
+
+impl Default for ClaudeSettings {
+    fn default() -> Self {
+        Self { enabled: true, port: 47654, permissions: true, done_banner: true, ask_model: "sonnet".into() }
+    }
+}
+
+/// Who answers in the Ask card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum AskEngine {
+    /// A model on this PC, through Ollama. Nothing leaves the PC.
+    #[default]
+    Local,
+    /// Your installed Claude Code (`claude.askModel`).
+    Claude,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
-pub struct SalahSettings {
-    pub enabled: bool,
-    /// Display name of the chosen place.
-    pub city: String,
-    pub latitude: f64,
-    pub longitude: f64,
-    /// IANA time zone of the place, e.g. `Asia/Kolkata`.
-    pub timezone: String,
-    pub method: CalcMethod,
-    pub madhab: Madhab,
-    pub high_latitude_rule: HighLatitudeRule,
-    /// Per-prayer adjustments in minutes.
-    pub adjustments: PrayerAdjustments,
-    pub reminder_enabled: bool,
-    /// Heads-up this many minutes before each prayer.
-    pub reminder_minutes: u32,
-    /// "It's time for …" banner at the exact time.
-    pub at_time_banner: bool,
-    /// Soft local chime with the at-time banner.
-    pub sound: bool,
+pub struct AskSettings {
+    pub engine: AskEngine,
+    /// The Ollama model, as in `ollama run <model>`.
+    pub model: String,
+    /// Ollama's port on 127.0.0.1.
+    pub port: u16,
 }
 
-impl Default for SalahSettings {
+impl Default for AskSettings {
     fn default() -> Self {
-        Self {
-            enabled: true,
-            city: "Surat, India".into(),
-            latitude: 21.1702,
-            longitude: 72.8311,
-            timezone: "Asia/Kolkata".into(),
-            method: CalcMethod::Karachi,
-            madhab: Madhab::Hanafi,
-            high_latitude_rule: HighLatitudeRule::Recommended,
-            adjustments: PrayerAdjustments::default(),
-            reminder_enabled: true,
-            reminder_minutes: 10,
-            at_time_banner: true,
-            sound: true,
-        }
+        Self { engine: AskEngine::Local, model: "llama3.2:3b".into(), port: 11434 }
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
+pub struct BluetoothSettings {
+    /// Watch Bluetooth devices at all.
+    pub enabled: bool,
+    /// Ask earbuds for left, right and case charge. Turn off if their own
+    /// Windows app can't connect while Ash runs.
+    pub buds: bool,
+    pub connect_banner: bool,
+    pub low_banner: bool,
+}
+
+impl Default for BluetoothSettings {
+    fn default() -> Self {
+        Self { enabled: true, buds: true, connect_banner: true, low_banner: true }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct MediaSettings {
+    /// Look lyrics up on lrclib.net while the Music card is open. It's the
+    /// only thing Ash itself sends to the internet (song title and artist).
+    pub find_lyrics: bool,
+    /// Wireless headphones play this much later (ms); the bars wait for them.
+    pub wireless_delay: u16,
+}
+
+impl Default for MediaSettings {
+    fn default() -> Self {
+        Self { find_lyrics: true, wireless_delay: 180 }
+    }
+}
+
+/// The AI apps Ash watches for "Allow?" questions. Off until you connect one:
+/// it means reading the buttons and the question in that app's window.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct AppsSettings {
+    pub claude: bool,
+    pub chatgpt: bool,
+    pub gemini: bool,
+    pub antigravity: bool,
+}
+
+/// How the island sits on the screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum DockStyle {
+    /// A pill a few pixels below the edge.
+    #[default]
+    Floating,
+    /// Hanging from the top edge like a notch.
+    Notch,
+}
+
+/// The Home card's look.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum HomeLook {
+    #[default]
+    Clock,
+    Dials,
+    Colours,
+    Apps,
+}
+
+/// When to leave out decoration that costs power (glances, nodding, equaliser).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum Efficiency {
+    /// In battery saver and on small PCs.
+    #[default]
+    Auto,
+    Always,
+    Off,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
 pub struct SystemSettings {
+    pub efficiency: Efficiency,
     pub battery_banners: bool,
     pub network_banners: bool,
     pub download_banners: bool,
     pub disk_warning: bool,
     pub media_banners: bool,
     pub clipboard_file_banners: bool,
+    /// Show the volume bar when the volume changes.
+    pub volume_hud: bool,
 }
 
 impl Default for SystemSettings {
     fn default() -> Self {
         Self {
+            efficiency: Efficiency::Auto,
             battery_banners: true,
             network_banners: true,
             download_banners: true,
             disk_warning: true,
             media_banners: true,
             clipboard_file_banners: true,
+            volume_hud: true,
         }
     }
 }
@@ -251,6 +349,107 @@ pub struct AshleySettings {
 impl Default for AshleySettings {
     fn default() -> Self {
         Self { enabled: true, port: 47653 }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct PersonalitySettings {
+    /// What Ash calls you in its daily greeting (empty: no name).
+    pub name: String,
+    /// Cursor games: petting, dizzy circles, startle, shy, squeeze, scroll.
+    pub playful: bool,
+    /// One "Good morning" banner the first time you're active each day.
+    pub greet: bool,
+    /// Glow colour follows the time of day; eyes droop after long sessions.
+    pub ambient: bool,
+    /// Eyes nod along while music plays.
+    pub vibe_to_music: bool,
+    /// How often Ash glances around and yawns (0.5 calm – 1.5 lively).
+    pub liveliness: f32,
+}
+
+impl Default for PersonalitySettings {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            playful: true,
+            greet: true,
+            ambient: true,
+            vibe_to_music: true,
+            liveliness: 1.0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct FocusSettings {
+    /// Minutes offered first when you scroll on the pill.
+    pub default_minutes: u32,
+    /// Hold quiet banners (songs, downloads…) until the session ends.
+    pub hold_banners: bool,
+    /// Soft chime when a session finishes.
+    pub chime: bool,
+}
+
+impl Default for FocusSettings {
+    fn default() -> Self {
+        Self { default_minutes: 25, hold_banners: true, chime: true }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct ReminderSettings {
+    /// Soft chime with reminder banners.
+    pub chime: bool,
+    /// Hour of the morning a countdown announces "Today: …".
+    pub countdown_hour: u32,
+}
+
+impl Default for ReminderSettings {
+    fn default() -> Self {
+        Self { chime: true, countdown_hour: 9 }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct NotificationSettings {
+    /// Show messages from other apps (read from Windows' notification centre).
+    pub enabled: bool,
+    /// Per-app choices; apps without one use their default (known chat apps
+    /// on, mail and calendar for important things only, everything else off).
+    pub rules: Vec<AppRule>,
+    /// Spot sign-in codes and offer to copy them.
+    pub codes: bool,
+    /// "Starting now" cards with a Join button.
+    pub meetings: bool,
+    /// Incoming and missed calls.
+    pub calls: bool,
+    /// While you're away (idle, locked, or Ash hidden), collect messages and
+    /// show one summary when you're back.
+    pub away_summary: bool,
+    /// Let Ashley ask for recent messages (for "what did I miss?").
+    pub share_with_ashley: bool,
+}
+
+impl Default for NotificationSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            rules: vec![],
+            codes: true,
+            meetings: true,
+            calls: true,
+            away_summary: true,
+            share_with_ashley: false,
+        }
     }
 }
 
@@ -310,26 +509,34 @@ impl Settings {
         act.focus_minutes = act.focus_minutes.clamp(5, 240);
         let c = &mut self.clipboard;
         c.history_size = c.history_size.clamp(5, 500);
-        let s = &mut self.salah;
-        if !s.latitude.is_finite() || s.latitude.abs() > 90.0 {
-            s.latitude = SalahSettings::default().latitude;
+        let c = &mut self.claude;
+        if c.port < 1024 {
+            c.port = ClaudeSettings::default().port;
         }
-        if !s.longitude.is_finite() || s.longitude.abs() > 180.0 {
-            s.longitude = SalahSettings::default().longitude;
+        if !matches!(c.ask_model.as_str(), "haiku" | "sonnet" | "opus") {
+            c.ask_model = ClaudeSettings::default().ask_model;
         }
-        if s.timezone.parse::<chrono_tz::Tz>().is_err() {
-            s.timezone = SalahSettings::default().timezone;
+        let a = &mut self.ask;
+        a.model = a.model.trim().to_string();
+        let plain = |c: char| c.is_ascii_alphanumeric() || "._:/-".contains(c);
+        if a.model.is_empty() || a.model.len() > 120 || !a.model.chars().all(plain) {
+            a.model = AskSettings::default().model;
         }
-        s.reminder_minutes = s.reminder_minutes.clamp(1, 60);
-        for v in [
-            &mut s.adjustments.fajr,
-            &mut s.adjustments.sunrise,
-            &mut s.adjustments.dhuhr,
-            &mut s.adjustments.asr,
-            &mut s.adjustments.maghrib,
-            &mut s.adjustments.isha,
-        ] {
-            *v = (*v).clamp(-60, 60);
+        if a.port < 1024 {
+            a.port = AskSettings::default().port;
+        }
+        self.media.wireless_delay = self.media.wireless_delay.min(600);
+        self.focus.default_minutes = self.focus.default_minutes.clamp(5, 180);
+        self.reminders.countdown_hour = self.reminders.countdown_hour.min(23);
+        let p = &mut self.personality;
+        p.liveliness = clamp_f32(p.liveliness, 0.5, 1.5, 1.0);
+        p.name = p.name.trim().chars().take(32).collect();
+        let n = &mut self.notifications;
+        let mut seen = std::collections::HashSet::new();
+        n.rules.retain(|r| !r.app.trim().is_empty() && r.app.len() <= 512 && seen.insert(r.app.clone()));
+        n.rules.truncate(200);
+        for r in &mut n.rules {
+            r.name = r.name.trim().chars().take(60).collect();
         }
         if self.ashley.port < 1024 {
             self.ashley.port = AshleySettings::default().port;
@@ -359,8 +566,11 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"general":{"hotkey":"F4"}}"#).unwrap();
         assert_eq!(s.general.hotkey, "F4");
         assert!(s.general.autostart);
-        assert_eq!(s.salah.city, "Surat, India");
-        assert_eq!(s.salah.method, CalcMethod::Karachi);
+        assert_eq!(s.general.dock, DockStyle::Floating);
+        assert_eq!(s.apps, AppsSettings::default(), "no app is watched unless you connect it");
+        // Settings saved by older versions (with prayer times) still load.
+        let old: Settings = serde_json::from_str(r#"{"salah":{"city":"X"},"general":{"dock":"notch"}}"#).unwrap();
+        assert_eq!(old.general.dock, DockStyle::Notch);
     }
 
     #[test]
@@ -376,13 +586,28 @@ mod tests {
         let mut s = Settings::default();
         s.appearance.glass_opacity = 9.0;
         s.activity.idle_minutes = 0;
-        s.salah.latitude = 1000.0;
-        s.salah.timezone = "Mars/Olympus".into();
+        s.claude.ask_model = "--evil".into();
+        s.ask.model = "bad name".into();
+        s.ask.port = 80;
         s.sanitize();
         assert_eq!(s.appearance.glass_opacity, 1.0);
         assert_eq!(s.activity.idle_minutes, 1);
-        assert_eq!(s.salah.latitude, 21.1702);
-        assert_eq!(s.salah.timezone, "Asia/Kolkata");
+        assert_eq!(s.claude.ask_model, "sonnet");
+        assert_eq!(s.ask, AskSettings::default());
+    }
+
+    #[test]
+    fn notification_rules_are_deduped() {
+        use crate::notifications::{AppRule, NotifyMode};
+        let mut s = Settings::default();
+        let rule = |app: &str, mode| AppRule { app: app.into(), name: "  X  ".into(), mode };
+        s.notifications.rules = vec![rule("whatsapp", NotifyMode::Sender), rule("whatsapp", NotifyMode::Off), rule(" ", NotifyMode::Full)];
+        s.sanitize();
+        assert_eq!(s.notifications.rules.len(), 1);
+        assert_eq!(s.notifications.rules[0].mode, NotifyMode::Sender);
+        assert_eq!(s.notifications.rules[0].name, "X");
+        let old: Settings = serde_json::from_str(r#"{"general":{}}"#).unwrap();
+        assert!(old.notifications.enabled && old.notifications.codes && !old.notifications.share_with_ashley);
     }
 
     #[test]

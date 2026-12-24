@@ -4,6 +4,8 @@ on:
   push:
     branches: ["**"]
     tags: ["v*"]
+    # These don't end up in Ash.
+    paths-ignore: ["**.md"]
   pull_request:
   workflow_dispatch:
 
@@ -54,18 +56,108 @@ jobs:
       - run: npm ci
       - name: Build Ash (release) and installers (.exe + .msi)
         run: npx tauri build
+      # One file, one double-click: installs over whatever is there and starts Ash.
+      - name: Make "Ash Setup.exe"
+        shell: pwsh
+        run: |
+          $env:ASH_INSTALLER = (Get-Item target/release/bundle/nsis/*.exe | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
+          cargo build --release -p ash-setup
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item target/release/ash-setup.exe 'out/Ash Setup.exe'
+          Get-Item 'out/Ash Setup.exe' | Format-List Name, Length
       - uses: actions/upload-artifact@v4
         with:
-          name: ash-windows-installers
-          path: |
-            target/release/bundle/nsis/*.exe
-            target/release/bundle/msi/*.msi
+          name: ash-setup
+          path: out
           if-no-files-found: error
+          # Keep installers two weeks (not 90 days): artifact storage is shared
+          # by every repo on the account and fills up quickly.
+          retention-days: 14
+      # What Ash costs at rest, on real Windows. Informative: it never fails the build.
+      - name: Measure Ash at rest
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $quiet = '"personality":{"greet":false}'
+          ./scripts/measure.ps1 -Exe target/release/ash.exe -Name resting -Settings "{$quiet}" -Shot "$pwd/shots/resting.png" -Poke
+          ./scripts/measure.ps1 -Exe target/release/ash.exe -Name tucked -Settings "{$quiet,`"general`":{`"tucked`":true}}" -Shot "$pwd/shots/tucked.png" -Poke
+          # This machine is small, so Ash saves power on it by itself. This is what it costs otherwise.
+          ./scripts/measure.ps1 -Exe target/release/ash.exe -Name full -Settings "{$quiet,`"system`":{`"efficiency`":`"off`"}}"
+          # Asleep at the edge: does it still come out for the mouse and for F3?
+          $env:ASH_LOG = 'debug'
+          $log = "$env:APPDATA/Ash/logs/ash.log"
+          $before = (Get-Content $log).Count
+          ./scripts/measure.ps1 -Exe target/release/ash.exe -Name check -Warmup 14 -Seconds 2 -Settings "{$quiet,`"general`":{`"tucked`":true}}" -Shot "$pwd/shots/check.png" -Poke
+          $lines = Get-Content $log | Select-Object -Skip $before
+          $lines
+          $sizes = $lines | Select-String 'island (\d+)x(\d+)$' | ForEach-Object { [int]$_.Matches[0].Groups[2].Value }
+          if (-not ($sizes | Where-Object { $_ -lt 100 })) { Write-Output '::error::Ash did not come out on hover' }
+          if (@($sizes | Where-Object { $_ -lt 100 }).Count -gt 1) { Write-Output '::error::Ash went in and out while hovering' }
+          if (-not ($sizes | Where-Object { $_ -gt 150 })) { Write-Output '::error::Ash did not open on F3' }
+          # Behind a fullscreen app: does it sleep, and come back?
+          Set-Content "$env:APPDATA/Ash/settings.json" "{$quiet}"
+          $ash = Start-Process target/release/ash.exe -PassThru
+          Start-Sleep -Seconds 12
+          $before = (Get-Content $log).Count
+          $full = Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList '-STA', '-File', "$pwd/scripts/fullscreen.ps1"
+          Start-Sleep -Seconds 14
+          Get-Content $log | Select-Object -Skip $before | Tee-Object -Variable lines
+          foreach ($m in 'hidden \(Fullscreen\)', 'asleep \(suspended\)', 'shown \(Fullscreen\)', 'webview: awake') {
+            if (-not ($lines -match $m)) { Write-Output "::error::Fullscreen check: no '$m'" }
+          }
+          Stop-Process -Id $ash.Id -Force
+          "exe: {0:n1} MB" -f ((Get-Item target/release/ash.exe).Length / 1MB)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ash-measurements
+          path: shots
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Draft a GitHub release for version tags
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           draft: true
           files: |
-            target/release/bundle/nsis/*.exe
+            out/Ash Setup.exe
             target/release/bundle/msi/*.msi
+
+  try:
+    name: Install and try it
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: ash-setup
+          path: out
+      # The machine has no speakers: give it virtual ones.
+      - uses: LABSN/sound-ci-helpers@v1
+        continue-on-error: true
+      - name: Get Electron, which the AI desktop apps are made with
+        shell: pwsh
+        run: |
+          mkdir "$env:RUNNER_TEMP/el" | Out-Null
+          Push-Location "$env:RUNNER_TEMP/el"
+          npm init -y | Out-Null
+          npm install electron --no-fund --no-audit
+          node node_modules/electron/install.js
+          Copy-Item -Recurse node_modules/electron/dist fake
+          Rename-Item fake/electron.exe Claude.exe
+          Pop-Location
+      - name: Install with one tap, answer an app, hear the music
+        shell: pwsh
+        run: ./scripts/try.ps1 -Setup "$pwd/out/Ash Setup.exe" -Electron "$env:RUNNER_TEMP/el/fake/Claude.exe" -Shots "$pwd/shots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ash-try
+          path: shots
+          if-no-files-found: ignore
+          retention-days: 3

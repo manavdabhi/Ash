@@ -7,13 +7,15 @@ use std::sync::{Arc, OnceLock};
 
 use ash_core::db::Db;
 use ash_core::mood::Mood;
-use ash_core::types::{ActivityNow, MediaState, SalahDay, Snapshot, SystemState};
+use ash_core::types::{ActivityNow, BtDevice, MediaState, Snapshot, SystemState, TimerState, VolumeState};
 use ash_core::Settings;
 use parking_lot::{Mutex, RwLock};
 use tauri::AppHandle;
 
 use crate::overlay::OverlayState;
-use crate::services::{activity, clipboard, media, mood, salah, shelf, system};
+use crate::services::{
+    activity, apps, ask, bluetooth, claude, clipboard, lyrics, media, mood, notifications, phone, reminders, shelf, system, timer, volume,
+};
 
 /// Where Ash keeps its files: `%APPDATA%\Ash\…`.
 #[derive(Debug, Clone)]
@@ -60,7 +62,11 @@ pub struct Live {
     pub media: MediaState,
     pub activity: ActivityNow,
     pub system: SystemState,
-    pub salah: Option<SalahDay>,
+    pub claude: ash_core::claude::ClaudeState,
+    pub apps: ash_core::approvals::AppsState,
+    pub volume: VolumeState,
+    pub bluetooth: Vec<BtDevice>,
+    pub timer: TimerState,
 }
 
 pub struct AppCtx {
@@ -76,7 +82,16 @@ pub struct AppCtx {
     pub clipboard: clipboard::ClipboardService,
     pub shelf: shelf::ShelfService,
     pub system: system::SystemHandle,
-    pub salah: salah::SalahHandle,
+    pub claude: claude::ClaudeService,
+    pub apps: apps::AppsHandle,
+    pub lyrics: lyrics::LyricsService,
+    pub phone: phone::PhoneService,
+    pub volume: volume::VolumeHandle,
+    pub ask: ask::AskService,
+    pub bluetooth: bluetooth::BluetoothHandle,
+    pub timer: timer::TimerHandle,
+    pub reminders: reminders::RemindersHandle,
+    pub notifications: notifications::NotifService,
 }
 
 static CTX: OnceLock<Arc<AppCtx>> = OnceLock::new();
@@ -104,7 +119,12 @@ impl AppCtx {
             media: live.media,
             activity: live.activity,
             system: live.system,
-            salah: live.salah,
+            claude: live.claude,
+            apps: live.apps,
+            volume: live.volume,
+            bluetooth: live.bluetooth,
+            timer: live.timer,
+            unread: crate::services::notifications::unread(self),
             visible: self.overlay.is_visible(),
             version: env!("CARGO_PKG_VERSION").to_string(),
         }

@@ -1,4 +1,4 @@
-"""Synthesise Ash's soft prayer-time chime (src-tauri/resources/chime.wav).
+"""Synthesise Ash's soft chime (src-tauri/resources/chime.wav).
 
 Two gentle bell-like notes (a major sixth apart), sine partials with
 exponential decay, 22.05 kHz mono 16-bit, about 1.6 s. Quiet by design.

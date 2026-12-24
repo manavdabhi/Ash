@@ -3,10 +3,24 @@
 
 import { create } from "zustand";
 import type { Banner } from "@/bindings/Banner";
+import type { Zone } from "@/overlay/dock";
 
-export type Mode = "collapsed" | "hover" | "expanded" | "banner" | "catch";
-export type ModuleId = "activity" | "media" | "shelf" | "salah" | "system";
-export const MODULES: ModuleId[] = ["activity", "media", "shelf", "salah", "system"];
+export type Mode = "collapsed" | "hover" | "expanded" | "banner" | "catch" | "hud" | "permit";
+export type ModuleId =
+  | "home"
+  | "claude"
+  | "media"
+  | "ask"
+  | "focus"
+  | "inbox"
+  | "calendar"
+  | "shelf"
+  | "clips"
+  | "notes"
+  | "activity"
+  | "devices"
+  | "system";
+export const MODULES: ModuleId[] = ["home", "claude", "media", "ask", "focus", "inbox", "calendar", "shelf", "clips", "notes", "activity", "devices", "system"];
 
 export interface ShownBanner extends Banner {
   id: number;
@@ -17,8 +31,14 @@ export interface UiState {
   module: ModuleId;
   /** Direction of the last module change, for the pager slide. */
   direction: 1 | -1;
-  /** Shelf card sub-tab. */
-  shelfTab: "shelf" | "clipboard";
+  /** Being slid by hand: how far, and where letting go would leave it. */
+  slide: { dy: number; zone: Zone } | null;
+  /** Tucked away, but peeking out because the cursor rests at its place. */
+  peek: boolean;
+  /** Choosing a look for the Home card. */
+  choosingLook: boolean;
+  /** Text waiting to be put in the Ask bar. */
+  askDraft: string | null;
   /** Cursor is inside the pill's hit area (from Rust's cursor watch). */
   inside: boolean;
   /** Cursor near the pill, in window logical px (for the eyes' gaze). */
@@ -26,17 +46,26 @@ export interface UiState {
   banner: ShownBanner | null;
   /** Something is being dragged over the pill. */
   drag: { kinds: string[]; caught: number } | null;
+  /** Minutes being chosen by scrolling on the pill (null = not choosing). */
+  timerDraft: number | null;
+  /** Cards that size themselves to their content (e.g. the inbox). */
+  cardHeights: Partial<Record<ModuleId, number>>;
   set: (patch: Partial<UiState>) => void;
 }
 
 export const useUi = create<UiState>((set) => ({
   mode: "collapsed",
-  module: "activity",
+  module: "home",
   direction: 1,
-  shelfTab: "shelf",
+  slide: null,
+  peek: false,
+  choosingLook: false,
+  askDraft: null,
   inside: false,
   cursor: null,
   banner: null,
   drag: null,
+  timerDraft: null,
+  cardHeights: {},
   set: (patch) => set(patch),
 }));

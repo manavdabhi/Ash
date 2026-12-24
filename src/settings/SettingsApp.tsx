@@ -1,21 +1,30 @@
 // The settings window: custom title bar, sidebar, and auto-saving sections.
 
-import { Activity as ActivityIcon, Bell, Clipboard as ClipIcon, Database, Info, Minus, Moon, Palette, Settings2, X } from "lucide-react";
+import { Activity as ActivityIcon, Bell, Clipboard as ClipIcon, Database, Info, MessageCircle, MessageCircleQuestion, Minus, Palette, Settings2, Smile, Sparkles, Target, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState, type ReactElement } from "react";
 import { isTauri } from "@/lib/backend";
+import { Ask } from "./sections/Ask";
+import { Claude } from "./sections/Claude";
 import { About, Data } from "./sections/Data";
+import { FocusReminders } from "./sections/Focus";
+import { Messages } from "./sections/Messages";
 import { Appearance, General } from "./sections/General";
-import { Salah } from "./sections/Salah";
+import { Personality } from "./sections/Personality";
 import { Activity, Clipboard, System } from "./sections/Tracking";
 import { useSettings } from "./useSettings";
+import { Welcome } from "./Welcome";
 
 const PAGES: { id: string; label: string; icon: typeof Info; view: () => ReactElement }[] = [
   { id: "general", label: "General", icon: Settings2, view: General },
   { id: "appearance", label: "Appearance", icon: Palette, view: Appearance },
+  { id: "personality", label: "Personality", icon: Smile, view: Personality },
+  { id: "focus", label: "Focus & reminders", icon: Target, view: FocusReminders },
+  { id: "ask", label: "Ask", icon: MessageCircleQuestion, view: Ask },
+  { id: "claude", label: "AI apps", icon: Sparkles, view: Claude },
+  { id: "messages", label: "Messages", icon: MessageCircle, view: Messages },
   { id: "activity", label: "Activity", icon: ActivityIcon, view: Activity },
   { id: "clipboard", label: "Clipboard", icon: ClipIcon, view: Clipboard },
-  { id: "salah", label: "Salah", icon: Moon, view: Salah },
   { id: "system", label: "System", icon: Bell, view: System },
   { id: "data", label: "Data", icon: Database, view: Data },
   { id: "about", label: "Ashley & About", icon: Info, view: About },
@@ -35,6 +44,7 @@ export function SettingsApp() {
   const toast = useSettings((s) => s.toast);
   const saving = useSettings((s) => s.saving);
   const [page, setPage] = useState(PAGES[0].id);
+  const [welcome, setWelcome] = useState(location.hash === "#welcome");
 
   useEffect(() => {
     useSettings.getState().load();
@@ -56,10 +66,10 @@ export function SettingsApp() {
             <i />
             <i />
           </span>
-          Ash Settings
+          {welcome ? "Welcome" : "Ash Settings"}
         </div>
         <div className="s-titlebar__status" data-tauri-drag-region>
-          {saving ? "Saving…" : error ? "" : settings ? "Saved" : ""}
+          {welcome || error || !settings ? "" : saving ? "Saving…" : "Saved"}
         </div>
         <button className="s-winbtn" aria-label="Minimise" onClick={() => windowAction("minimize")}>
           <Minus size={14} />
@@ -68,6 +78,9 @@ export function SettingsApp() {
           <X size={14} />
         </button>
       </header>
+      {welcome ? (
+        <Welcome onSettings={() => setWelcome(false)} onDone={() => windowAction("close")} />
+      ) : (
       <div className="s-body">
         <nav className="s-nav">
           {PAGES.map((p) => (
@@ -80,20 +93,13 @@ export function SettingsApp() {
         </nav>
         <main className="s-main">
           {error ? <div className="s-error">{error}</div> : null}
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={page}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ type: "spring", stiffness: 500, damping: 40 }}
-            >
-              <h2>{current.label}</h2>
-              {settings ? <View /> : <div className="s-hint">Loading…</div>}
-            </motion.div>
-          </AnimatePresence>
+          <motion.div key={page} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 600, damping: 42 }}>
+            <h2>{current.label}</h2>
+            {settings ? <View /> : <div className="s-hint">Loading…</div>}
+          </motion.div>
         </main>
       </div>
+      )}
       <AnimatePresence>
         {toast && (
           <motion.div

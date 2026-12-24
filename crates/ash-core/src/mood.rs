@@ -5,9 +5,9 @@
 //! between them, so moods blend instead of snapping.
 //!
 //! Priority, highest first:
-//! 1. `Alert` pulse (battery low, Wi-Fi dropped, prayer in 5 min) – a few seconds
+//! 1. `Alert` pulse (battery low, Wi-Fi dropped) – a few seconds
 //! 2. Ashley activity (`Listening` / `Thinking` / `Working`)
-//! 3. `Happy` pulse (file caught, prayer marked, Ashley done) – a few seconds
+//! 3. `Happy` pulse (file caught, Ashley done) – a few seconds
 //! 4. `Sleepy` (idle, or after midnight)
 //! 5. `Focused` (long session in a work app)
 //! 6. `Calm`
@@ -68,6 +68,7 @@ pub struct MoodEngine {
     idle: bool,
     late_night: bool,
     focused_work: bool,
+    focus_timer: bool,
     ashley: Option<(AshleyState, Instant)>,
     happy_until: Option<Instant>,
     alert_until: Option<Instant>,
@@ -88,6 +89,11 @@ impl MoodEngine {
 
     pub fn set_focused_work(&mut self, focused: bool) {
         self.focused_work = focused;
+    }
+
+    /// A focus timer is running: the eyes look focused.
+    pub fn set_focus_timer(&mut self, running: bool) {
+        self.focus_timer = running;
     }
 
     /// Ashley reported a state. `Done` becomes a brief happy pulse.
@@ -131,7 +137,7 @@ impl MoodEngine {
         if self.idle || self.late_night {
             return Mood::Sleepy;
         }
-        if self.focused_work {
+        if self.focused_work || self.focus_timer {
             return Mood::Focused;
         }
         Mood::Calm
@@ -218,6 +224,16 @@ mod tests {
         e.set_ashley(AshleyState::Working, now);
         assert_eq!(e.resolve(now + Duration::from_secs(60)), Mood::Working);
         assert_eq!(e.resolve(now + Duration::from_secs(121)), Mood::Calm);
+    }
+
+    #[test]
+    fn focus_timer_looks_focused_but_idle_wins() {
+        let now = Instant::now();
+        let mut e = MoodEngine::new();
+        e.set_focus_timer(true);
+        assert_eq!(e.resolve(now), Mood::Focused);
+        e.set_idle(true);
+        assert_eq!(e.resolve(now), Mood::Sleepy);
     }
 
     #[test]

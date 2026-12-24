@@ -13,7 +13,7 @@ use windows::Win32::System::SystemInformation::GetTickCount;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetLastInputInfo, LASTINPUTINFO, VK_LBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, GetCursorPos, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId,
-    IsWindow, RegisterClassW, SetForegroundWindow, SetWindowPos, ShowWindowAsync, GUITHREADINFO, GUI_INMOVESIZE,
+    IsWindow, RegisterClassW, SetForegroundWindow, SetWindowPos, ShowWindow, GUITHREADINFO, GUI_INMOVESIZE,
     HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
@@ -77,19 +77,14 @@ pub fn apply_overlay_attributes(h: HWND) {
     }
 }
 
-// The *Async variants never block the caller on the window's own (UI) thread.
-
-pub fn hide(h: isize) {
+/// Show or hide before returning (main thread only: it owns the windows).
+pub fn show_now(h: isize, show: bool) {
     unsafe {
-        let _ = ShowWindowAsync(hwnd(h), SW_HIDE);
+        let _ = ShowWindow(hwnd(h), if show { SW_SHOWNOACTIVATE } else { SW_HIDE });
     }
-}
-
-pub fn show_no_activate(h: isize) {
-    unsafe {
-        let _ = ShowWindowAsync(hwnd(h), SW_SHOWNOACTIVATE);
+    if show {
+        bring_topmost(h);
     }
-    bring_topmost(h);
 }
 
 pub fn bring_topmost(h: isize) {

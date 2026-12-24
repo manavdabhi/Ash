@@ -1,31 +1,16 @@
-// Shelf (things you dropped on the pill) and Clipboard history, as two tabs.
-// Shelf items drag back out to any app; clipboard entries copy on click.
+// Tray: things you dropped on the island. Drag them back out to any app, or
+// send them to your phone over your own Wi-Fi.
 
 import { startDrag } from "@crabnebula/tauri-plugin-drag";
-import { Check, Clipboard, Copy, File, FileText, Folder, FolderOpen, Image, Link2, Pin, PinOff, Trash2, X } from "lucide-react";
+import { Check, Copy, File, FileText, Folder, FolderOpen, Image, Link2, Smartphone, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
-import type { ClipItem } from "@/bindings/ClipItem";
+import { useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import type { ShelfItem } from "@/bindings/ShelfItem";
 import { api, isTauri } from "@/lib/backend";
-import { ago, bytes } from "@/lib/format";
+import { bytes } from "@/lib/format";
+import { touch } from "@/lib/springs";
 import { useData } from "@/store/data";
-import { useUi } from "@/store/ui";
-
-function useList<T>(fetch: () => Promise<T[]>, version: number): T[] {
-  const [items, setItems] = useState<T[]>([]);
-  useEffect(() => {
-    let alive = true;
-    fetch()
-      .then((v) => alive && setItems(v))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version]);
-  return items;
-}
+import { useList, useNow } from "../ui/hooks";
 
 /** A small PNG preview for the native drag image. */
 function dragIcon(img: HTMLImageElement | null): string {
@@ -73,8 +58,9 @@ function ShelfTile({ item }: { item: ShelfItem }) {
       className={`tile${item.exists ? "" : " tile--missing"}`}
       initial={{ opacity: 0, scale: 0.85 }}
       animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.85 }}
-      transition={{ type: "spring", stiffness: 420, damping: 30 }}
+      exit={{ opacity: 0, scale: 0.6, rotate: -8 }}
+      whileHover={{ y: -4 }}
+      transition={{ type: "spring", stiffness: 420, damping: 26 }}
       title={item.path ?? item.text ?? item.name}
     >
       {/* Plain element for drag gestures (Motion owns onDragStart on motion.* elements). */}
@@ -136,131 +122,87 @@ function ShelfTile({ item }: { item: ShelfItem }) {
   );
 }
 
-function ShelfTab() {
-  const version = useData((s) => s.shelfVersion);
-  const items = useList(api.shelfList, version);
-  if (items.length === 0) {
-    return (
-      <div className="empty">
-        <Image size={20} />
-        <span>Drag files, links, text or images onto the pill to keep them here.</span>
-      </div>
-    );
-  }
+function Phone({ count }: { count: number }) {
+  const share = useData((s) => s.phone);
+  const [error, setError] = useState<string | null>(null);
+  const now = useNow(30_000);
+  const start = () => {
+    setError(null);
+    api
+      .phoneShare([])
+      .then((phone) => useData.setState({ phone }))
+      .catch((e) => setError(String(e)));
+  };
   return (
-    <div className="shelf">
-      <div className="shelf__row">
-        <AnimatePresence initial={false}>
-          {items.map((i) => (
-            <ShelfTile key={i.id} item={i} />
-          ))}
-        </AnimatePresence>
-      </div>
-    </div>
-  );
-}
-
-function ClipRow({ item }: { item: ClipItem }) {
-  const [copied, setCopied] = useState(false);
-  const Icon = item.kind === "link" ? Link2 : item.kind === "files" ? File : item.kind === "image" ? Image : FileText;
-  return (
-    <motion.div
-      layout
-      className={`clip${item.pinned ? " clip--pinned" : ""}`}
-      initial={{ opacity: 0, y: -4 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, x: 20 }}
-      transition={{ type: "spring", stiffness: 480, damping: 36 }}
-      onClick={async () => {
-        if (await api.clipboardCopy(item.id)) {
-          setCopied(true);
-          window.setTimeout(() => setCopied(false), 1100);
-        }
-      }}
-      title="Click to copy again"
-    >
-      <span className="clip__lead">
-        {item.kind === "color" && item.color ? (
-          <span className="swatch" style={{ background: item.color }} />
-        ) : item.thumb ? (
-          <img src={item.thumb} alt="" />
+    <div className="phone">
+      <AnimatePresence mode="wait" initial={false}>
+        {share?.active ? (
+          <motion.div key="qr" className="phone__on" initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} transition={touch}>
+            <svg viewBox={`-2 -2 ${share.qrSize + 4} ${share.qrSize + 4}`} shapeRendering="crispEdges">
+              <path d={share.qrPath} fill="#0a0a0f" />
+            </svg>
+            <div>
+              <b>{share.downloads ? `Sent ${share.downloads}` : share.opened ? "Your phone is here" : "Scan with your phone"}</b>
+              <small>Same Wi-Fi only · {Math.max(1, Math.round((share.expiresAt - now) / 60_000))} min left</small>
+              <button className="pillbtn" onClick={() => api.phoneStop()}>
+                Stop
+              </button>
+            </div>
+          </motion.div>
         ) : (
-          <Icon size={14} />
+          <motion.div key="off" className="phone__off" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <span>
+              <Smartphone size={13} /> Phone
+            </span>
+            <b>Your phone</b>
+            <small className={error ? "is-err" : ""}>{error ?? "Scan a code, no app needed. It goes over your own Wi-Fi."}</small>
+            <motion.button className="bbtn bbtn--big bbtn--white" whileTap={{ scale: 0.95 }} disabled={!count} onClick={start}>
+              Send to phone
+            </motion.button>
+          </motion.div>
         )}
-      </span>
-      <span className="clip__text">
-        <span className="clip__preview">{item.kind === "color" ? item.color : item.preview}</span>
-        <span className="clip__meta">
-          {copied ? "Copied" : [item.sourceApp?.replace(/\.exe$/i, ""), ago(item.createdAt)].filter(Boolean).join(" · ")}
-        </span>
-      </span>
-      <span className="clip__actions">
-        <button
-          title={item.pinned ? "Unpin" : "Pin"}
-          onClick={(e) => {
-            e.stopPropagation();
-            api.clipboardPin(item.id, !item.pinned);
-          }}
-        >
-          {item.pinned ? <PinOff size={12} /> : <Pin size={12} />}
-        </button>
-        <button
-          title="Delete"
-          onClick={(e) => {
-            e.stopPropagation();
-            api.clipboardDelete(item.id);
-          }}
-        >
-          <Trash2 size={12} />
-        </button>
-      </span>
-    </motion.div>
-  );
-}
-
-function ClipboardTab() {
-  const version = useData((s) => s.clipVersion);
-  const items = useList(api.clipboardList, version);
-  if (items.length === 0) {
-    return (
-      <div className="empty">
-        <Clipboard size={20} />
-        <span>Things you copy show up here. History stays on this PC.</span>
-      </div>
-    );
-  }
-  return (
-    <div className="cliplist">
-      <AnimatePresence initial={false}>
-        {items.map((i) => (
-          <ClipRow key={i.id} item={i} />
-        ))}
       </AnimatePresence>
     </div>
   );
 }
 
 export function ShelfCard() {
-  const tab = useUi((s) => s.shelfTab);
-  const set = useUi((s) => s.set);
+  const items = useList(api.shelfList, useData((s) => s.shelfVersion));
+  if (!items) return null;
+  const size = items.reduce((n, i) => n + (i.size ?? 0), 0);
   return (
     <div className="shelfcard">
-      <div className="seg">
-        {(["shelf", "clipboard"] as const).map((t) => (
-          <button key={t} className={tab === t ? "is-on" : ""} onClick={() => set({ shelfTab: t })}>
-            {tab === t && <motion.span layoutId="seg-active" className="seg__active" transition={{ type: "spring", stiffness: 520, damping: 38 }} />}
-            <span>{t === "shelf" ? "Shelf" : "Clipboard"}</span>
-          </button>
-        ))}
-        <button
-          className="seg__clear"
-          title={tab === "shelf" ? "Clear the shelf" : "Clear history (pins stay)"}
-          onClick={() => (tab === "shelf" ? api.shelfClear() : api.clipboardClear())}
-        >
-          Clear all
-        </button>
-      </div>
-      {tab === "shelf" ? <ShelfTab /> : <ClipboardTab />}
+      <section>
+        <div className="cardhead">
+          <b>Tray</b>
+          <small>{items.length ? `${items.length === 1 ? "1 thing" : `${items.length} things`}${size ? ` · ${bytes(size)}` : ""}` : ""}</small>
+          {items.length ? (
+            <button className="linkbtn" onClick={() => api.shelfClear()}>
+              Clear all
+            </button>
+          ) : null}
+        </div>
+        {items.length === 0 ? (
+          <div className="shelf__drop">
+            <Image size={20} />
+            <span>Drag files, links, text or images onto the island and they wait here.</span>
+          </div>
+        ) : (
+          <div
+            className="shelf__row hscroll"
+            onWheel={(e) => {
+              if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY;
+            }}
+          >
+            <AnimatePresence initial={false}>
+              {items.map((i) => (
+                <ShelfTile key={i.id} item={i} />
+              ))}
+            </AnimatePresence>
+          </div>
+        )}
+      </section>
+      <Phone count={items.length} />
     </div>
   );
 }

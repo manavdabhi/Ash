@@ -1,97 +1,97 @@
-// Media: album art, title/artist, live progress and transport controls.
+// Music: album art, live progress, controls, and lyrics that follow along.
 // Works with anything Windows' media controls see (Spotify, browsers, VLC…).
 
-import { Music2, Pause, Play, SkipBack, SkipForward } from "lucide-react";
-import { motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { Music2, Pause, Play, RotateCcw, RotateCw, SkipBack, SkipForward } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { memo, type ReactNode } from "react";
+import type { MediaAction } from "@/bindings/MediaAction";
+import type { MediaState } from "@/bindings/MediaState";
 import { api } from "@/lib/backend";
-import { rgba, trackTime } from "@/lib/format";
+import { trackTime } from "@/lib/format";
+import { useStill } from "@/lib/music";
 import { useData } from "@/store/data";
+import { Bars } from "../Equalizer";
+import { usePosition } from "../ui/hooks";
+import { Lyrics } from "./Lyrics";
 
-/** Extrapolate the playback position between Windows' (sparse) timeline updates. */
-function usePosition() {
-  const media = useData((s) => s.media);
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (!media.playing) return;
-    const t = window.setInterval(() => setNow(Date.now()), 500);
-    return () => window.clearInterval(t);
-  }, [media.playing]);
-  const elapsed = media.playing ? Math.max(0, now - media.sampledAt) * media.rate : 0;
-  const pos = Math.min(media.durationMs || Infinity, media.positionMs + elapsed);
-  return { pos, dur: media.durationMs };
+/** Where the song is. On its own, so that only this redraws as time passes. */
+function Progress() {
+  const { pos, dur } = usePosition(250);
+  return (
+    <div className="media__bar">
+      <span>{trackTime(pos)}</span>
+      <div className="media__track">
+        <motion.i animate={{ scaleX: dur ? Math.min(1, pos / dur) : 0 }} transition={{ type: "spring", stiffness: 90, damping: 24 }} />
+      </div>
+      <span>{dur ? `-${trackTime(Math.max(0, dur - pos))}` : "--:--"}</span>
+    </div>
+  );
 }
+
+const Controls = memo(function Controls({ playing, canPrev, canNext, canToggle, canSeek }: Pick<MediaState, "playing" | "canPrev" | "canNext" | "canToggle" | "canSeek">) {
+  const button = (action: MediaAction, title: string, able: boolean, icon: ReactNode, kind = "") => (
+    <button type="button" className={`ctl ${kind}`} disabled={!able} title={able ? title : `${title}: not offered by this player`} onClick={() => api.media(action).catch(() => {})}>
+      {icon}
+    </button>
+  );
+  return (
+    <div className="media__ctls">
+      {button("prev", canPrev ? "Previous" : "From the start", canPrev || canSeek, <SkipBack size={18} fill="currentColor" />)}
+      {button("back", "10 seconds back", canSeek, <><RotateCcw size={23} strokeWidth={1.8} /><b>10</b></>, "ctl--skip")}
+      {button("toggle", playing ? "Pause" : "Play", canToggle, playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />, "ctl--main")}
+      {button("forward", "10 seconds on", canSeek, <><RotateCw size={23} strokeWidth={1.8} /><b>10</b></>, "ctl--skip")}
+      {button("next", "Next", canNext, <SkipForward size={18} fill="currentColor" />)}
+    </div>
+  );
+});
 
 export function MediaCard() {
   const media = useData((s) => s.media);
-  const { pos, dur } = usePosition();
-  const accent = media.accent ?? "#8b5cf6";
+  const still = useStill();
+  const moving = media.playing && !still;
 
   if (!media.active) {
     return (
-      <div className="media media--empty">
-        <div className="media__placeholder">
-          <Music2 size={26} />
-        </div>
-        <div>
-          <div className="title">Nothing playing</div>
-          <div className="muted small">Play something in Spotify, YouTube, VLC or any player and it shows up here.</div>
-        </div>
+      <div className="empty">
+        <Music2 size={24} />
+        <b>Nothing playing</b>
+        <span>Play something in Spotify, YouTube, VLC or any player and it shows up here.</span>
       </div>
     );
   }
-
   return (
     <div className="media">
-      <motion.div
-        className="media__art"
-        key={media.art ?? "none"}
-        initial={{ opacity: 0, scale: 0.92 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ type: "spring", stiffness: 380, damping: 28 }}
-        style={{ boxShadow: `0 10px 34px ${rgba(accent, 0.45)}` }}
-      >
-        {media.art ? <img src={media.art} alt="" /> : <Music2 size={30} />}
-      </motion.div>
-      <div className="media__info">
-        <div className="media__title" title={media.title}>
-          {media.title || "Unknown title"}
-        </div>
-        <div className="media__artist">{media.artist}</div>
-        <div className="media__source">{media.source}</div>
-
-        <div className="progress">
-          <div className="progress__track">
-            <motion.span
-              style={{ background: `linear-gradient(90deg, ${rgba(accent, 0.75)}, #a78bfa)` }}
-              animate={{ scaleX: dur ? Math.min(1, pos / dur) : 0 }}
-              transition={{ type: "spring", stiffness: 90, damping: 24 }}
-            />
+      <div className="media__left">
+        <div className="media__top">
+          <div className="media__cover">
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.div
+              key={media.title}
+              className={`media__art${media.playing ? "" : " is-paused"}`}
+              initial={{ opacity: 0, rotateY: 70, scale: 0.8 }}
+              animate={{ opacity: 1, rotateY: 0, scale: media.playing ? 1 : 0.92 }}
+              exit={{ opacity: 0, rotateY: -70, scale: 0.8 }}
+              transition={{ type: "spring", stiffness: 260, damping: 24 }}
+            >
+              {media.art ? <img src={media.art} alt="" /> : <Music2 size={30} />}
+            </motion.div>
+          </AnimatePresence>
           </div>
-          <div className="progress__times">
-            <span>{trackTime(pos)}</span>
-            <span>{dur ? trackTime(dur) : "--:--"}</span>
+          <div className="media__info">
+            <div className="media__title" title={media.title}>
+              {media.title || "Unknown title"}
+            </div>
+            <div className="media__artist">{media.artist}</div>
+            <div className="media__source">{media.source}</div>
+            <div className="spectrum">
+              <Bars n={16} on={moving} />
+            </div>
           </div>
         </div>
-
-        <div className="controls">
-          <button className="ctl" disabled={!media.canPrev} onClick={() => api.media("prev")} title="Previous">
-            <SkipBack size={17} fill="currentColor" />
-          </button>
-          <motion.button
-            className="ctl ctl--main"
-            whileTap={{ scale: 0.9 }}
-            disabled={!media.canToggle}
-            onClick={() => api.media("toggle")}
-            title={media.playing ? "Pause" : "Play"}
-          >
-            {media.playing ? <Pause size={19} fill="currentColor" /> : <Play size={19} fill="currentColor" />}
-          </motion.button>
-          <button className="ctl" disabled={!media.canNext} onClick={() => api.media("next")} title="Next">
-            <SkipForward size={17} fill="currentColor" />
-          </button>
-        </div>
+        <Progress />
+        <Controls playing={media.playing} canPrev={media.canPrev} canNext={media.canNext} canToggle={media.canToggle} canSeek={media.canSeek} />
       </div>
+      <Lyrics />
     </div>
   );
 }

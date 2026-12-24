@@ -1,4 +1,4 @@
-import { HotkeyInput, Row, Section, Slider, Stepper, Toggle } from "../controls";
+import { HotkeyInput, Row, Section, Select, Slider, Stepper, Toggle } from "../controls";
 import { useSettings } from "../useSettings";
 
 export function General() {
@@ -30,8 +30,21 @@ export function General() {
           <HotkeyInput value={g.hotkey} onChange={(v) => update((x) => void (x.general.hotkey = v))} />
         </Row>
       </Section>
-      <Section title="Position">
-        <Row label="Distance from the top" hint="Logical pixels between the screen edge and the pill.">
+      <Section title="Place" hint="Or do it by hand: hold the pill and slide it. Up a little sticks it to the top, all the way up tucks it away, pulling down brings it back.">
+        <Row label="Style" hint="Floating just below the edge, or hanging from it like a notch.">
+          <Select
+            value={g.dock}
+            options={[
+              { value: "floating", label: "Floating pill" },
+              { value: "notch", label: "Notch at the top" },
+            ]}
+            onChange={(v) => update((x) => void (x.general.dock = v))}
+          />
+        </Row>
+        <Row label="Tuck away" hint="Hidden above the screen, clear of tabs and title bars. Rest the cursor at the top edge, at its place, and it peeks out.">
+          <Toggle value={g.tucked} onChange={(v) => update((x) => void (x.general.tucked = v))} />
+        </Row>
+        <Row label="Distance from the top" hint="When floating.">
           <Slider value={g.offsetY} min={0} max={60} step={1} format={(v) => `${v}px`} onChange={(v) => update((x) => void (x.general.offsetY = v))} />
         </Row>
         <Row label="Horizontal offset" hint="Nudge the pill left or right of the centre.">

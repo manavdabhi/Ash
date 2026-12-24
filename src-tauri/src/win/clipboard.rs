@@ -196,6 +196,35 @@ pub fn write_text(owner: isize, text: &str) -> bool {
     unsafe { EmptyClipboard().is_ok() && put(CF_UNICODETEXT.0 as u32, &utf16_bytes(text)) }
 }
 
+/// Copy text that shouldn't linger (a sign-in code): it's marked so Windows'
+/// clipboard history, cloud clipboard and clipboard managers — Ash's own
+/// history included — leave it alone.
+pub fn write_text_private(owner: isize, text: &str) -> bool {
+    if !open(owner) {
+        return false;
+    }
+    let _guard = Guard;
+    let exclude = format("ExcludeClipboardContentFromMonitorProcessing");
+    let history = format("CanIncludeInClipboardHistory");
+    let cloud = format("CanUploadToCloudClipboard");
+    unsafe {
+        EmptyClipboard().is_ok()
+            && put(CF_UNICODETEXT.0 as u32, &utf16_bytes(text))
+            && (exclude == 0 || put(exclude, &0u32.to_le_bytes()))
+            && (history == 0 || put(history, &0u32.to_le_bytes()))
+            && (cloud == 0 || put(cloud, &0u32.to_le_bytes()))
+    }
+}
+
+/// Empty the clipboard, but only if nothing new was copied since `seq`.
+pub fn clear_if_unchanged(owner: isize, seq: u32) -> bool {
+    if sequence() != seq || !open(owner) {
+        return false;
+    }
+    let _guard = Guard;
+    sequence() == seq && unsafe { EmptyClipboard().is_ok() }
+}
+
 /// Put files on the clipboard as if copied in Explorer.
 pub fn write_files(owner: isize, paths: &[String]) -> bool {
     if paths.is_empty() || !open(owner) {

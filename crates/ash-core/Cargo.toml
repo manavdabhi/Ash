@@ -1,6 +1,6 @@
 [package]
 name = "ash-core"
-description = "Platform-independent logic for Ash: settings, storage, mood rules, salah maths, activity accounting."
+description = "Platform-independent logic for Ash: settings, storage, mood rules, Claude sessions, activity accounting."
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
@@ -13,9 +13,12 @@ log.workspace = true
 thiserror.workspace = true
 rusqlite = { version = "0.41", features = ["bundled"] }
 ts-rs = { version = "12", features = ["serde-compat", "no-serde-warnings"] }
-chrono-tz = { version = "0.10", default-features = false, features = ["std"] }
+qrcode = { version = "0.14", default-features = false }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp"] }
 base64 = "0.22"
 sha2 = "0.10"
+quick-xml = "0.42"
+# Talks to Ollama on 127.0.0.1 only, so no TLS here.
+ureq = { version = "3", default-features = false }
 
 [dev-dependencies]

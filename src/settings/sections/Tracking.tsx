@@ -1,4 +1,4 @@
-import { ExeList, Row, Section, Stepper, Toggle } from "../controls";
+import { ExeList, Row, Section, Select, Stepper, Toggle } from "../controls";
 import { useSettings } from "../useSettings";
 
 export function Activity() {
@@ -80,15 +80,49 @@ export function System() {
   const s = useSettings((st) => st.settings)!;
   const update = useSettings((st) => st.update);
   const y = s.system;
-  const rows: [keyof typeof y, string, string][] = [
+  const rows: [Exclude<keyof typeof y, "efficiency">, string, string][] = [
     ["mediaBanners", "Song changes", "A short banner when the track changes."],
     ["batteryBanners", "Battery", "At 20% and 10%, and when fully charged."],
     ["networkBanners", "Wi-Fi / internet", "When you go offline and when you're back."],
     ["downloadBanners", "Downloads", "When a new file finishes in your Downloads folder."],
     ["diskWarning", "Low disk space", "When the system drive drops below 10% free."],
     ["clipboardFileBanners", "Files copied", "When you copy files in Explorer."],
+    ["volumeHud", "Volume bar", "Shows on the island when the volume changes. Drag it or scroll on it."],
   ];
   return (
+    <>
+    <Section title="Power" hint="Tucked away, behind a fullscreen app, or with the screen off or locked, Ash always sleeps.">
+      <Row label="Save power" hint="Fewer frames and glances, and Ash slows down while you leave it alone. Nothing freezes: the bars and eyes still follow the music. &quot;Automatic&quot; means in Windows' battery saver and on PCs with little memory.">
+        <Select
+          value={y.efficiency}
+          options={[
+            { value: "auto", label: "Automatic" },
+            { value: "always", label: "Always" },
+            { value: "off", label: "Never" },
+          ]}
+          onChange={(v) => update((x) => void (x.system.efficiency = v))}
+        />
+      </Row>
+    </Section>
+    <Section title="Music" hint="While a song plays, Ash listens to what your speakers play (never the microphone) so the bars and eyes follow it. The sound is used that instant and never kept.">
+      <Row label="Find lyrics online" hint="Sends the song's title and artist to lrclib.net and keeps what it finds. Only while the Music card is open. Off, Ash only uses .lrc files in its lyrics folder. This is the only thing Ash itself sends to the internet.">
+        <Toggle value={s.media.findLyrics} onChange={(v) => update((x) => void (x.media.findLyrics = v))} />
+      </Row>
+    </Section>
+    <Section title="Bluetooth" hint="Only paired devices, only on this PC. Ash reads their names and charge, never sound.">
+      <Row label="Show Bluetooth devices">
+        <Toggle value={s.bluetooth.enabled} onChange={(v) => update((x) => void (x.bluetooth.enabled = v))} />
+      </Row>
+      <Row label="Tell me when one connects" hint="With its charge: left, right and case where the earbuds say so.">
+        <Toggle value={s.bluetooth.connectBanner} onChange={(v) => update((x) => void (x.bluetooth.connectBanner = v))} />
+      </Row>
+      <Row label="Warn when one runs low" hint="Once at 20% and once at 10%.">
+        <Toggle value={s.bluetooth.lowBanner} onChange={(v) => update((x) => void (x.bluetooth.lowBanner = v))} />
+      </Row>
+      <Row label="Read left, right and case" hint="Talks to the earbuds themselves. Turn this off if their own Windows app can't connect while Ash runs.">
+        <Toggle value={s.bluetooth.buds} onChange={(v) => update((x) => void (x.bluetooth.buds = v))} />
+      </Row>
+    </Section>
     <Section title="Live Activity banners" hint="Banners queue one at a time and never stack.">
       {rows.map(([key, label, hint]) => (
         <Row key={key} label={label} hint={hint}>
@@ -96,5 +130,6 @@ export function System() {
         </Row>
       ))}
     </Section>
+    </>
   );
 }
