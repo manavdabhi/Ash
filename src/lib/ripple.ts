@@ -29,15 +29,15 @@ export class Ripple {
   /** How far the current has carried the crests: sound pushes it, silence stops it. */
   private flow = 0;
 
-  /** `force` 0–1. */
+  /** `force` 0–1: a soft beat barely stirs it, a hard one makes a real wave. */
   beat(force: number) {
-    this.swell = Math.max(this.swell, 0.35 + 0.65 * force);
+    this.swell = Math.max(this.swell, 0.12 + 0.88 * force);
     // Left and right of the middle by turns, so no two beats look alike.
     this.side = -this.side;
     const at = this.side * 4;
     for (let i = 0; i < POINTS; i++) {
       const d = away(i - at);
-      this.v[i] += (9 + 17 * force) * Math.exp((-d * d) / 60);
+      this.v[i] += (4 + 22 * force) * Math.exp((-d * d) / 60);
     }
   }
 
@@ -56,6 +56,12 @@ export class Ripple {
         v[i] += push[i] * STEP;
         h[i] += v[i] * STEP;
       }
+    }
+    // Should a number ever go bad, start again calmly rather than vanish.
+    if (!Number.isFinite(h[0] + this.swell + this.flow)) {
+      h.fill(0);
+      v.fill(0);
+      this.swell = this.flow = this.left = 0;
     }
     this.flow += dt * (3.2 * this.energy() + 9 * this.swell);
     this.swell *= Math.exp(-dt * 6);

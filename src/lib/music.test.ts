@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BANDS, everyNth, MusicMotion } from "./music";
+import { BANDS, everyNth, MusicMotion, strength } from "./music";
 
 const quiet = { bands: Array(BANDS).fill(0), level: 0, beat: 0 };
 const loud = { bands: Array(BANDS).fill(90), level: 90, beat: 0 };
@@ -18,6 +18,14 @@ function run(m: MusicMotion, ms: number, hz: number, sound: (t: number) => typeo
 }
 
 describe("music motion", () => {
+  it("tells soft beats from hard ones", () => {
+    const beat = (hit: number, bass: number) => strength({ bands: Array(BANDS).fill(bass), level: 50, beat: hit });
+    expect(beat(57, 58)).toBeLessThan(0.1);
+    expect(beat(75, 78)).toBeGreaterThan(0.4);
+    expect(beat(75, 78)).toBeLessThan(0.6);
+    expect(beat(100, 100)).toBe(1);
+  });
+
   it("follows the sound up quickly and down softly", () => {
     const m = new MusicMotion();
     m.hear({ ...quiet, level: 1 }, 0);

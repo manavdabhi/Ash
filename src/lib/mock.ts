@@ -109,12 +109,13 @@ export function createMockBackend() {
       n++;
       const t = n / 50;
       const since = t % 0.5;
+      const hard = n % 50 < 26;
       const bands = Array.from({ length: 16 }, (_, i) => {
-        const kick = i < 5 ? Math.exp(-since * 9) * (1 - i * 0.12) : 0;
+        const kick = i < 5 ? Math.exp(-since * 9) * (1 - i * 0.12) * (hard ? 1 : 0.62) : 0;
         const tune = 0.42 + 0.3 * Math.sin(t * (4 + i * 0.7) + i * 1.3) * Math.sin(t * 2.1 + i);
         return Math.round(100 * Math.min(1, Math.max(kick, i < 3 ? 0.25 : tune)));
       });
-      emit("ash://sound", { bands, level: 50, beat: n % 25 === 1 ? 85 : 0 });
+      emit("ash://sound", { bands, level: 50, beat: n % 25 === 1 ? (hard ? 95 : 60) : 0 });
     }, 20);
   };
   const icons = [appIcon("#2563eb", "C"), appIcon("#16a34a", "S"), appIcon("#ea580c", "F"), appIcon("#7c3aed", "O")];

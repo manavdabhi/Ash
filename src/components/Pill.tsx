@@ -320,7 +320,7 @@ export function Pill() {
             top={top}
             bottom={r}
             notch={notch}
-            reach={mode === "collapsed" ? 8 : 12}
+            reach={mode === "collapsed" ? 7.5 : 11}
             glow={glow}
           />
           <AnimatePresence>

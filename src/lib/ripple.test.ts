@@ -43,6 +43,27 @@ describe("the light around the island", () => {
     expect(Math.max(...Array.from({ length: 50 }, (_, i) => r.at(i / 50)))).toBeLessThan(0.01);
   });
 
+  it("recovers from bad numbers", () => {
+    const r = new Ripple();
+    r.beat(NaN);
+    run(r, 0.5);
+    r.beat(1);
+    run(r, 0.05);
+    expect(r.at(0.02)).toBeGreaterThan(0.1);
+  });
+
+  it("makes waves as big as the beat is strong", () => {
+    const wave = (force: number) => {
+      const r = new Ripple();
+      let most = 0;
+      r.beat(force);
+      run(r, 0.6, undefined, () => (most = Math.max(most, ...Array.from({ length: 60 }, (_, i) => r.at(i / 60)))));
+      return most;
+    };
+    expect(wave(0.5)).toBeGreaterThan(wave(0.1) * 1.5);
+    expect(wave(1)).toBeGreaterThan(wave(0.5) * 1.4);
+  });
+
   it("follows the notes: bass below, treble above", () => {
     const r = new Ripple();
     run(r, 1.5, (x) => (x < 0.25 ? 1 : 0));

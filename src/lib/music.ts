@@ -42,7 +42,7 @@ export class MusicMotion {
   hear(f: SoundFrame, now: number) {
     if (f.level > 0) this.heard = now;
     for (let i = 0; i < BANDS; i++) this.target[i] = (f.bands[i] ?? 0) / 100;
-    if (f.beat > 0) this.hit(f.beat / 100);
+    if (f.beat > 0) this.hit(f.beat / 100, strength(f));
   }
 
   /** 1 while real sound is heard, 0 once the rhythm is made up. */
@@ -50,9 +50,9 @@ export class MusicMotion {
     return 1 - this.made;
   }
 
-  private hit(force: number) {
+  private hit(force: number, strong = force) {
     this.beats++;
-    this.force = force;
+    this.force = strong;
     this.pulse = Math.max(this.pulse, 0.55 + 0.45 * force);
     this.nodSpeed += 13 * (0.5 + 0.5 * force);
     this.side = -this.side;
@@ -108,6 +108,12 @@ export class MusicMotion {
     // A little contrast, so loud songs dance too instead of standing full.
     return 0.14 + 0.86 * Math.pow(v, 1.5);
   }
+}
+
+/** 0–1: how sudden the beat is, and how loud its bass is for this song. */
+export function strength(f: SoundFrame): number {
+  const part = (v: number) => Math.max(0, Math.min(1, (v - 55) / 45));
+  return 0.5 * part(f.beat) + 0.5 * part(Math.max(...f.bands.slice(0, 4)));
 }
 
 function invented(i: number, now: number, pulse: number): number {
