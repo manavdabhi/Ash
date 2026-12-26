@@ -48,7 +48,7 @@ export const CARD: Record<ModuleId, { w: number; h: number }> = {
 export const CAN_FILL: ReadonlySet<ModuleId> = new Set<ModuleId>(["type", "discord", "apps", "video", "media"]);
 
 /** Music's own views; a page needs the room of a chat. */
-export const MUSIC_SIZE = { now: CARD.media, saved: { w: 672, h: 372 }, page: { w: 964, h: 572 } };
+export const MUSIC_SIZE = { now: CARD.media, saved: { w: 672, h: 390 }, page: { w: 964, h: 572 } };
 
 /** Compact widths by what is going on. */
 export type LiveKind = "claude" | "timer" | "media" | null;
