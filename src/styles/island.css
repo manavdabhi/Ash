@@ -451,21 +451,44 @@
   display: flex;
   flex-direction: column;
 }
-.tabs {
+.card {
+  padding-top: 14px;
+}
+.dock {
+  position: absolute;
+  left: 50%;
+  width: 0;
+}
+.dock__bar {
   position: relative;
-  height: 46px;
-  flex: none;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 1px;
-  padding-top: 3px;
+  padding-right: 8px;
+  border-radius: 21px;
+  pointer-events: auto;
+  background: linear-gradient(180deg, rgba(24, 21, 36, 0.97), rgba(10, 10, 15, 0.97));
+  box-shadow:
+    inset 0 0 0 1px rgba(167, 139, 250, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 0 24px rgba(139, 92, 246, 0.22),
+    0 8px 22px rgba(0, 0, 0, 0.45);
+}
+.dock__eyes {
+  flex: none;
+}
+.tabs {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 .tab {
   position: relative;
-  height: 28px;
-  min-width: 32px;
-  padding: 0 8px;
+  height: 30px;
+  min-width: 28px;
+  padding: 0 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -482,8 +505,8 @@
 }
 .tab.is-on {
   color: #fff;
-  padding: 0 12px;
-  margin: 0 3px;
+  padding: 0 12px 0 10px;
+  margin: 0 2px;
 }
 .tab svg,
 .tab__label {
@@ -504,10 +527,6 @@
     inset 0 0 0 1px rgba(196, 181, 253, 0.28),
     0 0 16px rgba(139, 92, 246, 0.35);
 }
-.isle:has(.page--media) .tab__on {
-  background: rgba(255, 255, 255, 0.2);
-  box-shadow: none;
-}
 .tab__dot {
   position: absolute;
   top: 3px;
@@ -519,8 +538,7 @@
   box-shadow: 0 0 6px var(--ash-purple);
 }
 .tab--set {
-  position: absolute;
-  right: 12px;
+  color: var(--ash-text-3);
 }
 .card__body {
   position: relative;
@@ -562,9 +580,6 @@
 .home {
   position: relative;
   height: 100%;
-}
-.tab--look {
-  right: 42px;
 }
 /* The real eyes live on the island; previews get a drawing. */
 .miniface {

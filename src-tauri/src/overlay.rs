@@ -1,7 +1,8 @@
 //! The always-on-top overlay window that hosts the pill.
 //!
-//! The native window has a fixed size (big enough for the expanded card plus
-//! glow) and never resizes during animations; the pill morphs inside it.
+//! The native window has a fixed size (big enough for the expanded card, its
+//! bar and the glow) and never resizes during animations; the pill morphs
+//! inside it. Only while a card is shown full size does it cover the screen.
 //! It is click-through everywhere except the pill's own area: the UI reports
 //! that area as a rectangle and a cursor-watch thread turns mouse capture on
 //! only while the cursor is inside it.
@@ -18,12 +19,13 @@ use tauri::{Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, 
 use crate::ctx::{self, AppCtx};
 use crate::events;
 use crate::rest;
+use crate::services;
 use crate::win;
 
 /// Logical size of the overlay window: room for the expanded card at the
 /// largest pill size (130%) plus its glow. Must match `src/overlay/layout.ts`.
-pub const WIDTH: f64 = 960.0;
-pub const HEIGHT: f64 = 560.0;
+pub const WIDTH: f64 = 1040.0;
+pub const HEIGHT: f64 = 680.0;
 
 /// Identical WebView2 arguments must be used by every window in the process.
 /// Keeps Tauri's defaults and turns off WebView2's own background networking,
@@ -38,6 +40,8 @@ pub struct Geometry {
     pub x: i32,
     pub y: i32,
     pub scale: f64,
+    /// Width in logical px.
+    pub width: f64,
 }
 
 pub struct OverlayState {
@@ -55,6 +59,10 @@ pub struct OverlayState {
     internal_drag: AtomicBool,
     /// Tucked away: notice the cursor but let every click through.
     ghost: AtomicBool,
+    /// A card is shown full size: the window covers the work area.
+    full: AtomicBool,
+    /// The open card stays when you click elsewhere.
+    pinned: AtomicBool,
 }
 
 impl Default for OverlayState {
@@ -62,13 +70,15 @@ impl Default for OverlayState {
         Self {
             hit: Mutex::new(Rect { x: WIDTH / 2.0 - 60.0, y: 8.0, w: 120.0, h: 32.0 }),
             catch: Mutex::new(Rect { x: WIDTH / 2.0 - 180.0, y: 0.0, w: 360.0, h: 120.0 }),
-            geom: Mutex::new(Geometry { x: 0, y: 0, scale: 1.0 }),
+            geom: Mutex::new(Geometry { x: 0, y: 0, scale: 1.0, width: WIDTH }),
             expanded: AtomicBool::new(false),
             expanded_at: AtomicI64::new(0),
             hwnd: AtomicIsize::new(0),
             prev_foreground: AtomicIsize::new(0),
             internal_drag: AtomicBool::new(false),
             ghost: AtomicBool::new(false),
+            full: AtomicBool::new(false),
+            pinned: AtomicBool::new(false),
         }
     }
 }
@@ -101,6 +111,9 @@ impl OverlayState {
     pub fn set_ghost(&self, on: bool) {
         self.ghost.store(on, Ordering::Relaxed);
         nudge_watch();
+    }
+    pub fn set_pinned(&self, on: bool) {
+        self.pinned.store(on, Ordering::Relaxed);
     }
     pub fn internal_drag(&self) -> bool {
         self.internal_drag.load(Ordering::Relaxed)
@@ -162,15 +175,29 @@ pub fn reposition(ctx: &AppCtx) {
     let scale = monitor.scale_factor();
     let mpos = monitor.position();
     let msize = monitor.size();
-    let w = (WIDTH * scale).round() as i32;
-    let h = (HEIGHT * scale).round() as i32;
-    let offset_x = (ctx.settings.read().general.offset_x as f64 * scale).round() as i32;
+    let full = ctx.overlay.full.load(Ordering::Relaxed);
+    let (w, h) = if full {
+        // As wide as the screen, down to the taskbar.
+        let work = monitor.work_area();
+        (msize.width as i32, work.position.y + work.size.height as i32 - mpos.y)
+    } else {
+        ((WIDTH * scale).round() as i32, (HEIGHT * scale).round() as i32)
+    };
+    let offset_x = if full { 0 } else { (ctx.settings.read().general.offset_x as f64 * scale).round() as i32 };
     let x = mpos.x + (msize.width as i32 - w) / 2 + offset_x;
     let y = mpos.y;
-    *ctx.overlay.geom.lock() = Geometry { x, y, scale };
+    *ctx.overlay.geom.lock() = Geometry { x, y, scale, width: w as f64 / scale };
     let _ = window.set_size(PhysicalSize::new(w as u32, h as u32));
     let _ = window.set_position(PhysicalPosition::new(x, y));
     log::info!("overlay at {x},{y} size {w}x{h} scale {scale}");
+}
+
+/// Cover the screen for a full-size card, or go back. The UI hides itself for
+/// the moment this takes.
+pub fn set_full(ctx: &AppCtx, on: bool) {
+    if ctx.overlay.full.swap(on, Ordering::Relaxed) != on {
+        reposition(ctx);
+    }
 }
 
 /// Re-assert topmost (another topmost window may have been raised above us).
@@ -203,7 +230,14 @@ pub fn set_expanded(ctx: &AppCtx, expanded: bool) {
             let _ = w.set_focus();
         }
         crate::services::activity::refresh(ctx, 20_000);
-    } else if win::window::foreground() == ours {
+    } else {
+        let fg = win::window::foreground();
+        let was_ours = fg == ours || services::chats::owns(&ctx.app, fg);
+        ctx.overlay.set_pinned(false);
+        services::chats::hide_all(&ctx.app);
+        if !was_ours {
+            return;
+        }
         let prev = ctx.overlay.prev_foreground.swap(0, Ordering::Relaxed);
         if prev != 0 {
             win::window::set_foreground(prev);
@@ -213,6 +247,53 @@ pub fn set_expanded(ctx: &AppCtx, expanded: bool) {
 
 pub fn just_expanded(ctx: &AppCtx) -> bool {
     ash_core::time::now_ms() - ctx.overlay.expanded_at.load(Ordering::Relaxed) < 600
+}
+
+/// The card or a chat on it lost keyboard focus. Clicking anywhere else closes
+/// the card, unless it's pinned; going from one to the other doesn't.
+pub fn focus_moved(ctx: &Arc<AppCtx>) {
+    if !ctx.overlay.is_expanded() || ctx.overlay.pinned.load(Ordering::Relaxed) {
+        return;
+    }
+    // Right after opening it's Windows shuffling focus, not a click.
+    let chats = services::chats::any_open();
+    if just_expanded(ctx) && !chats {
+        log::debug!("focus lost while opening; taking it back");
+        refocus(ctx.clone());
+        return;
+    }
+    if !chats {
+        events::emit_overlay(&ctx.app, events::FOCUS, false);
+        return;
+    }
+    // Windows says who lost focus before it says who got it.
+    let ctx = ctx.clone();
+    ctx::spawn("focus-moved", move || {
+        std::thread::sleep(Duration::from_millis(90));
+        let fg = win::window::foreground();
+        let ours = fg == ctx.overlay.hwnd() || services::chats::owns(&ctx.app, fg);
+        if ours || !ctx.overlay.is_expanded() || ctx.overlay.pinned.load(Ordering::Relaxed) {
+            return;
+        }
+        if just_expanded(&ctx) {
+            refocus(ctx);
+        } else {
+            events::emit_overlay(&ctx.app, events::FOCUS, false);
+        }
+    });
+}
+
+/// Give the card the keyboard now. Not for the main thread: it waits (briefly)
+/// until Windows has done it.
+pub fn take_focus(ctx: &AppCtx) {
+    let Some(w) = overlay_window(ctx) else { return };
+    let _ = w.set_focus();
+    for _ in 0..15 {
+        if win::window::foreground() == ctx.overlay.hwnd() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }
 
 /// Take keyboard focus (again) in a moment, if the card is still open.

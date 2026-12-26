@@ -3,6 +3,7 @@
 // UI can be previewed and screenshot-tested without Windows.
 
 import type { ActivityStats } from "@/bindings/ActivityStats";
+import type { ChatState } from "@/bindings/ChatState";
 import type { ClaudeState } from "@/bindings/ClaudeState";
 import type { Lyrics } from "@/bindings/Lyrics";
 import type { LyricsHit } from "@/bindings/LyricsHit";
@@ -99,6 +100,7 @@ export const EV = {
   resources: "ash://resources",
   claude: "ash://claude",
   apps: "ash://apps",
+  chat: "ash://chat",
   ask: "ash://ask",
   model: "ash://model",
   bluetooth: "ash://bluetooth",
@@ -199,5 +201,16 @@ export const api = {
   notificationsStatus: () => call<NotifStatus>("notifications_status"),
   bannerAction: (key: string, action: string) => call<void>("banner_action", { key, action }),
   openNotificationSettings: () => call<void>("open_notification_settings"),
+  notificationReply: (id: number, text: string) => call<void>("notification_reply", { id, text }),
+  setFull: (on: boolean) => call<void>("set_full", { on }),
+  setPinned: (on: boolean) => call<void>("set_pinned", { on }),
+  saveText: (name: string, text: string) => call<boolean>("save_text", { name, text }),
+  chats: () => call<ChatState[]>("chats"),
+  chatShow: (site: string, rect: Rect, zoom: number, focus: boolean) => call<void>("chat_show", { site, rect, zoom, focus }),
+  chatHide: () => call<void>("chat_hide"),
+  chatReload: (site: string) => call<void>("chat_reload", { site }),
+  chatClose: (site: string) => call<void>("chat_close", { site }),
+  chatOutside: (site: string) => call<void>("chat_outside", { site }),
+  chatForget: () => call<void>("chat_forget"),
   quit: () => call<void>("quit"),
 };

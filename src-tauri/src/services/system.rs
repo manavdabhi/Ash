@@ -290,7 +290,7 @@ fn start_downloads_watch(ctx: Arc<AppCtx>) {
     };
     ctx::spawn("downloads", move || {
         let (tx, rx) = mpsc::channel::<PathBuf>();
-        let watcher = win::watch::folder(&dir, win::watch::What::Names, move |p| {
+        let watcher = win::watch::folder(&dir, move |p| {
             if let Some(p) = p {
                 let _ = tx.send(p);
             }

@@ -1,13 +1,14 @@
-// Geometry of the overlay. The native window is a fixed 960×560 (logical px)
-// at the top centre of the primary monitor; the island lives at its top centre.
+// Geometry of the overlay. The native window is a fixed 1040×680 (logical px)
+// at the top centre of the primary monitor, or as big as the screen while a
+// card is full size; the island lives at its top centre.
 // Keep in sync with WIDTH/HEIGHT in src-tauri/src/overlay.rs.
 
 import type { Banner } from "@/bindings/Banner";
 import type { DockStyle } from "@/bindings/DockStyle";
 import type { Mode, ModuleId } from "@/store/ui";
 
-export const WINDOW_W = 960;
-export const WINDOW_H = 560;
+export const WINDOW_W = 1040;
+export const WINDOW_H = 680;
 
 export interface Size {
   w: number;
@@ -16,25 +17,33 @@ export interface Size {
   r: number;
 }
 
-/** Height of the tab row at the top of an open card. */
-export const TABS_H = 46;
+/** Space above and below a card's content. */
+export const PAD = 14;
+
+/** The bar with the tabs, floating under an open card. */
+export const DOCK = { w: 604, h: 42, gap: 9 };
 
 /** Each card's own size; the island resizes to fit as you switch. */
 export const CARD: Record<ModuleId, { w: number; h: number }> = {
-  home: { w: 600, h: 226 },
-  claude: { w: 680, h: 316 },
-  media: { w: 610, h: 256 },
-  ask: { w: 570, h: 218 },
-  focus: { w: 570, h: 246 },
-  inbox: { w: 600, h: 262 },
-  calendar: { w: 620, h: 288 },
-  shelf: { w: 610, h: 256 },
-  clips: { w: 620, h: 226 },
-  notes: { w: 600, h: 262 },
-  activity: { w: 600, h: 240 },
-  devices: { w: 620, h: 262 },
-  system: { w: 600, h: 240 },
+  home: { w: 640, h: 196 },
+  claude: { w: 690, h: 286 },
+  media: { w: 640, h: 226 },
+  ask: { w: 640, h: 188 },
+  focus: { w: 640, h: 216 },
+  inbox: { w: 640, h: 232 },
+  calendar: { w: 650, h: 258 },
+  shelf: { w: 640, h: 226 },
+  clips: { w: 650, h: 196 },
+  notes: { w: 640, h: 232 },
+  type: { w: 720, h: 336 },
+  discord: { w: 964, h: 572 },
+  activity: { w: 640, h: 210 },
+  devices: { w: 650, h: 232 },
+  system: { w: 640, h: 210 },
 };
+
+/** Cards that can fill the screen. */
+export const CAN_FILL: ReadonlySet<ModuleId> = new Set<ModuleId>(["type", "discord"]);
 
 /** Compact widths by what is going on. */
 export type LiveKind = "claude" | "timer" | "media" | null;
@@ -69,6 +78,8 @@ export function sizeFor({ mode, scale, dock, live, rich, card, tall = false }: S
         return rich ? { w: 448, h: 86, r: 30 } : { w: 372, h: 60, r: notch ? 24 : 30 };
       case "permit":
         return { w: 468, h: tall ? 190 : 156, r: 30 };
+      case "reply":
+        return { w: 480, h: tall ? 158 : 132, r: 30 };
       case "catch":
         return { w: 380, h: 132, r: 34 };
       case "expanded":
@@ -87,23 +98,42 @@ export const BUBBLE_GAP = 8;
  * tucked island that came out keeps the strip above it too: the cursor that
  * called it is still resting at the edge.
  */
-export function hitRect(size: Size, y: number, bubble: number, tucked = false) {
+export function hitRect(size: Size, y: number, bubble: number, tucked = false, winW = WINDOW_W) {
   const pad = 3;
   const top = tucked ? Math.min(y, 0) : y;
-  return { x: (WINDOW_W - size.w) / 2 - pad, y: top - pad, w: size.w + bubble + pad * 2, h: y - top + size.h + pad * 2 };
+  return { x: (winW - size.w) / 2 - pad, y: top - pad, w: size.w + bubble + pad * 2, h: y - top + size.h + pad * 2 };
+}
+
+/** An open card and the bar under it. */
+export function withDock(size: Size, scale: number): Size {
+  return { ...size, w: Math.max(size.w, Math.round(DOCK.w * scale)), h: size.h + Math.round((DOCK.gap + DOCK.h) * scale) };
 }
 
 /** Tucked away: only the very edge of the screen, at the island's place. */
-export function edgeRect() {
-  return { x: WINDOW_W / 2 - 105, y: -2, w: 210, h: 4.5 };
+export function edgeRect(winW = WINDOW_W) {
+  return { x: winW / 2 - 105, y: -2, w: 210, h: 4.5 };
 }
 
 /** Wider zone that grabs the mouse while something is dragged near the island. */
-export function catchRect(y: number) {
-  return { x: WINDOW_W / 2 - 210, y: Math.max(0, y - 6), w: 420, h: 150 };
+export function catchRect(y: number, winW = WINDOW_W) {
+  return { x: winW / 2 - 210, y: Math.max(0, y - 6), w: 420, h: 150 };
 }
 
-export function cardSize(module: ModuleId, heights?: Partial<Record<ModuleId, number>>) {
+/** Room for a card (at size 1) in a window this big: margins, bar and glow stay free. */
+export function roomFor(win: { w: number; h: number }, scale: number) {
+  return { w: win.w / scale - 32, h: win.h / scale - 8 - DOCK.gap - DOCK.h - 18 };
+}
+
+export interface CardOpts {
+  heights?: Partial<Record<ModuleId, number>>;
+  win?: { w: number; h: number };
+  scale?: number;
+  full?: boolean;
+}
+
+export function cardSize(module: ModuleId, { heights, win = { w: WINDOW_W, h: WINDOW_H }, scale = 1, full = false }: CardOpts = {}) {
   const base = CARD[module];
-  return { w: base.w, h: heights?.[module] ?? base.h };
+  const room = roomFor(win, scale);
+  if (full && CAN_FILL.has(module)) return { w: Math.floor(room.w), h: Math.floor(room.h) };
+  return { w: Math.floor(Math.min(base.w, room.w)), h: Math.floor(Math.min(heights?.[module] ?? base.h, room.h)) };
 }

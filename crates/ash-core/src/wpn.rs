@@ -90,6 +90,14 @@ impl WpnStore {
         Ok(WpnStore { conn })
     }
 
+    /// A number that changes whenever Windows has written to the store. Asking
+    /// is a look at shared memory: cheap enough for once a second. (Watching
+    /// the files isn't enough: Windows keeps them open and may not report a
+    /// write for minutes.)
+    pub fn version(&self) -> Result<i64, String> {
+        self.conn.query_row("PRAGMA data_version", [], |r| r.get(0)).map_err(|e| e.to_string())
+    }
+
     /// The newest row right now (so only later toasts are shown).
     pub fn cursor(&self) -> Result<Cursor, String> {
         self.conn
@@ -185,6 +193,30 @@ mod tests {
         )
         .unwrap();
         c
+    }
+
+    #[test]
+    fn notices_what_another_program_writes() {
+        let dir = std::env::temp_dir().join(format!("ash-wpn-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("wpn.db");
+        let windows = Connection::open(&path).unwrap();
+        windows.pragma_update(None, "journal_mode", "WAL").unwrap();
+        windows
+            .execute_batch(
+                "CREATE TABLE NotificationHandler (RecordId INTEGER PRIMARY KEY, PrimaryId TEXT);
+                 CREATE TABLE Notification (Id INTEGER PRIMARY KEY, HandlerId INTEGER, Type TEXT, Payload BLOB, ArrivalTime INTEGER);
+                 INSERT INTO NotificationHandler VALUES (1, 'WhatsApp');",
+            )
+            .unwrap();
+        let store = WpnStore::open(&path).unwrap();
+        let (cursor, before) = (store.cursor().unwrap(), store.version().unwrap());
+        assert_eq!(store.version().unwrap(), before, "nothing new, no change");
+        windows.execute("INSERT INTO Notification VALUES (1, 1, 'toast', '<toast/>', 5)", []).unwrap();
+        assert_ne!(store.version().unwrap(), before);
+        assert_eq!(store.since(cursor, 10).unwrap().0.len(), 1);
+        drop((store, windows));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

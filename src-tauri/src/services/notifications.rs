@@ -10,7 +10,6 @@
 //! you're back.
 
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::Arc;
@@ -26,7 +25,6 @@ use ash_core::types::{Banner, BannerKind};
 use ash_core::wpn::{Cursor, RawToast, WpnStore};
 use parking_lot::Mutex;
 
-use crate::win::watch::FolderWatch;
 use crate::ctx::{self, AppCtx};
 use crate::{events, services, win};
 
@@ -135,7 +133,7 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Cmd>) {
         let path = win::shell::notification_store();
         let local_appdata = win::shell::local_appdata();
         let mut store: Option<WpnStore> = None;
-        let mut watcher: Option<FolderWatch> = None;
+        let mut version = None;
         let mut cursor = Cursor::default();
         let mut retry_at = Instant::now();
         loop {
@@ -144,16 +142,13 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Cmd>) {
                 if store.take().is_some() {
                     log::info!("notifications: off");
                 }
-                watcher = None;
                 set_status(&ctx, false, false, "");
             } else if store.is_none() && Instant::now() >= retry_at {
                 match WpnStore::open(&path).and_then(|s| s.cursor().map(|c| (s, c))) {
                     Ok((s, c)) => {
                         cursor = c;
                         store = Some(s);
-                        if watcher.is_none() {
-                            watcher = watch(&path, ctx.notifications.tx.clone());
-                        }
+                        version = None;
                         set_status(&ctx, true, true, "");
                         log::info!("notifications: reading Windows' notification centre from #{}", c.id);
                     }
@@ -164,8 +159,17 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Cmd>) {
                 }
             }
             if let Some(s) = &store {
-                match s.since(cursor, 40) {
+                // Only read when Windows has written something.
+                let now = s.version();
+                let news = match &now {
+                    Ok(v) if Some(*v) == version => Ok((Vec::new(), cursor)),
+                    Ok(_) => s.since(cursor, 40),
+                    Err(e) => Err(e.clone()),
+                };
+                match news {
                     Ok((rows, next)) => {
+                        // A full page: there may be more, so look again.
+                        version = now.ok().filter(|_| rows.len() < 40);
                         cursor = next;
                         for raw in rows {
                             handle(&ctx, raw, &local_appdata);
@@ -181,15 +185,16 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Cmd>) {
             flush_away(&ctx);
 
             let waiting = !ctx.notifications.state.lock().away.is_empty();
-            // The watcher is the real trigger; the timeout is a safety net.
-            let wait = Duration::from_secs(if !ctx.overlay.is_visible() {
-                600 // `look` says when that's over
-            } else if waiting {
-                if is_away(&ctx) { 5 } else { 2 }
-            } else if watcher.is_some() || !enabled {
-                600
-            } else {
+            let wait = Duration::from_secs(if !ctx.overlay.is_visible() || !enabled {
+                600 // `look`, or a change in the settings, says when that's over
+            } else if store.is_none() {
                 30
+            } else if is_away(&ctx) {
+                5
+            } else if waiting || !ctx.live.lock().system.saving {
+                1
+            } else {
+                2
             });
             match rx.recv_timeout(wait) {
                 Ok(cmd) => {
@@ -208,20 +213,6 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Cmd>) {
             }
         }
     });
-}
-
-fn watch(db: &Path, tx: Sender<Cmd>) -> Option<FolderWatch> {
-    let dir = db.parent()?;
-    win::watch::folder(dir, win::watch::What::Writes, move |p| {
-        let ours = p.is_none_or(|p| {
-            p.file_name().and_then(|f| f.to_str()).is_some_and(|f| f.to_ascii_lowercase().starts_with("wpndatabase"))
-        });
-        if ours {
-            let _ = tx.send(Cmd::Wake);
-        }
-    })
-    .map_err(|e| log::warn!("notifications: cannot watch {}: {e}", dir.display()))
-    .ok()
 }
 
 fn display_name(ctx: &AppCtx, app: &mut AppId) {
@@ -278,7 +269,7 @@ fn handle(ctx: &AppCtx, raw: RawToast, local_appdata: &str) {
     let av = toast.images.first().and_then(|src| avatar(src, &app, local_appdata));
     let now = time::now_ms();
     let stale = now - raw.arrived_at > STALE_MS;
-    let item = ctx.notifications.state.lock().inbox.add(&app, c, av, raw.arrived_at.min(now));
+    let item = ctx.notifications.state.lock().inbox.add(&app, c, av, raw.arrived_at.min(now), toast.reply(&raw.aumid));
     log::debug!("notification #{} from {} ({:?})", raw.id, app.name, item.kind);
     push_unread(ctx);
 
@@ -412,6 +403,27 @@ pub fn copy(ctx: &AppCtx, id: i64) -> Option<String> {
     }
     let text = item.lines.join("\n");
     (!text.is_empty() && services::clipboard::write_text(ctx, &text)).then_some(text)
+}
+
+/// Longest reply a toast's box takes.
+const REPLY_MAX: usize = 2000;
+
+/// Answer a conversation through its app's own notification.
+pub fn reply(ctx: &AppCtx, id: i64, text: &str) -> Result<(), String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Err("Nothing to send".into());
+    }
+    if text.chars().count() > REPLY_MAX {
+        return Err("That's too long for a quick reply".into());
+    }
+    let item = ctx.notifications.state.lock().inbox.get(id).cloned().ok_or("That message is gone")?;
+    let to = item.reply_to.ok_or("This chat can't be answered from its notification")?;
+    win::reply::send(&to, text)?;
+    log::info!("notifications: replied through {}", item.app_name);
+    ctx.notifications.state.lock().inbox.read_one(id);
+    push_unread(ctx);
+    Ok(())
 }
 
 pub fn open(ctx: &AppCtx, id: i64) -> bool {

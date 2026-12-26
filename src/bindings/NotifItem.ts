@@ -24,4 +24,12 @@ count: number, code: string | null, joinUrl: string | null,
 /**
  * Sender avatar as a small data URL.
  */
-avatar: string | null, at: number, unread: boolean, };
+avatar: string | null, at: number, unread: boolean, 
+/**
+ * You can answer right here: the app's notification has a reply box.
+ */
+reply: boolean, 
+/**
+ * The chat can open inside Ash (see `chats.rs`).
+ */
+chat: boolean, };

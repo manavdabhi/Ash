@@ -3,6 +3,7 @@
 // stays charming rather than busy. Everything here is presentation only:
 // the mood itself still comes from Rust.
 
+import type { Stroke } from "@/lib/typesound";
 import type { Banner } from "@/bindings/Banner";
 import type { DropEvent } from "@/bindings/DropEvent";
 import { reactions, type ReactionName } from "@/components/eyes/reactions";
@@ -316,6 +317,15 @@ function maybeGreet() {
 // ───────────── wiring ─────────────
 
 /** The Eyes component registers its engine here. */
+/** A key on the typewriter: Ash looks at the letter and hits it. */
+export function typed(stroke: Stroke) {
+  if (!engine || engine.reacting || reduceMotion()) return;
+  const wander = stroke === "return" ? -0.7 : Math.random() * 0.5 - 0.15;
+  engine.setGaze(wander, -0.62);
+  engine.kick("scale", stroke === "key" ? -1.9 : -2.8);
+  engine.kick("glow", 1.6);
+}
+
 export function attachEyes(e: EyesEngine) {
   engine = e;
   updateAmbient();

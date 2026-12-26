@@ -1,16 +1,18 @@
 // Inbox: the latest messages, codes, meetings and calls from other apps,
 // grouped by conversation. Kept in memory only (gone when Ash restarts).
 
-import { Copy, ExternalLink, Inbox, KeyRound, PhoneMissed, Phone, Trash2, Video, X } from "lucide-react";
+import { Copy, CornerUpLeft, ExternalLink, Inbox, KeyRound, PhoneMissed, Phone, Trash2, Video, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { NotifItem } from "@/bindings/NotifItem";
 import type { NotifStatus } from "@/bindings/NotifStatus";
 import { api } from "@/lib/backend";
 import { ago } from "@/lib/format";
-import { TABS_H } from "@/overlay/layout";
+import { openChat } from "@/overlay/controller";
+import { PAD } from "@/overlay/layout";
 import { useData } from "@/store/data";
 import { useUi } from "@/store/ui";
+import { ReplyBox } from "../ReplyBox";
 import { AppBadge } from "../ui/AppBadge";
 
 function spaced(code: string) {
@@ -51,7 +53,14 @@ function Line({ item }: { item: NotifItem }) {
   }
 }
 
-function Row({ item, now }: { item: NotifItem; now: number }) {
+interface RowProps {
+  item: NotifItem;
+  now: number;
+  answering: boolean;
+  onAnswer: (id: number | null) => void;
+}
+
+function Row({ item, now, answering, onAnswer }: RowProps) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     if (await api.notificationCopy(item.id).catch(() => false)) {
@@ -86,6 +95,7 @@ function Row({ item, now }: { item: NotifItem; now: number }) {
         <div className="msg__text">
           <Line item={item} />
         </div>
+        {answering ? <ReplyBox item={item} onDone={() => onAnswer(null)} onCancel={() => onAnswer(null)} /> : null}
       </div>
       <div className="msg__btns" onClick={(e) => e.stopPropagation()}>
         {item.kind === "code" ? (
@@ -99,6 +109,10 @@ function Row({ item, now }: { item: NotifItem; now: number }) {
         ) : item.kind === "missedCall" ? (
           <button className="chip" onClick={() => api.notificationOpen(item.id)}>
             <Phone size={11} /> Call back
+          </button>
+        ) : item.reply || item.chat ? (
+          <button className={`chip${answering ? " is-on" : ""}`} onClick={() => (item.reply ? onAnswer(answering ? null : item.id) : openChat(item.app))}>
+            <CornerUpLeft size={11} /> Reply
           </button>
         ) : (
           <button className="icon-btn msg__icon" title={`Open ${item.appName}`} onClick={() => api.notificationOpen(item.id)}>
@@ -124,6 +138,7 @@ export function InboxCard() {
   const [items, setItems] = useState<NotifItem[] | null>(null);
   const [status, setStatus] = useState<NotifStatus | null>(null);
   const [now, setNow] = useState(Date.now());
+  const [answering, setAnswering] = useState<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   // The card grows with the conversations (up to four rows, then it scrolls).
@@ -135,11 +150,11 @@ export function InboxCard() {
       items && items.length > 0 && rows.length > 0
         ? Math.max(...rows.map((r) => r.offsetTop + r.offsetHeight)) - (list?.offsetTop ?? 0)
         : 120;
-    const h = Math.round(Math.min(216, Math.max(130, content + 6))) + TABS_H + 14;
+    const h = Math.round(Math.min(216, Math.max(130, content + 6))) + PAD * 2;
     if (useUi.getState().cardHeights.inbox !== h) {
       useUi.setState((st) => ({ cardHeights: { ...st.cardHeights, inbox: h } }));
     }
-  }, [items]);
+  }, [items, answering]);
 
   useEffect(() => {
     let alive = true;
@@ -185,7 +200,7 @@ export function InboxCard() {
       <div className="inbox__list" ref={listRef}>
         <AnimatePresence initial={false}>
           {items.map((it) => (
-            <Row key={it.id} item={it} now={now} />
+            <Row key={it.id} item={it} now={now} answering={answering === it.id} onAnswer={setAnswering} />
           ))}
         </AnimatePresence>
       </div>

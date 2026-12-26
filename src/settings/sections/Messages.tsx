@@ -7,7 +7,7 @@ import type { NotifStatus } from "@/bindings/NotifStatus";
 import type { NotifyMode } from "@/bindings/NotifyMode";
 import { AppBadge } from "@/components/ui/AppBadge";
 import { api } from "@/lib/backend";
-import { Row, Section, Select, Toggle } from "../controls";
+import { ConfirmButton, Row, Section, Select, Toggle } from "../controls";
 import { useSettings } from "../useSettings";
 
 const MODES: { value: NotifyMode; label: string }[] = [
@@ -20,6 +20,7 @@ const MODES: { value: NotifyMode; label: string }[] = [
 export function Messages() {
   const s = useSettings((st) => st.settings)!;
   const update = useSettings((st) => st.update);
+  const toast = useSettings((st) => st.showToast);
   const n = s.notifications;
   const [apps, setApps] = useState<NotifApp[] | null>(null);
   const [status, setStatus] = useState<NotifStatus | null>(null);
@@ -105,6 +106,23 @@ export function Messages() {
         </Row>
         <Row label="Let Ashley read recent messages" hint="So you can ask Ashley “what did I miss?”. Only over the local hook on this PC.">
           <Toggle value={n.shareWithAshley} onChange={(v) => update((x) => void (x.notifications.shareWithAshley = v))} />
+        </Row>
+      </Section>
+
+      <Section
+        title="Chats inside Ash"
+        hint="Discord, and any chat you open with Reply, runs inside Ash as its own web app. You sign in there once; the sign-in stays on this PC, apart from your browser. A chat that's been out of sight and silent for 15 minutes is closed to free memory."
+      >
+        <Row label="Sign out everywhere" hint="Closes the chats and deletes their sign-ins and stored files from this PC.">
+          <ConfirmButton
+            label="Sign out"
+            onConfirm={() =>
+              api
+                .chatForget()
+                .then(() => toast("Signed out of all chats"))
+                .catch((e) => toast(String(e)))
+            }
+          />
         </Row>
       </Section>
 

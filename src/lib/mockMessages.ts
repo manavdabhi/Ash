@@ -109,7 +109,8 @@ export function bannerFor(i: NotifItem): Banner {
         count: i.count,
         image: i.avatar,
         accent,
-        durationMs: Math.min(9000, 5000 + (latest?.length ?? 0) * 35),
+        durationMs: i.reply || i.chat ? Math.min(11000, 7000 + (latest?.length ?? 0) * 35) : Math.min(9000, 5000 + (latest?.length ?? 0) * 35),
+        actions: i.reply || i.chat ? [{ id: "reply", label: "Reply", primary: true }] : [],
         click: "open",
       });
     }
@@ -134,6 +135,9 @@ export function createMockMessages(emit: Emit) {
       avatar: null,
       at: Date.now(),
       unread: true,
+      // WhatsApp's toasts have a reply box; the others open their chat.
+      reply: app.key === "whatsapp" || app.key === "telegram",
+      chat: app.key !== "phonelink",
       ...p,
     };
   };
@@ -251,6 +255,12 @@ export function createMockMessages(emit: Emit) {
       case "notification_copy":
         actions.push(`${cmd}:${a.id}`);
         return { handled: true, value: true };
+      case "notification_reply":
+        actions.push(`reply:${a.id}:${a.text}`);
+        if (String(a.text).includes("fail")) return { handled: true, value: Promise.reject("The app didn't take the reply") };
+        items = items.map((i) => (i.id === a.id ? { ...i, unread: false } : i));
+        changed();
+        return { handled: true, value: new Promise((r) => window.setTimeout(r, 250)) };
       case "notifications_apps":
         return { handled: true, value: apps };
       case "notifications_status":

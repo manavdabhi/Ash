@@ -2,11 +2,11 @@
 
 A quiet, alive island at the top of your Windows screen. Two glowing eyes that blink, follow your cursor, move with your music and keep you posted: songs, messages, timers, your earbuds, and the questions your AI apps ask.
 
-**[Download Ash Setup.exe](https://github.com/zainshaikh4105-sketch/ash/releases/latest)** · Windows 11, 64-bit · about 4 MB · version 1.0.0
+**[Download Ash Setup.exe](https://github.com/zainshaikh4105-sketch/ash/releases/latest)** · Windows 11, 64-bit · about 4 MB · version 1.1.0
 
 ![Ash: the island and its cards (demo data)](design/preview.png)
 
-**In this guide:** [Install](#install) · [First five minutes](#first-five-minutes) · [Move it](#floating-notch-tucked-away) · [Cards](#the-cards) · [Music](#music) · [Messages](#messages-from-other-apps) · [Focus and reminders](#focus-timer-reminders) · [AI apps](#ai-apps-on-the-island) · [Ask](#ask-a-model-on-this-pc) · [Bluetooth](#bluetooth-devices) · [Personality](#personality) · [Privacy](#privacy) · [Troubleshooting](#troubleshooting) · [Update or remove](#update-or-remove-it)
+**In this guide:** [Install](#install) · [First five minutes](#first-five-minutes) · [Move it](#floating-notch-tucked-away) · [Cards](#the-cards) · [Music](#music) · [Typewriter](#typewriter) · [Messages and replies](#messages-from-other-apps) · [Discord](#discord-inside-ash) · [Focus and reminders](#focus-timer-reminders) · [AI apps](#ai-apps-on-the-island) · [Ask](#ask-a-model-on-this-pc) · [Bluetooth](#bluetooth-devices) · [Personality](#personality) · [Privacy](#privacy) · [Troubleshooting](#troubleshooting) · [Update or remove](#update-or-remove-it)
 
 ---
 
@@ -24,6 +24,7 @@ Ash starts with Windows from then on (Settings → General → *Start with Windo
 | Windows 11, 64-bit | everything. Windows 10 should work, but hasn't been tried; there the setup may download Microsoft's WebView2 first |
 | [Ollama](https://ollama.com/download/windows) and about 2 GB for its model | only the **Ask** card |
 | Claude, ChatGPT, Gemini or Antigravity on this PC | only their questions on the island |
+| A Discord account | only the **Discord** section |
 
 ## First five minutes
 
@@ -39,11 +40,11 @@ Ash starts with Windows from then on (Settings → General → *Start with Windo
 |---|---|
 | Resting | The eyes, with what's going on beside them: the song, the timer, or what Claude is doing. A second thing gets its own bubble. |
 | Hover | Springs wider, eyes follow the cursor, a live line shows the details. |
-| Click / **F3** | Opens the card: **Home · Claude · Music · Ask · Focus · Inbox · Calendar · Tray · Clips** (keys 1–9), then Notes · Activity · Devices · System. Start typing to ask. Esc or a click outside closes it. |
+| Click / **F3** | Opens the card: **Home · Claude · Music · Ask · Focus · Inbox · Calendar · Tray · Clips** (keys 1–9), then Notes · Typewriter · Discord · Activity · Devices · System. The bar under the card switches between them: click, or turn the wheel on it. Start typing to ask. Esc or a click outside closes it. |
 | Hold and slide | Moves it: floating, a notch at the edge, or tucked away (below). |
 | Scroll on it | Sets a focus timer (scroll to choose minutes, click or wait to start). |
 | Live Activities | Claude finished, song change, Bluetooth device connected, battery, Wi-Fi, downloads, files copied, break nudge: one at a time. The volume bar shows when the volume changes. |
-| Messages | WhatsApp, Discord, Telegram, Teams, Phone Link…: sender, preview, codes to copy, meetings to join, calls. |
+| Messages | WhatsApp, Discord, Telegram, Teams, Phone Link…: sender, preview, a **Reply** button, codes to copy, meetings to join, calls. |
 | Drag onto it | Opens wide to catch files, links, text or images into the tray. |
 | Right-click | Settings. |
 
@@ -61,13 +62,15 @@ While it's tucked, rest the cursor at the very top of the screen, at its place, 
 
 ## The cards
 
-- **Home** has four looks: clock, dials, colours, all apps. The palette icon at the top right chooses.
+- **Home** has four looks: clock, dials, colours, all apps. The palette icon in the bar chooses.
 - **Music** shows the song, its lyrics and the buttons; [more below](#music).
 - **Focus** has a dial to turn, quick presets, and the time you'll be done.
 - **Calendar** shows your reminders and countdowns by week or month. It doesn't connect to Google or Outlook.
 - **Tray** keeps what you drop. **Send to phone** shows a QR code: the phone downloads straight from this PC over your Wi-Fi. The link has a random address and closes after an hour or when you press Stop. It's plain HTTP, so use it on a network you trust. Windows Firewall may ask the first time: allow *private networks*.
 - **Clips** is your clipboard history as cards: click to copy, pin, or send to the tray.
 - **Notes** save as you type.
+- **Typewriter** is for longer writing, with sound; [more below](#typewriter).
+- **Discord** is all of Discord, inside Ash; [more below](#discord-inside-ash).
 
 ## Music
 
@@ -79,11 +82,23 @@ Play something in Spotify, YouTube in any browser, VLC or any other player Windo
 - **The buttons**, from the left: previous, 10 seconds back, play/pause, 10 seconds on, next. Quick presses add up: three times is 30 seconds. A grey button means the player doesn't offer it.
 - **Lyrics** follow the song by themselves. None, or the wrong ones? Point at them, press the magnifier and pick them yourself; Ash remembers. They come from `.lrc` files in `%APPDATA%\Ash\lyrics`, or from lrclib.net.
 
+## Typewriter
+
+![Ash typing on its own rail](design/typewriter.png)
+
+Open the cards and pick the keyboard icon. Ash hops onto a rail under your line, lights the page with its eyes and strikes every letter itself. Older lines roll up, as on paper.
+
+- **Sound**: keys, space bar, carriage return, and the bell shortly before a line is full. The speaker icon turns it off; the lamp icon turns the light off.
+- **Full size**: the arrows at the top right, or **F11**. **Esc** makes it small again, and once more closes it.
+- **Paper**: night, violet or white.
+- **Sheets**: the button at the top left. Everything saves itself, together with your Notes, up to 20,000 characters a sheet.
+- **Out of Ash**: the share icon copies everything or saves a text file (or **Ctrl+S**).
+
 ## Messages from other apps
 
 Ash shows messages from the chat apps on your PC in its own way: WhatsApp, Discord, Telegram, Teams, Phone Link (your phone's SMS and calls), Instagram, Messenger, Slack, Signal and others, including their web versions in Chrome, Edge, Brave or Firefox. Apps you install later work too.
 
-**How.** Every app's notifications go into Windows' notification centre. Ash watches that store's folder and reads only the new entries, **read-only**, the moment Windows writes them (`%LOCALAPPDATA%\Microsoft\Windows\Notifications\wpndatabase.db`). No hooks into other apps, no screen reading, no network.
+**How.** Every app's notifications go into Windows' notification centre. Once a second Ash asks that store whether anything new was written, and only then reads the new entries, **read-only** (`%LOCALAPPDATA%\Microsoft\Windows\Notifications\wpndatabase.db`). No hooks into other apps, no screen reading, no network.
 
 | Arrives | Ash shows |
 |---|---|
@@ -95,11 +110,30 @@ Ash shows messages from the chat apps on your PC in its own way: WhatsApp, Disco
 
 During a focus session, messages wait; codes, meetings and calls still come through. A small dot on the pill means something is unread; the Inbox card (key 6) has the last 100 conversations. The inbox is kept in memory only and is empty after a restart.
 
+**Reply from Ash.** Press **Reply** on a message, or in the Inbox, and answer without leaving what you're doing:
+
+- If the app's own Windows notification has a reply box, you type on the island and press Enter. Ash hands the text to that app exactly as Windows would, and the app sends it.
+- Otherwise the chat opens inside Ash: WhatsApp, Instagram, Telegram, Messenger, Discord and others, as their own web app. Sign in there once and pick the conversation.
+- If an app refuses the text, Ash says so and offers to open the chat. Apps with neither a reply box nor a web version (Signal, for example) have no Reply button.
+
 **Per app** (Settings → Messages): *Sender + message*, *Sender only* (no text shown), *Codes, meetings & calls*, or *Off*. Known chat apps start on *Sender + message*, mail and calendar on *Codes, meetings & calls*, and every other app **off**. An app that's off isn't even read; it's only listed so you can turn it on.
 
 **Double pop-ups.** Windows still shows its own pop-up too. To see only Ash's: Windows Settings → System → Notifications → the app → turn off *Show notification banners*, but keep *Show notifications in notification centre* on (that's where Ash reads them). Settings → Messages has a button that opens the page.
 
 **Limits.** Ash can only see what an app puts in its notification: if WhatsApp is set to hide message previews, Ash gets "New message" too. If Windows ever changes the store's format, Ash says so in Settings → Messages and simply stops showing messages; nothing else is affected.
+
+## Discord inside Ash
+
+The Discord section is the whole of Discord: servers, chats, voice and video calls, watching streams and sharing your own screen.
+
+- **Sign in once**, right there. It's Discord's own web app; Ash can't see your password or your chats.
+- **Full size**: the arrows at the top right, for streams and long chats.
+- **Pin**: normally a click elsewhere closes the card. Press the pin and it stays while you work.
+- A call or a stream you listen to goes on when the card closes. Once it has been out of sight and silent for 15 minutes, Ash closes it to free memory; the next time, it loads again.
+- A dot in the bar means something is unread, as long as Discord is loaded. New messages always come as notifications if Discord's desktop app or your browser posts them.
+- Links to other sites open in your browser.
+
+Discord needs a few hundred megabytes of memory while it's open, as in any browser. **Settings → Messages → Sign out everywhere** signs you out of all chats inside Ash and deletes what they stored.
 
 ## Focus timer, reminders
 
@@ -209,6 +243,7 @@ Numbers and how they were measured: [DEVELOPING.md](DEVELOPING.md#light-on-the-p
 | Ask | nothing (the conversation is in memory only) | questions, answers |
 | Bluetooth | nothing (names and charge are in memory only) | sound, addresses |
 | Lyrics | lyrics that were found, as `.lrc` or `.txt` files | — |
+| Chats inside Ash | their sign-ins and stored files, in a browser profile of their own (`%LOCALAPPDATA%\dev.zainshaikh.ash\chats`) | what you read or write there: Ash only reads the unread count in the title |
 | Messages | nothing (the inbox is in memory only); your per-app choices in `settings.json` | message text, senders, codes |
 
 Everything lives in `%APPDATA%\Ash` (`ash.db`, `settings.json`, `clips\`, `shelf\`, `icons\`, `lyrics\`, `logs\`).
@@ -216,6 +251,7 @@ Everything lives in `%APPDATA%\Ash` (`ash.db`, `settings.json`, `clips\`, `shelf
 **What goes online.** Only this:
 - **Lyrics**: with the Music card open, the song's title and artist go to lrclib.net. Turn it off in Settings → System → Music.
 - **Ask with Claude Code**, if you choose it (Settings → Ask), sends your question to Claude through your installed Claude Code. With the local model, the default, questions stay on this PC. *Download it* makes Ollama fetch the model from ollama.com.
+- **Discord and other chats you open inside Ash** talk to their own servers, as in a browser. Nothing is loaded before you open one.
 
 *Send to phone* stays inside your own network. Ash's "online / offline" status comes from Windows' own connectivity check, and WebView2's background networking is switched off.
 
@@ -227,6 +263,8 @@ Everything lives in `%APPDATA%\Ash` (`ash.db`, `settings.json`, `clips\`, `shelf
 - **The pill is in the wrong place after changing displays.** It follows the *primary* monitor; this updates on display changes. Settings → General has vertical/horizontal offsets.
 - **No media.** Ash sees whatever appears in Windows' own media flyout (volume keys). If that flyout doesn't show the player, Ash can't either.
 - **No messages show up.** Settings → Messages says whether Ash can read Windows' notification centre. The app must be allowed to send notifications in Windows (System → Notifications), and *Show notifications in notification centre* must stay on for it. Apps Ash doesn't know start *Off*: turn them on in Settings → Messages once they've posted something.
+- **Reply says the app didn't take it.** Some apps ignore replies while they're closed or signed out. Open the app once, or press *Open … in Ash*.
+- **Discord inside Ash asks for a check or stays blank.** Press reload at the top right. If it goes on, *Open in your browser* works too.
 - **A desktop app asks, but the island doesn't.** Is it connected in the Claude card? Ash needs a yes button, a no button and readable text. With `ASH_LOG=debug` the log says when a question was noticed.
 - **The bars don't match the music.** They follow the *default* speakers. Wireless headphones play a little late, so the bars wait 180 ms; change `media.wirelessDelay` in `settings.json` if yours differ. If nothing can be heard, they move to a made-up rhythm and the edge stays still.
 - **Claude Code doesn't show up.** Restart the Claude Code session after connecting. If the log says it cannot listen on the port, pick another in Settings → Claude and restart Ash.
@@ -244,7 +282,7 @@ Everything lives in `%APPDATA%\Ash` (`ash.db`, `settings.json`, `clips\`, `shelf
 1. If you connected Claude Code: Settings → AI apps → **Disconnect**, so nothing is left in its settings.
 2. Right-click the icon beside the clock → **Quit Ash**.
 3. Windows Settings → Apps → Installed apps → **Ash** → Uninstall.
-4. Your data stays in `%APPDATA%\Ash`. Delete that folder too if you want everything gone.
+4. Your data stays in `%APPDATA%\Ash`, and chat sign-ins in `%LOCALAPPDATA%\dev.zainshaikh.ash`. Delete those folders too if you want everything gone.
 
 ## For developers
 
@@ -252,4 +290,4 @@ How to build it, how it works inside, and the hook for the Ashley voice agent: [
 
 ## Credits
 
-Lyrics: [LRCLIB](https://lrclib.net). Icons: [Lucide](https://lucide.dev) (ISC).
+Lyrics: [LRCLIB](https://lrclib.net). Icons: [Lucide](https://lucide.dev) (ISC). Typewriter font: [Courier Prime](https://github.com/quoteunquoteapps/CourierPrime) (SIL OFL 1.1). Discord, WhatsApp and the other names belong to their owners; Ash isn't connected with them.

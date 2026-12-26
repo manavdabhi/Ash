@@ -4,9 +4,12 @@ import { createRoot } from "react-dom/client";
 import { Warmup } from "@/components/card/Warmup";
 import { Pill } from "@/components/Pill";
 import { useData } from "@/store/data";
+import "@fontsource/courier-prime/latin-400.css";
+import "@fontsource/courier-prime/latin-ext-400.css";
 import "@/styles/tokens.css";
 import "@/styles/overlay.css";
 import "@/styles/island.css";
+import "@/styles/desk.css";
 import { startOverlay } from "./controller";
 
 function OverlayApp() {

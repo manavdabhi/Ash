@@ -12,6 +12,7 @@ pub mod loopback;
 pub mod msgloop;
 pub mod network;
 pub mod power;
+pub mod reply;
 pub mod resources;
 pub mod shell;
 pub mod smtc;

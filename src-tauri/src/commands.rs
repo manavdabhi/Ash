@@ -534,3 +534,84 @@ pub async fn quit(app: AppHandle) -> Res<()> {
     app.exit(0);
     Ok(())
 }
+
+// ───────────── replies, chats inside Ash, full size ─────────────
+
+/// Answer a message through its app's own notification.
+#[tauri::command]
+pub async fn notification_reply(id: i64, text: String) -> Res<()> {
+    notifications::reply(ctx()?, id, &text)
+}
+
+/// Cover the screen for a full-size card, or go back.
+#[tauri::command]
+pub async fn set_full(on: bool) -> Res<()> {
+    overlay::set_full(ctx()?, on);
+    Ok(())
+}
+
+/// Keep the open card when something else is clicked.
+#[tauri::command]
+pub async fn set_pinned(on: bool) -> Res<()> {
+    ctx()?.overlay.set_pinned(on);
+    Ok(())
+}
+
+/// Put a chat's web app on the open card.
+#[tauri::command]
+pub async fn chat_show(site: String, rect: Rect, zoom: f64, focus: bool) -> Res<()> {
+    services::chats::show(ctx()?, &site, rect, zoom, focus)
+}
+
+#[tauri::command]
+pub async fn chat_hide() -> Res<()> {
+    services::chats::put_away(ctx()?);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn chat_reload(site: String) -> Res<()> {
+    services::chats::reload(ctx()?, &site)
+}
+
+#[tauri::command]
+pub async fn chat_close(site: String) -> Res<()> {
+    services::chats::close(ctx()?, &site);
+    Ok(())
+}
+
+/// Open the chat in your browser instead.
+#[tauri::command]
+pub async fn chat_outside(site: String) -> Res<()> {
+    services::chats::outside(&site);
+    Ok(())
+}
+
+/// Sign out of every chat inside Ash.
+#[tauri::command]
+pub async fn chat_forget() -> Res<()> {
+    services::chats::forget(ctx()?)
+}
+
+#[tauri::command]
+pub async fn chats() -> Res<Vec<ash_core::chats::ChatState>> {
+    Ok(services::chats::list())
+}
+
+/// Save a typed sheet as a text file, where the user says. `false`: cancelled.
+#[tauri::command]
+pub async fn save_text(app: AppHandle, name: String, text: String) -> Res<bool> {
+    use tauri_plugin_dialog::DialogExt;
+    let clean: String = name.chars().filter(|c| !c.is_control() && !r#"<>:"/\|?*"#.contains(*c)).take(60).collect();
+    let clean = clean.trim().trim_end_matches('.');
+    let file = app
+        .dialog()
+        .file()
+        .set_title("Save this sheet")
+        .set_file_name(format!("{}.txt", if clean.is_empty() { "Sheet" } else { clean }))
+        .add_filter("Text", &["txt"])
+        .blocking_save_file();
+    let Some(path) = file.and_then(|f| f.into_path().ok()) else { return Ok(false) };
+    std::fs::write(&path, text.replace('\n', "\r\n")).map_err(|e| format!("Couldn't save it: {e}"))?;
+    Ok(true)
+}

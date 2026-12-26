@@ -32,9 +32,9 @@ The first build compiles the Rust side and takes a few minutes; after that it's 
 ```powershell
 cd C:\Ash
 npm run tauri build
-# → target\release\bundle\nsis\Ash_1.0.0_x64-setup.exe   (per-user install, no admin)
-# → target\release\bundle\msi\Ash_1.0.0_x64_en-US.msi
-$env:ASH_INSTALLER = (Resolve-Path target\release\bundle\nsis\Ash_1.0.0_x64-setup.exe)
+# → target\release\bundle\nsis\Ash_1.1.0_x64-setup.exe   (per-user install, no admin)
+# → target\release\bundle\msi\Ash_1.1.0_x64_en-US.msi
+$env:ASH_INSTALLER = (Resolve-Path target\release\bundle\nsis\Ash_1.1.0_x64-setup.exe)
 cargo build --release -p ash-setup
 # → target\release\ash-setup.exe   (one double-click: installs the one above and starts Ash)
 ```
@@ -170,17 +170,19 @@ crates/ash-core/     Everything that doesn't need Windows; unit-tested on any OS
   lyrics.rs  qr.rs   finding and reading lyrics, QR codes
   notifications.rs   toast XML parsing, app recognition, codes/meetings/calls, inbox threads
   rest.rs            when Ash may sleep, and what waits for it
+  chats.rs           the web apps Ash may host, and where their links may go
   wpn.rs             read-only reader for Windows' notification store
   clipboard.rs  imaging.rs  ashley.rs  types.rs (IPC types → src/bindings/*.ts)
 src-tauri/src/
   lib.rs             startup: plugins, services, windows
   overlay.rs         the overlay window, DPI placement, click-through cursor watch
   rest.rs            puts the UI to sleep when it can't be seen, turns down when left alone
-  services/          one per feature: mood, activity, media, clipboard, shelf, system, volume, ask, bluetooth, claude, apps, sound, lyrics, phone, timer, reminders, notifications, ashley
+  services/          one per feature: mood, activity, media, clipboard, shelf, system, volume, ask, bluetooth, claude, apps, sound, lyrics, phone, timer, reminders, notifications, chats, ashley
   win/               Win32/WinRT wrappers: msgloop (event thread), foreground, smtc,
                      clipboard, drop (OLE drop target), icons, power, network, resources, sound, shell,
                      webview (sleep, efficient cores), glint (the tucked light),
-                     loopback (what the speakers play), uia (the AI apps' questions)
+                     loopback (what the speakers play), uia (the AI apps' questions),
+                     reply (answers a toast through its app)
   commands.rs  events.rs  hotkey.rs  tray.rs  settings_window.rs
 src/
   overlay/           controller (hover, banners, catch, hit area), dock (notch/float/tuck), live (what shows at rest), layout
@@ -193,7 +195,13 @@ src/
 
 **Event flow.** Windows events (foreground hook, a slow tick, clipboard listener, power, display, lock) arrive on one hidden window's thread. SMTC and network changes come in as WinRT callbacks. Each service updates its state, writes to SQLite and emits a typed event. The React stores render it. The UI → Rust direction is a handful of typed commands.
 
-**Click-through.** The overlay is a fixed 960×560 transparent window, so it never resizes mid-animation. A cursor-watch thread switches mouse capture on only inside the area the UI reports. It reads the cursor while the mouse moves (~120 Hz near the pill, ~16 Hz far away) and sleeps while it rests.
+**Click-through.** The overlay is a fixed 1040×680 transparent window, so it never resizes mid-animation. Only a full-size card makes it cover the screen: the UI fades out for a moment, the window changes, the card springs open. A cursor-watch thread switches mouse capture on only inside the area the UI reports. It reads the cursor while the mouse moves (~120 Hz near the pill, ~16 Hz far away) and sleeps while it rests.
+
+**Chats inside Ash.** Each chat is a WebView2 window of its own, owned by the overlay and laid over the card's pane once the card has stopped moving. It uses a separate browser profile, may only navigate within its own service's domains (`chats.rs`), and can't call Ash's commands. The overlay loses focus to it without closing; hiding it lowers its memory target, and 15 silent minutes close it.
+
+**Replies.** A toast with a text box names the arguments to send back. `win/reply.rs` finds the class the app registered for its toasts (registry, Start menu entry, package manifest or shortcut) and calls `INotificationActivationCallback::Activate`, as Windows does. `scripts/fake-chat.ps1` is a stand-in app that `scripts/try.ps1` answers on the build machine.
+
+**The typewriter.** `lib/paper.ts` breaks the text into lines and finds the caret; a hidden text field keeps Windows' own typing, undo and input methods. `lib/typesound.ts` makes the sounds from noise and tones. The eyes on the carriage are the island's one pair, following `lib/typer.ts`.
 
 **Motion.** The island's width, height, corner radius and position are springs that keep their momentum, so a change of mind mid-animation never jumps (`src/lib/springs.ts`). Content is laid out at its final size and revealed as the island grows, so text never reflows. There is one pair of eyes, and it flies to its place on each card.
 
@@ -203,7 +211,7 @@ The eyes are a small canvas drawn from spring-driven parameters (openness, lid s
 
 ```powershell
 cargo test -p ash-core      # core unit tests
-npm test                    # UI logic (banner queue, gestures, slide zones, calculator, calendar, reminder phrases)
+npm test                    # UI logic (banner queue, the typewriter's lines, card sizes, gestures, slide zones, calculator, calendar, reminder phrases)
 npm run typecheck
 npm run dev                 # UI in a normal browser with a demo backend: http://127.0.0.1:1420
 ```

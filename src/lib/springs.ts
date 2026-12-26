@@ -21,6 +21,9 @@ export const follow: Transition = { type: "spring", stiffness: 2600, damping: 90
 /** The eyes flying from place to place. */
 export const fly: Transition = { type: "spring", stiffness: 420, damping: 30, mass: 1 };
 
+/** The typewriter's carriage: there before the next letter. */
+export const typing: Transition = { type: "spring", stiffness: 1500, damping: 62, mass: 0.7 };
+
 /** Buttons and tiles answering the cursor. */
 export const touch: Transition = { type: "spring", stiffness: 900, damping: 30, mass: 0.6 };
 
