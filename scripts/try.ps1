@@ -330,7 +330,7 @@ Check 'it lies on the card' ([math]::Abs($x - ($mid - 470)) -le 3 -and [math]::A
 Check 'has the keyboard and no taskbar button' ((Pad) -match 'seen tool front')
 Click ($mid + 452) 35; Start-Sleep -Seconds 4; Shot 'app-full'
 "      full size: $(Pad)"
-Check 'it grows with the card' ((Pad) -match ',(9[89]\d|1\d{3}|2\d{3}),\d+ seen')
+Check 'it grows with the card' ([int](((Pad) -split ' ')[0] -split ',')[2] -gt $w + 10)
 Click ($mid + 466) 35; Start-Sleep -Seconds 3
 # A second one, that draws its own title bar.
 $from = LogCount
