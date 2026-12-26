@@ -11,6 +11,7 @@ import type { SystemState } from "@/bindings/SystemState";
 import type { TimerState } from "@/bindings/TimerState";
 import type { BtDevice } from "@/bindings/BtDevice";
 import type { AppsState } from "@/bindings/AppsState";
+import type { ChatState } from "@/bindings/ChatState";
 import type { ClaudeState } from "@/bindings/ClaudeState";
 import type { Lyrics } from "@/bindings/Lyrics";
 import type { PhoneShare } from "@/bindings/PhoneShare";
@@ -27,6 +28,8 @@ export interface DataState {
   resources: ResourceSample | null;
   claude: ClaudeState;
   apps: AppsState;
+  /** Chats open inside Ash, by app key. */
+  chats: Record<string, ChatState>;
   volume: VolumeState;
   bluetooth: BtDevice[];
   lyrics: Lyrics | null;
@@ -98,6 +101,7 @@ export const useData = create<DataState>((set) => ({
   resources: null,
   claude: { connected: false, sessions: [] },
   apps: { open: [], questions: [] },
+  chats: {},
   volume: { level: 0, muted: false },
   bluetooth: [],
   lyrics: null,

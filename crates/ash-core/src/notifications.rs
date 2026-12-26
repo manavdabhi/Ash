@@ -40,6 +40,17 @@ pub struct Toast {
     pub actions: Vec<ToastAction>,
     /// Image sources; the app-logo override (usually the sender's avatar) first.
     pub images: Vec<String>,
+    /// The `id` of the box to type in, if the toast has one.
+    pub input: Option<String>,
+}
+
+/// How to answer a toast that has its own reply box: what Windows would hand
+/// the app if you typed there and pressed its button.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToastReply {
+    pub aumid: String,
+    pub input: String,
+    pub arguments: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -48,6 +59,39 @@ pub struct ToastAction {
     pub arguments: String,
     /// `foreground` (default), `background` or `protocol`.
     pub activation: String,
+    /// The input this button sits beside (`hint-inputId`).
+    pub input: Option<String>,
+}
+
+impl Toast {
+    /// The box and the button that sends it.
+    pub fn reply(&self, aumid: &str) -> Option<ToastReply> {
+        let input = self.input.as_ref()?;
+        let usable = |a: &&ToastAction| !matches!(a.activation.to_ascii_lowercase().as_str(), "protocol" | "system");
+        let says_reply = |a: &&ToastAction| {
+            let c = a.content.to_lowercase();
+            ["reply", "send", "respond"].iter().any(|w| c.contains(w)) || a.arguments.to_lowercase().contains("reply")
+        };
+        let mut buttons = self.actions.iter().filter(usable);
+        let action = buttons
+            .clone()
+            .find(|a| a.input.as_ref() == Some(input))
+            .or_else(|| buttons.clone().find(says_reply))
+            // One button and one box: they belong together.
+            .or_else(|| buttons.next().filter(|_| self.actions.len() == 1))?;
+        Some(ToastReply { aumid: aumid.into(), input: input.clone(), arguments: action.arguments.clone() })
+    }
+}
+
+/// The class a packaged app registers to be told about its toasts, from its
+/// `AppxManifest.xml`.
+pub fn activator_in_manifest(xml: &str) -> Option<String> {
+    let rest = &xml[xml.find("ToastActivatorCLSID")? + "ToastActivatorCLSID".len()..];
+    let rest = rest.trim_start().strip_prefix('=')?.trim_start();
+    let quote = rest.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+    let id = rest[1..].split(quote).next()?.trim().trim_matches(['{', '}']);
+    let ok = id.len() == 36 && id.chars().enumerate().all(|(i, c)| if matches!(i, 8 | 13 | 18 | 23) { c == '-' } else { c.is_ascii_hexdigit() });
+    ok.then(|| id.to_ascii_uppercase())
 }
 
 const MAX_TEXTS: usize = 8;
@@ -107,7 +151,11 @@ pub fn parse_toast(xml: &str) -> Option<Toast> {
                         content: attr("content").unwrap_or_default(),
                         arguments: attr("arguments").unwrap_or_default(),
                         activation: attr("activationType").unwrap_or_else(|| "foreground".into()),
+                        input: attr("hint-inputId").filter(|s| !s.is_empty()),
                     }),
+                    "input" if toast.input.is_none() && attr("type").is_some_and(|t| t.eq_ignore_ascii_case("text")) => {
+                        toast.input = attr("id").filter(|s| !s.is_empty());
+                    }
                     _ => {}
                 }
                 if !empty {
@@ -896,9 +944,17 @@ pub struct NotifItem {
     #[ts(type = "number")]
     pub at: i64,
     pub unread: bool,
+    /// You can answer right here: the app's notification has a reply box.
+    pub reply: bool,
+    /// The chat can open inside Ash (see `chats.rs`).
+    pub chat: bool,
     #[serde(skip)]
     #[ts(skip)]
     pub target: OpenTarget,
+    /// Always the newest message's box: older ones may be gone.
+    #[serde(skip)]
+    #[ts(skip)]
+    pub reply_to: Option<ToastReply>,
 }
 
 /// Messages from the same conversation within this window join one thread.
@@ -920,7 +976,8 @@ impl Inbox {
     }
 
     /// Add a notification; returns the (possibly merged) thread.
-    pub fn add(&mut self, app: &AppId, c: Classified, avatar: Option<String>, at: i64) -> NotifItem {
+    pub fn add(&mut self, app: &AppId, c: Classified, avatar: Option<String>, at: i64, reply_to: Option<ToastReply>) -> NotifItem {
+        let reply_to = reply_to.filter(|_| c.kind == NotifKind::Message);
         let line = c.text.as_deref().map(|t| truncate(t, MAX_LINE_CHARS));
         let target = match &app.site {
             Some(site) => OpenTarget::Site(format!("https://{site}/")),
@@ -950,6 +1007,8 @@ impl Inbox {
             if avatar.is_some() {
                 it.avatar = avatar;
             }
+            it.reply = reply_to.is_some();
+            it.reply_to = reply_to;
             it
         } else {
             let id = self.next_id;
@@ -969,7 +1028,10 @@ impl Inbox {
                 avatar,
                 at,
                 unread: true,
+                reply: reply_to.is_some(),
+                chat: c.kind == NotifKind::Message && crate::chats::site(&app.key).is_some(),
                 target,
+                reply_to,
             }
         };
         self.items.insert(0, item.clone());
@@ -997,6 +1059,12 @@ impl Inbox {
 
     pub fn mark_read(&mut self) {
         for i in &mut self.items {
+            i.unread = false;
+        }
+    }
+
+    pub fn read_one(&mut self, id: i64) {
+        if let Some(i) = self.items.iter_mut().find(|i| i.id == id) {
             i.unread = false;
         }
     }
@@ -1129,6 +1197,10 @@ pub fn banner_for(item: &NotifItem) -> Banner {
                 .duration((5000 + chars * 35).min(9000))
                 .click("open");
             b.subtitle = subtitle;
+            if item.reply || item.chat {
+                // Time to read it and reach for the button.
+                b = b.action(BannerAction::new("reply", "Reply", true)).duration((7000 + chars * 35).min(11_000));
+            }
             b
         }
         NotifKind::Code => {
@@ -1422,19 +1494,19 @@ mod tests {
         let wa = identify(WA_AUMID, None);
         let mut inbox = Inbox::new(3);
         let msg = |sender: &str, text: &str| Classified { kind: NotifKind::Message, sender: sender.into(), group: None, text: Some(text.into()), code: None, join_url: None };
-        let a = inbox.add(&wa, msg("Ammi", "one"), None, 1_000);
-        let b = inbox.add(&wa, msg("Ammi", "two"), None, 2_000);
+        let a = inbox.add(&wa, msg("Ammi", "one"), None, 1_000, None);
+        let b = inbox.add(&wa, msg("Ammi", "two"), None, 2_000, None);
         assert_eq!(a.id, b.id);
         assert_eq!(b.count, 2);
         assert_eq!(b.lines, vec!["one", "two"]);
         assert_eq!(b.target, OpenTarget::App(WA_AUMID.into()));
-        inbox.add(&wa, msg("Sara", "x"), None, 3_000);
+        inbox.add(&wa, msg("Sara", "x"), None, 3_000, None);
         // Long after: a new thread.
-        let c = inbox.add(&wa, msg("Ammi", "later"), None, 3_000 + THREAD_WINDOW_MS);
+        let c = inbox.add(&wa, msg("Ammi", "later"), None, 3_000 + THREAD_WINDOW_MS, None);
         assert_ne!(c.id, a.id);
         assert_eq!(inbox.list()[0].id, c.id);
         for i in 0..5 {
-            inbox.add(&wa, msg(&format!("p{i}"), "x"), None, 10_000_000 + i);
+            inbox.add(&wa, msg(&format!("p{i}"), "x"), None, 10_000_000 + i, None);
         }
         assert_eq!(inbox.list().len(), 3);
         assert!(inbox.unread() > 0);
@@ -1446,8 +1518,8 @@ mod tests {
         inbox.forget_app("whatsapp");
         assert!(inbox.list().is_empty());
 
-        inbox.add(&wa, msg("Ammi", "secret"), None, 20_000_000);
-        inbox.add(&wa, Classified { kind: NotifKind::Code, sender: "Bank".into(), group: None, text: Some("OTP 123456".into()), code: Some("123456".into()), join_url: None }, None, 20_000_001);
+        inbox.add(&wa, msg("Ammi", "secret"), None, 20_000_000, None);
+        inbox.add(&wa, Classified { kind: NotifKind::Code, sender: "Bank".into(), group: None, text: Some("OTP 123456".into()), code: Some("123456".into()), join_url: None }, None, 20_000_001, None);
         inbox.restrict("whatsapp", NotifyMode::Sender);
         assert!(inbox.list().iter().all(|i| i.kind != NotifKind::Message || i.lines.is_empty()));
         inbox.restrict("whatsapp", NotifyMode::Important);
@@ -1460,7 +1532,7 @@ mod tests {
         let wa = identify(WA_AUMID, None);
         let mut inbox = Inbox::new(10);
         for i in 0..7 {
-            inbox.add(&wa, Classified { kind: NotifKind::Message, sender: "A".into(), group: None, text: Some(format!("m{i}")), code: None, join_url: None }, None, i);
+            inbox.add(&wa, Classified { kind: NotifKind::Message, sender: "A".into(), group: None, text: Some(format!("m{i}")), code: None, join_url: None }, None, i, None);
         }
         let t = &inbox.list()[0];
         assert_eq!(t.count, 7);
@@ -1472,11 +1544,11 @@ mod tests {
         let wa = identify(WA_AUMID, None);
         let mut inbox = Inbox::new(10);
         let msg = |s: &str| Classified { kind: NotifKind::Message, sender: s.into(), group: None, text: None, code: None, join_url: None };
-        inbox.add(&wa, msg("Ammi"), None, 1);
-        inbox.add(&wa, msg("Ammi"), None, 2);
-        inbox.add(&wa, msg("Sara"), None, 3);
-        inbox.add(&wa, msg("Zayd"), None, 4);
-        inbox.add(&wa, Classified { kind: NotifKind::MissedCall, sender: "Abbu".into(), group: None, text: None, code: None, join_url: None }, None, 5);
+        inbox.add(&wa, msg("Ammi"), None, 1, None);
+        inbox.add(&wa, msg("Ammi"), None, 2, None);
+        inbox.add(&wa, msg("Sara"), None, 3, None);
+        inbox.add(&wa, msg("Zayd"), None, 4, None);
+        inbox.add(&wa, Classified { kind: NotifKind::MissedCall, sender: "Abbu".into(), group: None, text: None, code: None, join_url: None }, None, 5, None);
         let (title, sub) = away_summary(&inbox.list()).unwrap();
         assert_eq!(title, "While you were away");
         assert_eq!(sub, "4 messages from Zayd, Sara +1 · 1 missed call");
@@ -1512,7 +1584,7 @@ mod tests {
             code: code.map(str::to_string),
             join_url: url.map(str::to_string),
         };
-        let m = inbox.add(&wa, mk(NotifKind::Message, "Ammi", Some("Dinner?"), None, None), None, 1);
+        let m = inbox.add(&wa, mk(NotifKind::Message, "Ammi", Some("Dinner?"), None, None), None, 1, None);
         let b = banner_for(&m);
         assert_eq!((b.kind, b.key.as_str(), b.title.as_str()), (BannerKind::Message, "msg:1", "Ammi"));
         assert_eq!(b.body.as_deref(), Some("Dinner?"));
@@ -1520,23 +1592,23 @@ mod tests {
         assert_eq!(b.click.as_deref(), Some("open"));
         assert_eq!(b.priority, BannerPriority::Normal, "messages wait during focus");
 
-        let hidden = inbox.add(&wa, mk(NotifKind::Message, "Sara", None, None, None), None, 2);
+        let hidden = inbox.add(&wa, mk(NotifKind::Message, "Sara", None, None, None), None, 2, None);
         let b = banner_for(&hidden);
         assert_eq!(b.body, None);
         assert_eq!(b.subtitle.as_deref(), Some("New message"));
 
-        let c = inbox.add(&wa, mk(NotifKind::Code, "Bank", Some("OTP 551204"), Some("551204"), None), None, 3);
+        let c = inbox.add(&wa, mk(NotifKind::Code, "Bank", Some("OTP 551204"), Some("551204"), None), None, 3, None);
         let b = banner_for(&c);
         assert_eq!(b.title, "551 204");
         assert_eq!(b.priority, BannerPriority::High);
         assert_eq!(b.actions[0].id, "copy");
 
-        let meet = inbox.add(&wa, mk(NotifKind::Meeting, "Standup", Some("Starting now"), None, Some("https://meet.google.com/a")), None, 4);
+        let meet = inbox.add(&wa, mk(NotifKind::Meeting, "Standup", Some("Starting now"), None, Some("https://meet.google.com/a")), None, 4, None);
         let b = banner_for(&meet);
         assert_eq!(b.actions[0].id, "join");
         assert_eq!(b.subtitle.as_deref(), Some("Starting now · WhatsApp"));
 
-        let missed = inbox.add(&wa, mk(NotifKind::MissedCall, "Abbu", None, None, None), None, 5);
+        let missed = inbox.add(&wa, mk(NotifKind::MissedCall, "Abbu", None, None, None), None, 5, None);
         assert_eq!(banner_for(&missed).title, "Missed call");
         assert_eq!(parse_banner_key("msg:12"), Some(("msg", 12)));
         assert_eq!(parse_banner_key("away"), None);
@@ -1558,5 +1630,50 @@ mod tests {
         assert_eq!(clean_text("  hi\u{200B}  there \n\n  bye\t "), "hi there\nbye");
         let long = "a".repeat(5000);
         assert!(clean_text(&long).chars().count() <= MAX_TEXT_CHARS + 1);
+    }
+
+    #[test]
+    fn a_reply_box_is_answered_with_its_own_button() {
+        let xml = |mid: &str| format!(r#"<toast launch="x"><visual><binding template="ToastGeneric"><text>Ammi</text><text>Dinner?</text></binding></visual><actions>{mid}</actions></toast>"#);
+        let reply = |mid: &str| parse_toast(&xml(mid)).unwrap().reply("Telegram.TelegramDesktop");
+        // Telegram and WhatsApp put the button beside the box.
+        let r = reply(r#"<input id="fastReply" type="text" placeHolderContent="Reply"/><action content="Mark as read" arguments="read&amp;7"/><action content="Send" arguments="reply&amp;7" hint-inputId="fastReply" activationType="background"/>"#).unwrap();
+        assert_eq!((r.input.as_str(), r.arguments.as_str(), r.aumid.as_str()), ("fastReply", "reply&7", "Telegram.TelegramDesktop"));
+        // Not beside it, but it says so.
+        assert_eq!(reply(r#"<input id="t" type="text"/><action content="Like" arguments="l"/><action content="Reply" arguments="r"/>"#).unwrap().arguments, "r");
+        assert_eq!(reply(r#"<input id="t" type="text"/><action content="Senden?" arguments="only"/>"#).unwrap().arguments, "only");
+        // Never a guess, a link, a snooze list or a toast without a box.
+        assert!(reply(r#"<input id="t" type="text"/><action content="Like" arguments="l"/><action content="Mute" arguments="m"/>"#).is_none());
+        assert!(reply(r#"<input id="t" type="text"/><action content="Reply" arguments="https://x" activationType="protocol"/>"#).is_none());
+        assert!(reply(r#"<input id="t" type="selection"/><action content="Reply" arguments="r"/>"#).is_none());
+        assert!(reply(r#"<action content="Reply" arguments="r"/>"#).is_none());
+    }
+
+    #[test]
+    fn the_class_that_hears_about_toasts() {
+        let id = "A1B2C3D4-0000-1111-2222-333344445555";
+        let m = format!(r#"<desktop:Extension Category="windows.toastNotificationActivation"><desktop:ToastNotificationActivation ToastActivatorCLSID="{}" /></desktop:Extension>"#, id.to_lowercase());
+        assert_eq!(activator_in_manifest(&m).as_deref(), Some(id));
+        assert_eq!(activator_in_manifest(&m.replace(&id.to_lowercase(), &format!("{{{id}}}"))).as_deref(), Some(id));
+        assert_eq!(activator_in_manifest(r#"<x ToastActivatorCLSID="nope"/>"#), None);
+        assert_eq!(activator_in_manifest("<Package/>"), None);
+    }
+
+    #[test]
+    fn replies_go_to_the_newest_message() {
+        let msg = |t: &str| Classified { kind: NotifKind::Message, sender: "Ammi".into(), group: None, text: Some(t.into()), code: None, join_url: None };
+        let to = |a: &str| Some(ToastReply { aumid: "x".into(), input: "i".into(), arguments: a.into() });
+        let mut inbox = Inbox::new(5);
+        let tg = identify("Telegram.TelegramDesktop", None);
+        let a = inbox.add(&tg, msg("one"), None, 1, to("1"));
+        assert!(a.reply && a.chat);
+        assert_eq!(banner_for(&a).actions[0].id, "reply");
+        let b = inbox.add(&tg, msg("two"), None, 2, to("2"));
+        assert_eq!((b.id, b.reply_to.unwrap().arguments.as_str()), (a.id, "2"));
+        // A box that isn't there any more isn't offered.
+        assert!(!inbox.add(&tg, msg("three"), None, 3, None).reply);
+        // Neither a box nor a site: nothing to press.
+        let signal = identify("org.whispersystems.signal-desktop", None);
+        assert!(banner_for(&inbox.add(&signal, msg("x"), None, 4, None)).actions.is_empty());
     }
 }

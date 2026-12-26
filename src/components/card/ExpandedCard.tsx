@@ -1,18 +1,19 @@
-// The open card: tabs on top, the card's own content below. Swipe or
-// shift-scroll sideways, use ← → or 1–9, or click a tab to switch: the old
+// The open card. Swipe or shift-scroll sideways, use ← → or 1–9, or click a
+// tab in the bar below to switch: the old
 // card fades out, the island resizes, the new one fades in.
 
 import { AnimatePresence, motion } from "motion/react";
 import { useRef, type WheelEvent } from "react";
 import { blurIn, content, fadeIn, fadeOut } from "@/lib/springs";
 import { stepModule } from "@/overlay/controller";
-import { cardSize, TABS_H } from "@/overlay/layout";
+import { cardSize, PAD } from "@/overlay/layout";
 import { useData } from "@/store/data";
 import { useUi, type ModuleId } from "@/store/ui";
 import type { Box } from "../box";
 import { ActivityCard } from "../modules/ActivityCard";
 import { AskCard } from "../modules/AskCard";
 import { CalendarCard } from "../modules/CalendarCard";
+import { ChatCard } from "../modules/ChatCard";
 import { ClaudeCard } from "../modules/ClaudeCard";
 import { ClipsCard } from "../modules/ClipsCard";
 import { DevicesCard } from "../modules/DevicesCard";
@@ -23,7 +24,7 @@ import { MediaCard } from "../modules/MediaCard";
 import { NotesCard } from "../modules/NotesCard";
 import { ShelfCard } from "../modules/ShelfCard";
 import { SystemCard } from "../modules/SystemCard";
-import { Tabs } from "./Tabs";
+import { TypeCard } from "../modules/TypeCard";
 
 const VIEWS: Record<ModuleId, () => React.ReactElement | null> = {
   home: HomeCard,
@@ -36,6 +37,8 @@ const VIEWS: Record<ModuleId, () => React.ReactElement | null> = {
   shelf: ShelfCard,
   clips: ClipsCard,
   notes: NotesCard,
+  type: TypeCard,
+  discord: ChatCard,
   activity: ActivityCard,
   devices: DevicesCard,
   system: SystemCard,
@@ -63,6 +66,8 @@ export function ExpandedCard({ box }: { box: Box }) {
   const direction = useUi((s) => s.direction);
   const heights = useUi((s) => s.cardHeights);
   const reduce = useData((s) => s.settings?.appearance.reduceMotion ?? false);
+  const win = useUi((s) => s.win);
+  const full = useUi((s) => s.full);
   const View = VIEWS[module];
   const wheel = useRef({ acc: 0, lockedUntil: 0 });
 
@@ -83,14 +88,13 @@ export function ExpandedCard({ box }: { box: Box }) {
 
   return (
     <motion.div className="in card" style={box} {...blurIn(reduce, { delay: 0.03, scale: 0.95, blur: 0 })} onClick={(e) => e.stopPropagation()} onWheel={onWheel}>
-      <Tabs />
       <div className="card__body">
         <AnimatePresence custom={direction} initial={false} mode="wait">
           <motion.div
             key={module}
             className={`card__page page--${module}`}
             // Laid out for this card's size even while the island is still another's.
-            style={{ height: cardSize(module, heights).h - TABS_H - 14 }}
+            style={{ height: cardSize(module, { heights, win, scale: box.zoom, full }).h - PAD * 2 }}
             custom={direction}
             variants={reduce ? fadeOnly : through}
             initial="enter"

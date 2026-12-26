@@ -16,6 +16,7 @@ pub mod approvals;
 pub mod activity;
 pub mod ashley;
 pub mod bluetooth;
+pub mod chats;
 pub mod claude;
 pub mod clipboard;
 pub mod db;

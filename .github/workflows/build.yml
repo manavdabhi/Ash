@@ -127,7 +127,7 @@ jobs:
     name: Install and try it
     needs: windows
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

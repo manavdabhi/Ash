@@ -21,6 +21,8 @@ pub const RESOURCES: &str = "ash://resources";
 pub const CLAUDE: &str = "ash://claude";
 /// Questions from the connected AI desktop apps.
 pub const APPS: &str = "ash://apps";
+/// A chat inside Ash opened, loaded, closed or has news.
+pub const CHAT: &str = "ash://chat";
 pub const ASK: &str = "ash://ask";
 pub const MODEL: &str = "ash://model";
 pub const BLUETOOTH: &str = "ash://bluetooth";

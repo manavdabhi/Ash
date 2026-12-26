@@ -6,13 +6,13 @@ use std::ffi::c_void;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Dwm::{
     DwmSetWindowAttribute, DWMWA_EXCLUDED_FROM_PEEK, DWMWA_TRANSITIONS_FORCEDISABLED,
-    DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWM_WINDOW_CORNER_PREFERENCE,
+    DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND, DWMWCP_ROUND, DWMWA_BORDER_COLOR, DWM_WINDOW_CORNER_PREFERENCE,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::SystemInformation::GetTickCount;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetLastInputInfo, LASTINPUTINFO, VK_LBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, GetCursorPos, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId,
+    CreateWindowExW, DefWindowProcW, GetCursorPos, GetForegroundWindow, GetGUIThreadInfo, GetWindow, GetWindowThreadProcessId, GW_OWNER,
     IsWindow, RegisterClassW, SetForegroundWindow, SetWindowPos, ShowWindow, GUITHREADINFO, GUI_INMOVESIZE,
     HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
 };
@@ -75,6 +75,39 @@ pub fn apply_overlay_attributes(h: HWND) {
             let _ = DwmSetWindowAttribute(h, attr, &yes as *const _ as *const c_void, 4);
         }
     }
+}
+
+/// A window that lies on the open card: small round corners, no fade.
+pub fn apply_card_attributes(h: HWND) {
+    unsafe {
+        let pref: DWM_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND;
+        let _ = DwmSetWindowAttribute(
+            h,
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            &pref as *const _ as *const c_void,
+            std::mem::size_of::<DWM_WINDOW_CORNER_PREFERENCE>() as u32,
+        );
+        // Windows' own thin border would frame it in the accent colour.
+        let none: u32 = 0xFFFF_FFFE; // DWMWA_COLOR_NONE
+        let _ = DwmSetWindowAttribute(h, DWMWA_BORDER_COLOR, &none as *const _ as *const c_void, 4);
+        let yes: i32 = 1;
+        let _ = DwmSetWindowAttribute(h, DWMWA_EXCLUDED_FROM_PEEK, &yes as *const _ as *const c_void, 4);
+    }
+}
+
+/// Does `h` belong to `owner`, directly or through other windows?
+pub fn owner_chain_has(h: isize, owner: isize) -> bool {
+    let mut at = h;
+    for _ in 0..8 {
+        if at == 0 {
+            return false;
+        }
+        if at == owner {
+            return true;
+        }
+        at = unsafe { GetWindow(hwnd(at), GW_OWNER).map(|w| w.0 as isize).unwrap_or(0) };
+    }
+    false
 }
 
 /// Show or hide before returning (main thread only: it owns the windows).

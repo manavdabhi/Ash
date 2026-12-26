@@ -1,17 +1,19 @@
 // The island: one shape whose width, height, corners and place are springs.
 // Content is laid out at its final size and revealed by the shape, so nothing
 // reflows or stretches while it moves. The eyes are a single canvas that flies
-// between the pill, the tab row and the faces inside the cards.
+// between the pill, the bar under a card, the faces inside the cards and the
+// typewriter's carriage.
 
 import { animate, AnimatePresence, motion, useMotionTemplate, useMotionValue, useTransform, type MotionValue, type Transition } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, type PointerEvent as RPointerEvent } from "react";
 import { api } from "@/lib/backend";
+import { typer } from "@/lib/typer";
 import { mixHex, rgba } from "@/lib/format";
 import { useMusic, useStill } from "@/lib/music";
 import * as springs from "@/lib/springs";
-import { isHidden, onPillClick, onPillWheel, onSlideEnd, onSlideMove, onSlideStart } from "@/overlay/controller";
+import { isHidden, isTallReply, onPillClick, onPillWheel, onSlideEnd, onSlideMove, onSlideStart } from "@/overlay/controller";
 import { followY, ZONE_HINT } from "@/overlay/dock";
-import { BUBBLE, BUBBLE_GAP, cardSize, isRichBanner, sizeFor, type Size } from "@/overlay/layout";
+import { BUBBLE, BUBBLE_GAP, cardSize, DOCK, isRichBanner, sizeFor, type Size } from "@/overlay/layout";
 import { isLong, pendingAsk } from "@/overlay/asks";
 import { liveSession, useLive } from "@/overlay/live";
 import { PHASES } from "@/personality/ambient";
@@ -24,11 +26,13 @@ import { BannerContent } from "./BannerContent";
 import { Bubble } from "./Bubble";
 import { CatchContent } from "./CatchContent";
 import { ExpandedCard } from "./card/ExpandedCard";
+import { Dock } from "./card/Tabs";
 import { Eyes } from "./eyes/Eyes";
 import { HoverLine } from "./HoverLine";
 import { Hud } from "./Hud";
 import { LiveLine } from "./LiveLine";
 import { PermitContent } from "./PermitContent";
+import { ReplyContent } from "./ReplyContent";
 import { MusicBorder } from "./MusicBorder";
 import { Particles, PillFx } from "./PillFx";
 
@@ -36,13 +40,13 @@ import { Particles, PillFx } from "./PillFx";
 function faceIn(module: ModuleId, card: { w: number; h: number }, look: string, choosing: boolean): { x: number; y: number; d: number } | null {
   switch (module) {
     case "home":
-      return look === "clock" && !choosing ? { x: 0, y: 130, d: 104 } : null;
+      return look === "clock" && !choosing ? { x: 0, y: 98, d: 104 } : null;
     case "claude":
-      return { x: -card.w / 2 + 52, y: 82, d: 52 };
+      return { x: -card.w / 2 + 52, y: 50, d: 52 };
     case "ask":
-      return { x: 0, y: 84, d: 62 };
+      return { x: 0, y: 52, d: 62 };
     case "focus":
-      return { x: -card.w / 2 + 92, y: 146, d: 96 };
+      return { x: -card.w / 2 + 92, y: 114, d: 96 };
     default:
       return null;
   }
@@ -65,6 +69,8 @@ function eyesAt(mode: Mode, size: Size, k: number, card: { w: number; h: number 
       return { x: left + 39 * k, y: size.h / 2, s: 1.1 * k, face: 0 };
     case "permit":
       return { x: left + 40 * k, y: 34 * k, s: 1.1 * k, face: 0 };
+    case "reply":
+      return { x: left + 40 * k, y: 36 * k, s: 1.1 * k, face: 0 };
     case "hud":
       return { x: left + 34 * k, y: size.h / 2, s: 0.9 * k, face: 0 };
     case "catch":
@@ -72,7 +78,10 @@ function eyesAt(mode: Mode, size: Size, k: number, card: { w: number; h: number 
     case "expanded": {
       const f = faceIn(module, card, look, choosing);
       if (f) return { x: f.x * k, y: f.y * k, s: (f.d / 62) * 1.18 * k, face: f.d * k };
-      return { x: left + 40 * k, y: 24 * k, s: 0.95 * k, face: 0 };
+      // The typewriter's carriage.
+      if (module === "type") return { x: typer.x.get() * k, y: typer.y.get() * k, s: typer.size.get() * k, face: 0 };
+      // The left end of the bar.
+      return { x: (-DOCK.w / 2 + 29) * k, y: size.h + (DOCK.gap + DOCK.h / 2) * k, s: 0.82 * k, face: 0 };
     }
     default:
       return { x: 0, y: size.h / 2, s: k, face: 0 };
@@ -98,6 +107,10 @@ export function Pill() {
   const heights = useUi((s) => s.cardHeights);
   const slide = useUi((s) => s.slide);
   const peek = useUi((s) => s.peek);
+  const full = useUi((s) => s.full);
+  const dim = useUi((s) => s.dim);
+  const win = useUi((s) => s.win);
+  const tallReply = useUi((s) => isTallReply(s.reply));
   const choosing = useUi((s) => s.choosingLook);
   const settings = useData((s) => s.settings);
   const accent = useData((s) => s.media.accent);
@@ -121,8 +134,8 @@ export function Pill() {
   const shape = slide ? (slide.zone === "tucked" ? dock : slide.zone) : dock;
   const notch = shape === "notch";
 
-  const tall = useData((s) => (mode === "permit" && s.apps ? !!pendingAsk() && isLong(pendingAsk()!) : false));
-  const card = cardSize(module, heights);
+  const tall = useData((s) => (mode === "permit" && s.apps ? !!pendingAsk() && isLong(pendingAsk()!) : false)) || (mode === "reply" && tallReply);
+  const card = cardSize(module, { heights, win, scale: k, full });
   const size = sizeFor({ mode, scale: k, dock: shape, live, rich, card, tall });
   const hidden = isHidden(mode, peek, tucked, !!slide);
   const restY = notch ? 0 : (settings?.general.offsetY ?? 8);
@@ -151,6 +164,13 @@ export function Pill() {
   const ey = useSpringTo(eyes.y, fly);
   const es = useSpringTo(eyes.s, fly);
   const face = useSpringTo(eyes.face, fly);
+  const typingNow = mode === "expanded" && module === "type";
+  useEffect(() => {
+    if (!typingNow) return;
+    const go = (mv: MotionValue<number>) => (v: number) => void animate(mv, v * k, reduce ? { duration: 0 } : springs.typing);
+    const off = [typer.x.on("change", go(ex)), typer.y.on("change", go(ey)), typer.size.on("change", go(es))];
+    return () => off.forEach((f) => f());
+  }, [typingNow, k, reduce, ex, ey, es]);
   const faceOpacity = useTransform(face, [0, 26], [0, 1]);
 
   // ── light: time of day, album art, Claude
@@ -168,10 +188,10 @@ export function Pill() {
           : null;
   const lastTint = useRef("#8b5cf6");
   if (tint) lastTint.current = tint;
-  const full = mode === "expanded" && module === "media";
+  const music = mode === "expanded" && module === "media";
   const glowHex = ring ?? tint ?? base;
-  const strength = (mode === "collapsed" ? 0.26 : mode === "hover" ? 0.46 : full ? 0.5 : 0.36) * glow * (notch ? 0.8 : 1);
-  const spread = mode === "collapsed" ? 16 : full ? 52 : 32;
+  const strength = (mode === "collapsed" ? 0.26 : mode === "hover" ? 0.46 : music ? 0.5 : 0.36) * glow * (notch ? 0.8 : 1);
+  const spread = mode === "collapsed" ? 16 : music ? 52 : 32;
 
   // ── the eyes nod, lean and squash with the music
   const still = useStill();
@@ -239,7 +259,7 @@ export function Pill() {
 
   const box: Box = { width: size.w / k, height: size.h / k, marginLeft: -size.w / k / 2, zoom: k };
   return (
-    <div className="stage" style={{ opacity: visible ? 1 : 0 }}>
+    <div className="stage" style={{ opacity: visible && !dim ? 1 : 0, transitionDuration: dim ? "0.06s" : undefined }}>
       <motion.div className="edge-glint" initial={false} animate={{ opacity: hidden ? 0.75 : 0, scaleX: hidden ? 1 : 0.3 }} transition={springs.growW} style={{ background: session ? (ring ?? base) : unread > 0 ? "#c4b5fd" : base }} />
       <motion.div className="isle-pos" style={{ y: ty }}>
         <Particles halfWidth={size.w / 2} centerY={eyes.y} />
@@ -247,6 +267,9 @@ export function Pill() {
           <motion.i className="ear ear--l" style={{ x: useTransform(earX, (v) => -v), scale: earScale }} />
           <motion.i className="ear ear--r" style={{ x: earX, scale: earScale }} />
           <Bubble kind={mode === "collapsed" || mode === "hover" ? second : null} x={useTransform(w, (v) => v / 2 + BUBBLE_GAP * k)} size={BUBBLE * k} height={size.h} notch={notch} />
+          <AnimatePresence>
+            {mode === "expanded" ? <Dock key="dock" h={h} k={k} eyes={!typingNow && !faceIn(module, card, look, choosing)} reduce={reduce} /> : null}
+          </AnimatePresence>
           <motion.div
             ref={isle}
             className={`isle isle--${mode}${notch ? " isle--notch" : ""}${tucked ? " isle--tucked" : ""}`}
@@ -284,7 +307,7 @@ export function Pill() {
               className="isle__tint"
               style={{
                 opacity: tint ? 1 : 0,
-                background: full
+                background: music
                   ? `radial-gradient(90% 130% at 12% 10%, ${rgba(mixHex(lastTint.current, "#ffffff", 0.08), 0.62)}, transparent 70%), linear-gradient(115deg, ${rgba(mixHex(lastTint.current, "#0a0a0f", 0.35), 0.95)}, ${rgba(mixHex(lastTint.current, "#1e1b4b", 0.62), 0.95)})`
                   : `radial-gradient(120% 160% at 14% -10%, ${rgba(lastTint.current, 0.26)}, transparent 64%)`,
               }}
@@ -292,19 +315,13 @@ export function Pill() {
             {mode === "expanded" && !reduce ? <motion.div className="isle__light" style={{ background: light }} /> : null}
             <div className="isle__rim" style={{ ["--ring" as string]: ring ?? "transparent" }} data-ring={ring ? (claude === "working" && !still ? "run" : "on") : undefined} />
 
-            <motion.div className="face" style={{ x: ex, y: ey, width: face, height: face, opacity: faceOpacity }} />
-            <motion.div className="eyes-slot" style={{ x: ex, y: ey, scale: es }}>
-              <div ref={vibe} className={nod ? "eyes-vibe is-vibing" : "eyes-vibe"}>
-                <Eyes />
-              </div>
-            </motion.div>
-
             <AnimatePresence initial={false}>
               {mode === "collapsed" && live && <LiveLine key={`live-${live}`} kind={live} box={box} />}
               {mode === "hover" && <HoverLine key="hover" box={box} />}
               {mode === "hud" && <Hud key="hud" box={box} />}
               {mode === "banner" && <BannerContent key={`banner-${bannerId}`} box={box} />}
               {mode === "permit" && <PermitContent key="permit" box={box} />}
+              {mode === "reply" && <ReplyContent key="reply" box={box} />}
               {mode === "catch" && <CatchContent key="catch" box={box} />}
               {mode === "expanded" && <ExpandedCard key="card" box={box} />}
               {mode === "collapsed" && unread > 0 && live !== "claude" && (
@@ -312,8 +329,15 @@ export function Pill() {
               )}
             </AnimatePresence>
           </motion.div>
+          {/* Above the island, so they can leave it: to the bar and back. */}
+          <motion.div className="face" style={{ x: ex, y: ey, width: face, height: face, opacity: faceOpacity }} />
+          <motion.div className="eyes-slot" style={{ x: ex, y: ey, scale: es }}>
+            <div ref={vibe} className={nod ? "eyes-vibe is-vibing" : "eyes-vibe"}>
+              <Eyes />
+            </div>
+          </motion.div>
           <MusicBorder
-            on={playing && !still && !hidden && !ring && mode !== "permit" && mode !== "catch"}
+            on={playing && !still && !hidden && !ring && !full && mode !== "permit" && mode !== "catch"}
             color={accent ?? "#8b5cf6"}
             w={w}
             h={h}

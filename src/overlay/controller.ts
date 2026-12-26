@@ -5,9 +5,11 @@
 
 import type { Banner } from "@/bindings/Banner";
 import type { AppsState } from "@/bindings/AppsState";
+import type { ChatState } from "@/bindings/ChatState";
 import type { ClaudeState } from "@/bindings/ClaudeState";
 import type { CursorEvent } from "@/bindings/CursorEvent";
 import type { DropEvent } from "@/bindings/DropEvent";
+import type { NotifItem } from "@/bindings/NotifItem";
 import type { Settings } from "@/bindings/Settings";
 import type { VolumeState } from "@/bindings/VolumeState";
 import { api, EV, on } from "@/lib/backend";
@@ -20,7 +22,7 @@ import { MODULES, useUi, type Mode, type ModuleId } from "@/store/ui";
 import { pendingAsk, putAside, type Ask } from "./asks";
 import { breaksFocus, dequeue, enqueue, makeBanner, type Queued } from "./banners";
 import { applyZone, DRAG_START, zoneFor, type DockState } from "./dock";
-import { BUBBLE, BUBBLE_GAP, cardSize, catchRect, edgeRect, hitRect, isRichBanner, sizeFor } from "./layout";
+import { BUBBLE, BUBBLE_GAP, CAN_FILL, cardSize, catchRect, edgeRect, hitRect, isRichBanner, sizeFor, withDock } from "./layout";
 import { DONE_MS, liveKinds, liveSession } from "./live";
 import { isHidden } from "./sight";
 
@@ -86,18 +88,109 @@ export function expand(module?: ModuleId) {
   if (b && ui().mode === "banner" && b.kind === "ashleyConfirm") {
     queue = enqueue(queue, { ...b, durationMs: Math.max(3000, bannerRemaining) }, Date.now());
   }
-  const patch: Parameters<typeof setUi>[0] = { mode: "expanded", banner: null };
+  const patch: Parameters<typeof setUi>[0] = { mode: "expanded", banner: null, reply: null };
   if (module) patch.module = module;
   setUi(patch);
   api.setExpanded(true).catch(() => {});
 }
 
 export function collapse() {
+  if (ui().mode === "reply") return closeReply();
   if (ui().mode !== "expanded") return;
-  setUi({ mode: "collapsed", choosingLook: false });
+  const wasFull = ui().full;
+  setUi({ mode: "collapsed", choosingLook: false, pinned: false, full: false });
   api.setExpanded(false).catch(() => {});
+  if (wasFull) shrinkWindow();
   if (ui().inside) scheduleHover();
   else setUi({ peek: false });
+  schedulePump(BANNER_GAP_MS);
+  syncPermit();
+}
+
+// ───────────── full size ─────────────
+
+const pause = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
+const frames = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+let fullSeq = 0;
+
+function readWindow() {
+  const win = { w: window.innerWidth, h: Math.min(window.innerHeight, window.screen?.availHeight || window.innerHeight) };
+  const cur = ui().win;
+  if (cur.w !== win.w || cur.h !== win.h) setUi({ win });
+}
+
+/** Resize the window underneath, unseen: its content would jump sideways for a frame. */
+async function resizeWindow(on: boolean) {
+  setUi({ dim: true });
+  await pause(75);
+  const resized = new Promise<void>((r) => window.addEventListener("resize", () => r(), { once: true }));
+  await api.setFull(on).catch(() => {});
+  await Promise.race([resized, pause(220)]);
+  readWindow();
+  await frames();
+}
+
+/** Let the card fill the screen, or bring it back. */
+export async function setFull(on: boolean) {
+  const { mode, module, full } = ui();
+  if (on === full || (on && (mode !== "expanded" || !CAN_FILL.has(module)))) return;
+  const seq = ++fullSeq;
+  if (!on) {
+    setUi({ full: false });
+    shrinkWindow();
+    return;
+  }
+  await resizeWindow(true);
+  if (seq !== fullSeq) return;
+  // Closed or switched meanwhile?
+  if (ui().mode === "expanded" && CAN_FILL.has(ui().module)) setUi({ full: true, dim: false });
+  else shrinkWindow(0);
+}
+
+/** Back to the small window, once the island has finished shrinking in it. */
+async function shrinkWindow(after = 460) {
+  const seq = ++fullSeq;
+  await pause(after);
+  if (seq !== fullSeq) return;
+  await resizeWindow(false);
+  if (seq === fullSeq) setUi({ dim: false });
+}
+
+/** Keep the open card while you click elsewhere (a stream while you work). */
+export function setPinned(on: boolean) {
+  setUi({ pinned: on });
+  api.setPinned(on).catch(() => {});
+}
+
+// ───────────── answering messages ─────────────
+
+/** Open one of the chat apps in the Discord section. */
+export function openChat(site: string) {
+  setUi({ chat: site });
+  if (ui().mode === "expanded") showModule("discord");
+  else expand("discord");
+}
+
+/** Answer a message: on the island, or in its chat inside Ash. */
+export function startReply(item: NotifItem) {
+  if (!item.reply) {
+    if (item.chat) openChat(item.app);
+    else api.notificationOpen(item.id).catch(() => {});
+    return;
+  }
+  clear(bannerTimer);
+  bannerTimer = undefined;
+  clear(hoverTimer);
+  clear(leaveTimer);
+  setUi({ mode: "reply", reply: item, banner: null });
+  // Typing needs the keyboard.
+  api.setExpanded(true).catch(() => {});
+}
+
+export function closeReply() {
+  if (ui().mode !== "reply") return;
+  setUi({ mode: ui().inside ? "hover" : "collapsed", reply: null, peek: ui().inside });
+  api.setExpanded(false).catch(() => {});
   schedulePump(BANNER_GAP_MS);
   syncPermit();
 }
@@ -111,18 +204,21 @@ export function showModule(id: ModuleId) {
   const cur = MODULES.indexOf(ui().module);
   const next = MODULES.indexOf(id);
   if (cur === next) return;
+  if (ui().full && !CAN_FILL.has(id)) setFull(false);
   setUi({ module: id, direction: next > cur ? 1 : -1, choosingLook: false });
 }
 
 export function stepModule(delta: 1 | -1) {
   const i = MODULES.indexOf(ui().module);
-  setUi({ module: MODULES[(i + delta + MODULES.length) % MODULES.length], direction: delta, choosingLook: false });
+  const id = MODULES[(i + delta + MODULES.length) % MODULES.length];
+  if (ui().full && !CAN_FILL.has(id)) setFull(false);
+  setUi({ module: id, direction: delta, choosingLook: false });
 }
 
 /** Click on the island opens the card for whatever it was showing. */
 export function onPillClick() {
   const { mode, banner, timerDraft } = ui();
-  if (mode === "expanded" || mode === "catch" || mode === "permit" || mode === "hud") return;
+  if (mode === "expanded" || mode === "catch" || mode === "permit" || mode === "hud" || mode === "reply") return;
   if (timerDraft !== null) {
     commitDraft();
     return;
@@ -169,6 +265,19 @@ function runBannerAction(b: Banner, action: string) {
   }
   if (action === "claude" || action === "devices") {
     expand(action);
+    return;
+  }
+  if (action === "reply") {
+    const id = Number(b.key.split(":")[1]);
+    pauseBanner();
+    api
+      .notificationsList()
+      .then((all) => {
+        const item = all.find((i) => i.id === id);
+        if (item) startReply(item);
+        else finishBanner();
+      })
+      .catch(finishBanner);
     return;
   }
   api.bannerAction(b.key, action).catch(() => {});
@@ -219,7 +328,7 @@ function commitDraft() {
 /** Wheel over the compact pill: choose minutes, or adjust a running session. */
 export function onPillWheel(deltaY: number) {
   const mode = ui().mode;
-  if (mode === "permit") return;
+  if (mode === "permit" || mode === "reply") return;
   // Touchpads send many small deltas; a mouse notch is ~100.
   wheelAcc += deltaY;
   if (Math.abs(wheelAcc) < 40) return;
@@ -293,7 +402,7 @@ let slideFrom: { x: number; y: number; state: DockState } | null = null;
 let slid = false;
 
 export function onSlideStart(x: number, y: number) {
-  if (ui().mode === "expanded" || ui().mode === "catch") return;
+  if (ui().mode === "expanded" || ui().mode === "catch" || ui().mode === "reply") return;
   slideFrom = { x, y, state: dockState() };
   slid = false;
 }
@@ -409,7 +518,7 @@ function syncPermit() {
   const p = pendingAsk();
   const { mode, module } = ui();
   if (p) {
-    if (mode === "permit" || mode === "catch") return;
+    if (mode === "permit" || mode === "catch" || mode === "reply") return;
     // With the card open, the Claude tab shows it.
     if (mode === "expanded") {
       if (module !== "claude") showModule("claude");
@@ -557,10 +666,16 @@ function endBanner() {
 
 function onDrop(e: DropEvent) {
   const mode = ui().mode;
+  // A chat takes its own files; ours would only flicker on the way there.
+  if (mode === "expanded" && ui().module === "discord" && (e.phase === "enter" || e.phase === "leave")) {
+    modeBeforeCatch = "expanded";
+    return;
+  }
   switch (e.phase) {
     case "enter":
       clear(catchTimer);
       if (mode !== "catch") modeBeforeCatch = mode === "expanded" ? "expanded" : "collapsed";
+      if (mode === "reply") api.setExpanded(false).catch(() => {});
       if (mode === "banner") pauseBanner();
       setUi({ mode: "catch", drag: { kinds: e.kinds, caught: 0 } });
       break;
@@ -601,25 +716,36 @@ function onDrop(e: DropEvent) {
   }
 }
 
+// ───────────── chats inside Ash ─────────────
+
+function onChat(c: ChatState) {
+  useData.setState((s) => ({ chats: { ...s.chats, [c.site]: c } }));
+}
+
+/** A longer message needs a second line above the box. */
+export function isTallReply(item: NotifItem | null): boolean {
+  return !!item && (item.lines.length > 1 || (item.lines[0]?.length ?? 0) > 62);
+}
+
 // ───────────── hit area ─────────────
 
 let lastRect = "";
 
 function reportHitRect() {
-  const { mode, peek, slide, banner, module, cardHeights } = ui();
+  const { mode, peek, slide, banner, module, cardHeights, full, win, reply } = ui();
   const data = useData.getState();
   const { dock, tucked } = dockState();
   const scale = data.settings?.appearance.pillScale ?? 1;
   const y = dock === "notch" ? 0 : (data.settings?.general.offsetY ?? 8);
   const hidden = isHidden(mode, peek, tucked, !!slide);
   const live = liveKinds(data);
-  const size = sizeFor({ mode, scale, dock, live: live[0] ?? null, rich: isRichBanner(banner), card: cardSize(module, cardHeights) });
+  const size = sizeFor({ mode, scale, dock, live: live[0] ?? null, rich: isRichBanner(banner), card: cardSize(module, { heights: cardHeights, win, scale, full }), tall: isTallReply(reply) });
   const bubble = live[1] && (mode === "collapsed" || mode === "hover") ? (BUBBLE + BUBBLE_GAP) * scale : 0;
-  const rect = hidden ? edgeRect() : hitRect(size, y, bubble, tucked);
+  const rect = hidden ? edgeRect(win.w) : hitRect(mode === "expanded" ? withDock(size, scale) : size, y, bubble, tucked, win.w);
   const key = JSON.stringify([rect, hidden]);
   if (key === lastRect) return;
   lastRect = key;
-  api.setHitRect(rect, catchRect(y), hidden).catch(() => {});
+  api.setHitRect(rect, catchRect(y, win.w), hidden).catch(() => {});
 }
 
 // ───────────── dozing ─────────────
@@ -674,6 +800,13 @@ export function startOverlay() {
 
   // A reloaded webview starts collapsed; make Rust agree.
   api.setExpanded(false).catch(() => {});
+  api.setFull(false).catch(() => {});
+  readWindow();
+  window.addEventListener("resize", readWindow);
+  api
+    .chats()
+    .then((all) => all.forEach(onChat))
+    .catch(() => {});
   api
     .snapshot()
     .then((s) => {
@@ -699,7 +832,8 @@ export function startOverlay() {
         api.bannerAction(b.key, "unseen").catch(() => {});
       }
       queue = queue.filter((q) => q.banner.kind !== "ashleyConfirm");
-      if (ui().mode !== "expanded" && ui().mode !== "permit") setUi({ mode: "collapsed", banner: null, peek: false });
+      if (ui().mode === "reply") closeReply();
+      else if (ui().mode !== "expanded" && ui().mode !== "permit") setUi({ mode: "collapsed", banner: null, peek: false });
     } else schedulePump(600);
   });
   on(EV.wake, () => {
@@ -717,6 +851,7 @@ export function startOverlay() {
   on<ClaudeState>(EV.claude, onClaude);
   on<AppsState>(EV.apps, onApps);
   on<VolumeState>(EV.volume, onVolume);
+  on<ChatState>(EV.chat, onChat);
   on(EV.phone, (phone) => useData.setState({ phone: phone as never }));
   on(EV.lyrics, (lyrics) => useData.setState({ lyrics: lyrics as never }));
   on(EV.bluetooth, (bluetooth) => useData.setState({ bluetooth: bluetooth as never }));
@@ -735,7 +870,7 @@ export function startOverlay() {
   useUi.subscribe(considerDozing);
   useData.subscribe(considerDozing);
   useUi.subscribe((s, prev) => {
-    if (s.mode !== prev.mode || s.banner !== prev.banner || s.module !== prev.module || s.cardHeights !== prev.cardHeights || s.peek !== prev.peek) {
+    if (s.mode !== prev.mode || s.banner !== prev.banner || s.module !== prev.module || s.cardHeights !== prev.cardHeights || s.full !== prev.full || s.win !== prev.win || s.reply !== prev.reply || s.peek !== prev.peek) {
       reportHitRect();
     }
   });
@@ -754,7 +889,10 @@ export function startOverlay() {
     if (ui().mode !== "expanded") return;
     // Typing in a field mustn't switch cards.
     if ((e.target as HTMLElement | null)?.closest?.("input, textarea")) return;
-    if (e.key === "Escape") collapse();
+    if (e.key === "Escape") {
+      if (ui().full) setFull(false);
+      else collapse();
+    }
     else if (e.key === "ArrowRight") stepModule(1);
     else if (e.key === "ArrowLeft") stepModule(-1);
     else if (ui().module === "ask" && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {

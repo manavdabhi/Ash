@@ -278,7 +278,7 @@ fn handle(ctx: &AppCtx, raw: RawToast, local_appdata: &str) {
     let av = toast.images.first().and_then(|src| avatar(src, &app, local_appdata));
     let now = time::now_ms();
     let stale = now - raw.arrived_at > STALE_MS;
-    let item = ctx.notifications.state.lock().inbox.add(&app, c, av, raw.arrived_at.min(now));
+    let item = ctx.notifications.state.lock().inbox.add(&app, c, av, raw.arrived_at.min(now), toast.reply(&raw.aumid));
     log::debug!("notification #{} from {} ({:?})", raw.id, app.name, item.kind);
     push_unread(ctx);
 
@@ -412,6 +412,27 @@ pub fn copy(ctx: &AppCtx, id: i64) -> Option<String> {
     }
     let text = item.lines.join("\n");
     (!text.is_empty() && services::clipboard::write_text(ctx, &text)).then_some(text)
+}
+
+/// Longest reply a toast's box takes.
+const REPLY_MAX: usize = 2000;
+
+/// Answer a conversation through its app's own notification.
+pub fn reply(ctx: &AppCtx, id: i64, text: &str) -> Result<(), String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Err("Nothing to send".into());
+    }
+    if text.chars().count() > REPLY_MAX {
+        return Err("That's too long for a quick reply".into());
+    }
+    let item = ctx.notifications.state.lock().inbox.get(id).cloned().ok_or("That message is gone")?;
+    let to = item.reply_to.ok_or("This chat can't be answered from its notification")?;
+    win::reply::send(&to, text)?;
+    log::info!("notifications: replied through {}", item.app_name);
+    ctx.notifications.state.lock().inbox.read_one(id);
+    push_unread(ctx);
+    Ok(())
 }
 
 pub fn open(ctx: &AppCtx, id: i64) -> bool {

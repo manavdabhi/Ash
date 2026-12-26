@@ -166,11 +166,14 @@ fn converge(webview: tauri::webview::PlatformWebview) {
 
     if want.glint {
         let g = ctx.overlay.geometry();
-        win::glint::show(g.x + (overlay::WIDTH / 2.0 * g.scale) as i32, g.y, g.scale, *GLINT.lock());
+        win::glint::show(g.x + (g.width / 2.0 * g.scale) as i32, g.y, g.scale, *GLINT.lock());
     } else {
         win::glint::hide();
     }
     if want.window != have.window && hwnd != 0 {
+        if !want.window {
+            crate::services::chats::hide_all(&ctx.app);
+        }
         win::window::show_now(hwnd, want.window);
     }
     if want.awake {

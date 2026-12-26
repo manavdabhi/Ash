@@ -137,6 +137,17 @@ pub fn run() {
             commands::notifications_status,
             commands::banner_action,
             commands::open_notification_settings,
+            commands::notification_reply,
+            commands::set_full,
+            commands::set_pinned,
+            commands::save_text,
+            commands::chat_show,
+            commands::chat_hide,
+            commands::chat_reload,
+            commands::chat_close,
+            commands::chat_outside,
+            commands::chat_forget,
+            commands::chats,
             commands::quit,
         ])
         // Ash never uses raw device events; don't let every key and mouse move wake it.
@@ -236,15 +247,7 @@ pub fn run() {
             let win_ctx = ctx.clone();
             window.on_window_event(move |event| match event {
                 // Clicking anywhere else closes the card.
-                WindowEvent::Focused(false) if win_ctx.overlay.is_expanded() => {
-                    // Right after opening it's Windows shuffling focus, not a click.
-                    if overlay::just_expanded(&win_ctx) {
-                        log::debug!("focus lost while opening; taking it back");
-                        overlay::refocus(win_ctx.clone());
-                        return;
-                    }
-                    events::emit_overlay(&win_ctx.app, events::FOCUS, false);
-                }
+                WindowEvent::Focused(false) => overlay::focus_moved(&win_ctx),
                 WindowEvent::ScaleFactorChanged { .. } => overlay::reposition(&win_ctx),
                 // Fallback: Tauri's own file-drop handler (only fires if Ash's
                 // drop target couldn't be installed).

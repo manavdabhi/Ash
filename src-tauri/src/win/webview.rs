@@ -3,7 +3,7 @@
 
 use tauri::webview::PlatformWebview;
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-    ICoreWebView2Environment8, ICoreWebView2_19, ICoreWebView2_3, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+    ICoreWebView2Environment8, ICoreWebView2_19, ICoreWebView2_3, ICoreWebView2_8, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
     COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
 };
 use webview2_com::TrySuspendCompletedHandler;
@@ -29,6 +29,31 @@ pub fn sleep(w: &PlatformWebview) {
         }));
         if let Err(e) = core.TrySuspend(&done) {
             log::info!("webview: suspend refused: {e}");
+        }
+    }
+}
+
+/// A chat page came on or went off screen: no drawing and less memory while
+/// it's off, but calls and sounds go on.
+pub fn set_seen(w: &PlatformWebview, on: bool) {
+    unsafe {
+        let c = w.controller();
+        let _ = c.SetIsVisible(on);
+        if let Ok(core) = c.CoreWebView2().and_then(|v| v.cast::<ICoreWebView2_19>()) {
+            let level =
+                if on { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW };
+            let _ = core.SetMemoryUsageTargetLevel(level);
+        }
+    }
+}
+
+/// Is the page making sound? Yes if WebView2 can't say.
+pub fn is_audible(w: &PlatformWebview) -> bool {
+    unsafe {
+        let mut on = windows::core::BOOL(1);
+        match w.controller().CoreWebView2().and_then(|v| v.cast::<ICoreWebView2_8>()) {
+            Ok(core) => core.IsDocumentPlayingAudio(&mut on).is_err() || on.as_bool(),
+            Err(_) => true,
         }
     }
 }

@@ -3,9 +3,11 @@
 
 import { create } from "zustand";
 import type { Banner } from "@/bindings/Banner";
+import type { NotifItem } from "@/bindings/NotifItem";
 import type { Zone } from "@/overlay/dock";
+import { WINDOW_H, WINDOW_W } from "@/overlay/layout";
 
-export type Mode = "collapsed" | "hover" | "expanded" | "banner" | "catch" | "hud" | "permit";
+export type Mode = "collapsed" | "hover" | "expanded" | "banner" | "catch" | "hud" | "permit" | "reply";
 export type ModuleId =
   | "home"
   | "claude"
@@ -17,10 +19,12 @@ export type ModuleId =
   | "shelf"
   | "clips"
   | "notes"
+  | "type"
+  | "discord"
   | "activity"
   | "devices"
   | "system";
-export const MODULES: ModuleId[] = ["home", "claude", "media", "ask", "focus", "inbox", "calendar", "shelf", "clips", "notes", "activity", "devices", "system"];
+export const MODULES: ModuleId[] = ["home", "claude", "media", "ask", "focus", "inbox", "calendar", "shelf", "clips", "notes", "type", "discord", "activity", "devices", "system"];
 
 export interface ShownBanner extends Banner {
   id: number;
@@ -50,6 +54,18 @@ export interface UiState {
   timerDraft: number | null;
   /** Cards that size themselves to their content (e.g. the inbox). */
   cardHeights: Partial<Record<ModuleId, number>>;
+  /** The card fills the screen (typewriter, chats). */
+  full: boolean;
+  /** Unseen for a moment, while the window underneath changes size. */
+  dim: boolean;
+  /** Part of the window that's on the screen. */
+  win: { w: number; h: number };
+  /** The open card stays when something else is clicked. */
+  pinned: boolean;
+  /** The chat shown in the Discord section (its app key). */
+  chat: string;
+  /** The message being answered on the island. */
+  reply: NotifItem | null;
   set: (patch: Partial<UiState>) => void;
 }
 
@@ -67,5 +83,11 @@ export const useUi = create<UiState>((set) => ({
   drag: null,
   timerDraft: null,
   cardHeights: {},
+  full: false,
+  dim: false,
+  win: { w: WINDOW_W, h: WINDOW_H },
+  pinned: false,
+  chat: "discord",
+  reply: null,
   set: (patch) => set(patch),
 }));

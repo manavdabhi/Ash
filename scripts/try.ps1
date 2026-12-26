@@ -212,12 +212,12 @@ Check 'in smooth waves' (($edges.Jump | Measure-Object -Maximum).Maximum -le 2)
 Check 'and moves' (@($edges.Deep | Sort-Object -Unique).Count -gt 2)
 
 # The card's own buttons, from the left: previous, 10 s back, pause, 10 s on, next.
-Click $mid 24; Glide $mid 226; Start-Sleep -Seconds 2; Shot 'player'
+Click $mid 24; Glide $mid 194; Start-Sleep -Seconds 2; Shot 'player'
 function Press($name, $x, $want) {
   # Near its start or end the song can't move the full 10 seconds: then once more.
   for ($try = 0; $try -lt 3; $try++) {
     Set-Content $env:FAKE_OUT ''
-    Glide ($mid + $x) 224; Start-Sleep -Milliseconds 400
+    Glide ($mid + $x) 192; Start-Sleep -Milliseconds 400
     $at = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
     [Win.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40
     [Win.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
@@ -236,6 +236,7 @@ Press 'Next' -31 'nexttrack'
 Press 'Previous' -223 'previoustrack'
 Shot 'pressed'
 Glide 900 700; Start-Sleep -Seconds 3
+Click 20 600; Start-Sleep -Seconds 1
 
 # Players come and go: every time the bars must notice.
 $heard = 0
@@ -246,6 +247,63 @@ for ($i = 0; $i -lt 5; $i++) {
   if (Until 10 { (LogSince $from) -match 'media: playing' }) { $heard++ }
 }
 Check "noticed the song each time ($heard of 5)" ($heard -eq 5)
+
+'── the typewriter'
+function Keys($k) { [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -Milliseconds 500 }
+function Closed($from) { Until 8 { (LogSince $from) -match 'island \d+x(4\d|5\d)$' } }
+Stop-Process -Name Claude -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2
+Click $mid 24; Start-Sleep -Seconds 1
+Keys '9'; Keys '{RIGHT}'; Keys '{RIGHT}'; Start-Sleep -Seconds 1
+Keys 'Hello from Windows,{ENTER}'
+Keys 'this is Ash, writing with its own typewriter.'
+Start-Sleep -Milliseconds 700; Shot 'typewriter'
+$from = LogCount
+Keys '{F11}'; Start-Sleep -Seconds 2
+Keys ' Now on the whole screen.'; Shot 'typewriter-full'
+$wide = @((LogSince $from) -match 'island (\d+)x').Count -and ((LogSince $from) -match 'island (9[5-9]\d|1\d{3})x')
+Check 'it fills the screen' ([bool]$wide)
+Keys '{ESC}'; Start-Sleep -Seconds 2; Shot 'typewriter-back'
+$from = LogCount
+Keys '{ESC}'
+Check 'and closes' (Closed $from)
+
+'── Discord inside Ash'
+Start-Sleep -Seconds 1
+$from = LogCount
+Click $mid 24; Start-Sleep -Seconds 1
+Keys '1'; 1..4 | ForEach-Object { Keys '{LEFT}' }
+Check 'Discord opens' (Until 20 { (LogSince $from) -match 'chats: discord opened' })
+Check 'and loads' (Until 45 { (LogSince $from) -match 'chats: discord loaded' })
+Start-Sleep -Seconds 8; Shot 'discord'
+$from = LogCount
+Click ($mid + 452) 35; Start-Sleep -Seconds 4; Shot 'discord-full'
+Click ($mid + 466) 35; Start-Sleep -Seconds 3; Shot 'discord-back'
+$from = LogCount
+Click 6 600
+Check 'a click elsewhere closes it' (Closed $from)
+Start-Sleep -Seconds 1; Shot 'discord-closed'
+"      $((Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum / 1MB -as [int]) MB in WebView2 processes, Discord asleep"
+
+'── answering a message'
+$env:HEARD = Join-Path $env:TEMP 'heard.txt'; Set-Content $env:HEARD ''
+$from = LogCount
+$chatLog = Join-Path $env:TEMP 'fake-chat.log'
+$chat = Start-Process powershell.exe -PassThru -WindowStyle Hidden -RedirectStandardOutput $chatLog -RedirectStandardError "$chatLog.err" -ArgumentList '-MTA', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSScriptRoot\fake-chat.ps1`"", '-Out', "`"$env:HEARD`""
+if (Until 40 { (LogSince $from) -match 'notification #\d+ from WhatsApp' }) {
+  Start-Sleep -Milliseconds 1500; Shot 'message'
+  Click ($mid + 175) 52
+  Start-Sleep -Milliseconds 700
+  Keys 'On my way'; Shot 'reply'
+  Keys '{ENTER}'
+  Check 'the app got the reply' (Until 15 { (Get-Content $env:HEARD -Raw) -match 'args=reply;chat=7 answer=On my way' })
+  Start-Sleep -Milliseconds 400; Shot 'replied'
+  "      it heard: $((Get-Content $env:HEARD -Raw).Trim())"
+} else {
+  Check 'Ash saw the message' $false
+}
+Get-Content $chatLog, "$chatLog.err" -ErrorAction SilentlyContinue | ForEach-Object { "      chat: $_" }
+LogSince 0 | Where-Object { $_ -match 'notifications:|reply|chats:' } | Select-Object -Last 20
+Stop-Process -Id $chat.Id -Force -ErrorAction SilentlyContinue
 
 '── log'
 LogSince 0 | Where-Object { $_ -notmatch 'apps: (looked|\d+ buttons)' } | Select-Object -Last 60

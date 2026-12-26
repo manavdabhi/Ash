@@ -15,6 +15,7 @@
 //   __ashReact("pet" | "love" | "dizzy" | "startled" | "annoyed" | "shy" | "squeeze" | "release"
 //              | "yawn" | "wakeUp" | "boot" | "gulp" | "bloom" | "charge" | "musicStart" | "greet")
 
+import type { ChatState } from "@/bindings/ChatState";
 import type { Banner } from "@/bindings/Banner";
 import type { ClipItem } from "@/bindings/ClipItem";
 import type { MediaState } from "@/bindings/MediaState";
@@ -202,6 +203,8 @@ export function createMockBackend() {
     { id: 4, kind: "countdown", title: "Ali's birthday", dueAt: midnight(40), repeat: "yearly", done: false },
   ];
 
+  const chats: Record<string, ChatState> = {};
+
   const snapshot = (): Snapshot => ({
     settings,
     mood: "calm",
@@ -288,6 +291,7 @@ export function createMockBackend() {
     bluetooth: (what: string) => bluetooth.demo(what),
     ask: (what: string) => claude.askMode(what),
     log: () => claude.log,
+    focus: (on: boolean) => emit("ash://focus", on),
     settings: () => settings,
     timer: (minutes: number) => timerStart(minutes),
   };
@@ -420,6 +424,33 @@ export function createMockBackend() {
           reminders = reminders.filter((r) => r.id !== a.id);
           emit("ash://reminders", null);
           return undefined as T;
+        case "chats":
+          return Object.values(chats) as T;
+        case "chat_show": {
+          const site = a.site as string;
+          claude.log.push(`chat:show:${site}:${JSON.stringify(a.rect)}`);
+          if (!chats[site]) {
+            chats[site] = { site, open: true, loading: true, unread: 0 };
+            emit("ash://chat", chats[site]);
+            window.setTimeout(() => emit("ash://chat", (chats[site] = { site, open: true, loading: false, unread: site === "discord" ? 3 : 0 })), 400);
+          }
+          return undefined as T;
+        }
+        case "chat_close":
+          emit("ash://chat", { site: a.site, open: false, loading: false, unread: 0 });
+          delete chats[a.site as string];
+          return undefined as T;
+        case "chat_hide":
+        case "chat_reload":
+        case "chat_outside":
+        case "chat_forget":
+        case "set_full":
+        case "set_pinned":
+          claude.log.push(`${cmd}:${a.on ?? a.site ?? ""}`);
+          return undefined as T;
+        case "save_text":
+          claude.log.push(`save:${a.name}:${(a.text as string).length}`);
+          return true as T;
         case "app_info":
           return { version: "0.1.0-preview", dataDir: "C:\\Users\\Sam\\AppData\\Roaming\\Ash", ashleyPort: 47653, trackingPaused: false } as T;
         default:
