@@ -21,10 +21,15 @@ export type ModuleId =
   | "notes"
   | "type"
   | "discord"
+  | "apps"
+  | "video"
   | "activity"
   | "devices"
   | "system";
-export const MODULES: ModuleId[] = ["home", "claude", "media", "ask", "focus", "inbox", "calendar", "shelf", "clips", "notes", "type", "discord", "activity", "devices", "system"];
+export const MODULES: ModuleId[] = ["home", "claude", "media", "ask", "focus", "inbox", "calendar", "shelf", "clips", "notes", "type", "discord", "apps", "video", "activity", "devices", "system"];
+
+/** What Music shows: the song, what you saved, or one of the pages. */
+export type MusicView = "now" | "saved" | "youtube" | "ytmusic" | "spotify";
 
 export interface ShownBanner extends Banner {
   id: number;
@@ -66,6 +71,9 @@ export interface UiState {
   pinned: boolean;
   /** The chat shown in the Discord section (its app key). */
   chat: string;
+  music: MusicView;
+  /** The app inside Ash that the Apps section shows (null: choosing one). */
+  hosted: number | null;
   /** The message being answered on the island. */
   reply: NotifItem | null;
   set: (patch: Partial<UiState>) => void;
@@ -91,6 +99,8 @@ export const useUi = create<UiState>((set) => ({
   win: { w: WINDOW_W, h: WINDOW_H },
   pinned: false,
   chat: "discord",
+  music: "now",
+  hosted: null,
   reply: null,
   set: (patch) => set(patch),
 }));

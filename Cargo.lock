@@ -72,7 +72,7 @@ checksum = "d92bec98840b8f03a5ff5413de5293bfcd8bf96467cf5452609f939ec6f5de16"
 
 [[package]]
 name = "ash"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "ash-core",
  "base64 0.22.1",
@@ -99,7 +99,7 @@ dependencies = [
 
 [[package]]
 name = "ash-core"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -118,7 +118,7 @@ dependencies = [
 
 [[package]]
 name = "ash-setup"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "tauri-winres",
  "windows 0.62.2",
@@ -1790,6 +1790,12 @@ dependencies = [
  "http-body",
  "pin-project-lite",
 ]
+
+[[package]]
+name = "http-range"
+version = "0.1.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "094497de5e699d605388519b2b6f00ee17bd079043eb6de017d17e62ebcb701b"
 
 [[package]]
 name = "httparse"
@@ -4016,6 +4022,7 @@ dependencies = [
  "gtk",
  "heck 0.5.0",
  "http",
+ "http-range",
  "image",
  "jni",
  "libc",

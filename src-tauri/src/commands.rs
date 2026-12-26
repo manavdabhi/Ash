@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use ash_core::claude::{ClaudeState, PermissionChoice};
 use ash_core::db::ClearScope;
+use ash_core::library::{HostedApp, InstalledApp, Library, OpenWindow, WallLayout};
 use ash_core::lyrics::{Lyrics, LyricsHit};
 use ash_core::notifications::{NotifApp, NotifItem, NotifStatus};
 use ash_core::types::{
@@ -583,7 +584,7 @@ pub async fn chat_close(site: String) -> Res<()> {
 /// Open the chat in your browser instead.
 #[tauri::command]
 pub async fn chat_outside(site: String) -> Res<()> {
-    services::chats::outside(&site);
+    services::chats::outside(ctx()?, &site);
     Ok(())
 }
 
@@ -596,6 +597,134 @@ pub async fn chat_forget() -> Res<()> {
 #[tauri::command]
 pub async fn chats() -> Res<Vec<ash_core::chats::ChatState>> {
     Ok(services::chats::list())
+}
+
+// ───────────── saved music, videos ─────────────
+
+#[tauri::command]
+pub async fn library() -> Res<Library> {
+    Ok(services::library::get(ctx()?))
+}
+
+/// Keep a YouTube or Spotify link.
+#[tauri::command]
+pub async fn music_add(link: String) -> Res<Library> {
+    services::library::music_add(ctx()?, &link)
+}
+
+/// Keep what's open on a page.
+#[tauri::command]
+pub async fn music_save_open(site: String) -> Res<Library> {
+    services::library::music_save_open(ctx()?, &site)
+}
+
+#[tauri::command]
+pub async fn music_remove(id: String) -> Res<Library> {
+    Ok(services::library::music_remove(ctx()?, &id))
+}
+
+/// Play something saved, or a link. Returns the page it plays on.
+#[tauri::command]
+pub async fn music_play(what: String) -> Res<String> {
+    services::library::music_play(ctx()?, &what)
+}
+
+#[tauri::command]
+pub async fn video_add(link: String) -> Res<Library> {
+    services::library::video_add(ctx()?, &link)
+}
+
+/// Choose video files of this PC. `None`: cancelled.
+#[tauri::command]
+pub async fn video_files(app: AppHandle) -> Res<Option<Library>> {
+    use tauri_plugin_dialog::DialogExt;
+    let picked = app
+        .dialog()
+        .file()
+        .set_title("Videos to watch")
+        .add_filter("Video and sound", &["mp4", "m4v", "webm", "mkv", "mov", "ogv", "mp3", "m4a", "wav", "flac"])
+        .blocking_pick_files();
+    let files: Vec<_> = picked.unwrap_or_default().into_iter().filter_map(|f| f.into_path().ok()).collect();
+    if files.is_empty() {
+        return Ok(None);
+    }
+    services::library::video_files(ctx()?, &files).map(Some)
+}
+
+#[tauri::command]
+pub async fn video_remove(id: String) -> Res<Library> {
+    Ok(services::library::video_remove(ctx()?, &id))
+}
+
+/// Watch this one: large, and the only one heard.
+#[tauri::command]
+pub async fn video_focus(id: String) -> Res<Library> {
+    Ok(services::library::video_focus(ctx()?, &id))
+}
+
+#[tauri::command]
+pub async fn video_hear(id: String, on: bool) -> Res<Library> {
+    Ok(services::library::video_hear(ctx()?, &id, on))
+}
+
+#[tauri::command]
+pub async fn video_layout(layout: WallLayout) -> Res<Library> {
+    Ok(services::library::video_layout(ctx()?, layout))
+}
+
+// ───────────── apps inside Ash ─────────────
+
+#[tauri::command]
+pub async fn apps_installed() -> Res<Vec<InstalledApp>> {
+    Ok(services::hosted::installed())
+}
+
+#[tauri::command]
+pub async fn apps_icons(ids: Vec<String>) -> Res<Vec<Option<String>>> {
+    Ok(ids.iter().take(64).map(|i| services::hosted::icon(i)).collect())
+}
+
+#[tauri::command]
+pub async fn apps_windows() -> Res<Vec<OpenWindow>> {
+    Ok(services::hosted::open_windows())
+}
+
+#[tauri::command]
+pub async fn hosted() -> Res<Vec<HostedApp>> {
+    Ok(services::hosted::list())
+}
+
+#[tauri::command]
+pub async fn hosted_launch(id: String, name: String) -> Res<u32> {
+    services::hosted::launch(ctx()?, &id, &name)
+}
+
+#[tauri::command]
+pub async fn hosted_bring(window: i64) -> Res<u32> {
+    services::hosted::bring(ctx()?, window as isize)
+}
+
+#[tauri::command]
+pub async fn hosted_show(id: u32, rect: Rect, focus: bool) -> Res<()> {
+    services::hosted::show(ctx()?, id, rect, focus)
+}
+
+#[tauri::command]
+pub async fn hosted_hide() -> Res<()> {
+    services::hosted::put_away(ctx()?);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn hosted_release(id: u32) -> Res<()> {
+    services::hosted::release(ctx()?, id);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn hosted_close(id: u32) -> Res<()> {
+    services::hosted::close(ctx()?, id);
+    Ok(())
 }
 
 /// Save a typed sheet as a text file, where the user says. `false`: cancelled.

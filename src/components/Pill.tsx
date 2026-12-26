@@ -104,6 +104,7 @@ export function Pill() {
   const mode = useUi((s) => s.mode);
   const bannerId = useUi((s) => s.banner?.id ?? 0);
   const module = useUi((s) => s.module);
+  const musicView = useUi((s) => s.music);
   const heights = useUi((s) => s.cardHeights);
   const slide = useUi((s) => s.slide);
   const peek = useUi((s) => s.peek);
@@ -135,7 +136,7 @@ export function Pill() {
   const notch = shape === "notch";
 
   const tall = useData((s) => (mode === "permit" && s.apps ? !!pendingAsk() && isLong(pendingAsk()!) : false)) || (mode === "reply" && tallReply);
-  const card = cardSize(module, { heights, win, scale: k, full });
+  const card = cardSize(module, { heights, music: musicView, win, scale: k, full });
   const size = sizeFor({ mode, scale: k, dock: shape, live, rich, card, tall });
   const hidden = isHidden(mode, peek, tucked, !!slide);
   const restY = notch ? 0 : (settings?.general.offsetY ?? 8);

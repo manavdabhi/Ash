@@ -1,0 +1,119 @@
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: #12111a;
+  user-select: none;
+}
+#wall {
+  position: relative;
+  height: 100%;
+}
+section {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0a0a0f;
+  transition:
+    left 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    top 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+section::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.16);
+}
+section.is-main::after {
+  box-shadow: inset 0 0 0 1.5px rgba(167, 139, 250, 0.6);
+}
+section > header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding-left: 9px;
+}
+section > header b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ash-text-2);
+}
+.is-main > header b {
+  color: var(--ash-text);
+}
+header button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ash-text-3);
+  cursor: pointer;
+}
+header button:hover {
+  color: #fff;
+}
+.ear[data-on="true"] {
+  color: var(--ash-glow);
+}
+.box {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #000;
+}
+iframe,
+.file,
+.file video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #000;
+}
+.file p {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0 14%;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ash-text-2);
+  background: #0a0a0f;
+}
+.cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.cover[hidden] {
+  display: none;
+}
+.cover:hover {
+  background: rgba(139, 92, 246, 0.2);
+}
+@media (prefers-reduced-motion: reduce) {
+  section {
+    transition: none;
+  }
+}

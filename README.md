@@ -2,11 +2,11 @@
 
 A quiet, alive island at the top of your Windows screen. Two glowing eyes that blink, follow your cursor, move with your music and keep you posted: songs, messages, timers, your earbuds, and the questions your AI apps ask.
 
-**[Download Ash Setup.exe](https://github.com/zainshaikh4105-sketch/ash/releases/latest)** · Windows 11, 64-bit · about 4 MB · version 1.1.0
+**[Download Ash Setup.exe](https://github.com/zainshaikh4105-sketch/ash/releases/latest)** · Windows 11, 64-bit · about 4 MB · version 1.2.0
 
 ![Ash: the island and its cards (demo data)](design/preview.png)
 
-**In this guide:** [Install](#install) · [First five minutes](#first-five-minutes) · [Move it](#floating-notch-tucked-away) · [Cards](#the-cards) · [Music](#music) · [Typewriter](#typewriter) · [Messages and replies](#messages-from-other-apps) · [Discord](#discord-inside-ash) · [Focus and reminders](#focus-timer-reminders) · [AI apps](#ai-apps-on-the-island) · [Ask](#ask-a-model-on-this-pc) · [Bluetooth](#bluetooth-devices) · [Personality](#personality) · [Privacy](#privacy) · [Troubleshooting](#troubleshooting) · [Update or remove](#update-or-remove-it)
+**In this guide:** [Install](#install) · [First five minutes](#first-five-minutes) · [Move it](#floating-notch-tucked-away) · [Cards](#the-cards) · [Music](#music) · [Typewriter](#typewriter) · [Messages and replies](#messages-from-other-apps) · [Discord](#discord-inside-ash) · [Apps](#apps-inside-ash) · [Video](#several-videos-at-once) · [Focus and reminders](#focus-timer-reminders) · [AI apps](#ai-apps-on-the-island) · [Ask](#ask-a-model-on-this-pc) · [Bluetooth](#bluetooth-devices) · [Personality](#personality) · [Privacy](#privacy) · [Troubleshooting](#troubleshooting) · [Update or remove](#update-or-remove-it)
 
 ---
 
@@ -24,7 +24,7 @@ Ash starts with Windows from then on (Settings → General → *Start with Windo
 | Windows 11, 64-bit | everything. Windows 10 should work, but hasn't been tried; there the setup may download Microsoft's WebView2 first |
 | [Ollama](https://ollama.com/download/windows) and about 2 GB for its model | only the **Ask** card |
 | Claude, ChatGPT, Gemini or Antigravity on this PC | only their questions on the island |
-| A Discord account | only the **Discord** section |
+| A Discord, Google or Spotify account | only those pages. YouTube plays without one |
 
 ## First five minutes
 
@@ -40,7 +40,7 @@ Ash starts with Windows from then on (Settings → General → *Start with Windo
 |---|---|
 | Resting | The eyes, with what's going on beside them: the song, the timer, or what Claude is doing. A second thing gets its own bubble. |
 | Hover | Springs wider, eyes follow the cursor, a live line shows the details. |
-| Click / **F3** | Opens the card: **Home · Claude · Music · Ask · Focus · Inbox · Calendar · Tray · Clips** (keys 1–9), then Notes · Typewriter · Discord · Activity · Devices · System. The bar under the card switches between them: click, or turn the wheel on it. Start typing to ask. Esc or a click outside closes it. |
+| Click / **F3** | Opens the card: **Home · Claude · Music · Ask · Focus · Inbox · Calendar · Tray · Clips** (keys 1–9), then Notes · Typewriter · Discord · Apps · Video · Activity · Devices · System. The bar under the card switches between them: click, or turn the wheel on it. Start typing to ask. Esc or a click outside closes it. |
 | Hold and slide | Moves it: floating, a notch at the edge, or tucked away (below). |
 | Scroll on it | Sets a focus timer (scroll to choose minutes, click or wait to start). |
 | Live Activities | Claude finished, song change, Bluetooth device connected, battery, Wi-Fi, downloads, files copied, break nudge: one at a time. The volume bar shows when the volume changes. |
@@ -81,6 +81,18 @@ Play something in Spotify, YouTube in any browser, VLC or any other player Windo
 - **The edge** takes the colour of the cover. Every beat sends a wave around it: a soft beat barely stirs it, a hard one makes a real wave. It follows what your speakers really play, so in silence it lies still. A song without a cover is purple.
 - **The buttons**, from the left: previous, 10 seconds back, play/pause, 10 seconds on, next. Quick presses add up: three times is 30 seconds. A grey button means the player doesn't offer it.
 - **Lyrics** follow the song by themselves. None, or the wrong ones? Point at them, press the magnifier and pick them yourself; Ash remembers. They come from `.lrc` files in `%APPDATA%\Ash\lyrics`, or from lrclib.net.
+
+### Your playlists and favourites
+
+![Saved playlists in the Music card (demo data)](design/saved.png)
+
+Along the top of the Music card: **Now · Saved · YouTube · YT Music · Spotify**.
+
+- **Sign in once** on the page of YouTube or Spotify, right in the card. Then your own playlists, likes and subscriptions are there, as in a browser. Ash can't see your password.
+- **Save this**, at the top right of a page, keeps the playlist, album or song that's open. Or copy its link and paste it into **Saved** with Ctrl+V.
+- **Saved** shows them as covers. One click opens the page and plays it. *Liked songs*, *Liked videos* and *Liked music* are always there; they need you signed in.
+- The music goes on when the card closes, and the edge and the buttons under **Now** work with it.
+- Spotify plays whole songs with Premium. With a free account, it decides what you may play.
 
 ## Typewriter
 
@@ -131,9 +143,37 @@ The Discord section is the whole of Discord: servers, chats, voice and video cal
 - **Pin**: normally a click elsewhere closes the card. Press the pin and it stays while you work.
 - A call or a stream you listen to goes on when the card closes. Once it has been out of sight and silent for 15 minutes, Ash closes it to free memory; the next time, it loads again.
 - A dot in the bar means something is unread, as long as Discord is loaded. New messages always come as notifications if Discord's desktop app or your browser posts them.
+- The first time takes a while to load. Until it's there, Ash says so; if it can't load, Ash says why and offers *Try again*.
 - Links to other sites open in your browser.
 
-Discord needs a few hundred megabytes of memory while it's open, as in any browser. **Settings → Messages → Sign out everywhere** signs you out of all chats inside Ash and deletes what they stored.
+Discord needs a few hundred megabytes of memory while it's open, as in any browser. **Settings → Messages → Sign out everywhere** signs you out of every page inside Ash, music too, and deletes what they stored.
+
+## Apps inside Ash
+
+![Choosing an app (demo data)](design/apps.png)
+
+The window icon in the bar opens the apps installed on this PC. Pick one and it runs on the card, not on your desktop, and without a button in the taskbar.
+
+- **Tabs**: open as many as you like and switch between them along the top. **+** opens another.
+- **Find**: just type. Enter opens the first one found.
+- **Already open?** *Open on your desktop* lists your windows; a click brings one in.
+- **Full size**: the arrows at the top right. An app that can't get as small as the card makes the card fill the screen by itself.
+- **To the desktop** gives the window back as it was. The **×** on its tab closes the app, and it may ask about unsaved work first.
+- Closing the card hides the apps; they keep running. When Ash quits, every window goes back to the desktop. If Ash is ever ended by force, they come back when it starts again.
+
+It's the real app, with its real window. So a few things can't work: apps running as administrator, and games that take the whole screen. An app that is already running usually opens in its old window: bring that one in from the list.
+
+## Several videos at once
+
+The clapperboard icon in the bar opens the video wall. Up to nine videos play side by side.
+
+- **Add**: copy a link from YouTube, Twitch or Vimeo and press Ctrl+V, or press **From this PC** for your own films.
+- **Switch**: click a video and it becomes the big one, with the sound. The others play on, muted. **1–9** does the same once you've clicked the wall.
+- **Sound**: the speaker on a video lets you hear it as well.
+- **Layout**: one large and the rest beside it, or all the same size.
+- Close the card and they pause; open it and they go on. The list stays until you remove a video.
+
+Some YouTube videos may not be played outside YouTube; those say so. Each video needs about as much power as a browser tab playing it, so nine at once make a laptop warm.
 
 ## Focus timer, reminders
 
@@ -239,11 +279,13 @@ Numbers and how they were measured: [DEVELOPING.md](DEVELOPING.md#light-on-the-p
 | Notes, reminders | what you type | — |
 | Claude Code | nothing (sessions are in memory only) | code, commands, output |
 | AI desktop apps you connect | nothing (the open question is in memory only) | questions, answers, anything else in the window |
+| Saved music and videos | the links, titles and covers you saved, in `library.json` | what you listen to or watch |
+| Apps inside Ash | the names of the last few you opened there; while one is held, where its window was | anything in their windows |
 | Music | nothing | sound (it's turned into bar heights as it plays; the microphone is never used) |
 | Ask | nothing (the conversation is in memory only) | questions, answers |
 | Bluetooth | nothing (names and charge are in memory only) | sound, addresses |
 | Lyrics | lyrics that were found, as `.lrc` or `.txt` files | — |
-| Chats inside Ash | their sign-ins and stored files, in a browser profile of their own (`%LOCALAPPDATA%\dev.zainshaikh.ash\chats`) | what you read or write there: Ash only reads the unread count in the title |
+| Pages inside Ash (chats, YouTube, Spotify) | their sign-ins and stored files, in a browser profile of their own (`%LOCALAPPDATA%\dev.zainshaikh.ash\chats`) | what you read or write there: Ash only reads the unread count in the title |
 | Messages | nothing (the inbox is in memory only); your per-app choices in `settings.json` | message text, senders, codes |
 
 Everything lives in `%APPDATA%\Ash` (`ash.db`, `settings.json`, `clips\`, `shelf\`, `icons\`, `lyrics\`, `logs\`).
@@ -251,7 +293,8 @@ Everything lives in `%APPDATA%\Ash` (`ash.db`, `settings.json`, `clips\`, `shelf
 **What goes online.** Only this:
 - **Lyrics**: with the Music card open, the song's title and artist go to lrclib.net. Turn it off in Settings → System → Music.
 - **Ask with Claude Code**, if you choose it (Settings → Ask), sends your question to Claude through your installed Claude Code. With the local model, the default, questions stay on this PC. *Download it* makes Ollama fetch the model from ollama.com.
-- **Discord and other chats you open inside Ash** talk to their own servers, as in a browser. Nothing is loaded before you open one.
+- **Pages you open inside Ash** (Discord and other chats, YouTube, Spotify, videos) talk to their own servers, as in a browser. Nothing is loaded before you open one.
+- **Saving a playlist or video** asks YouTube, Spotify or Vimeo for its title and picture.
 
 *Send to phone* stays inside your own network. Ash's "online / offline" status comes from Windows' own connectivity check, and WebView2's background networking is switched off.
 
@@ -264,7 +307,9 @@ Everything lives in `%APPDATA%\Ash` (`ash.db`, `settings.json`, `clips\`, `shelf
 - **No media.** Ash sees whatever appears in Windows' own media flyout (volume keys). If that flyout doesn't show the player, Ash can't either.
 - **No messages show up.** Settings → Messages says whether Ash can read Windows' notification centre. The app must be allowed to send notifications in Windows (System → Notifications), and *Show notifications in notification centre* must stay on for it. Apps Ash doesn't know start *Off*: turn them on in Settings → Messages once they've posted something.
 - **Reply says the app didn't take it.** Some apps ignore replies while they're closed or signed out. Open the app once, or press *Open … in Ash*.
-- **Discord inside Ash asks for a check or stays blank.** Press reload at the top right. If it goes on, *Open in your browser* works too.
+- **A page inside Ash doesn't load.** Ash says so on the card: press *Try again*, or reload at the top right. If it goes on, *Open in your browser* works too.
+- **An app doesn't come into Ash.** It may run as administrator, or have opened in a window you already had. Look under *Open on your desktop* in the Apps section.
+- **Google won't let you sign in.** Google sometimes refuses to sign in inside other apps. YouTube still plays, and saved links work without an account.
 - **A desktop app asks, but the island doesn't.** Is it connected in the Claude card? Ash needs a yes button, a no button and readable text. With `ASH_LOG=debug` the log says when a question was noticed.
 - **The bars don't match the music.** They follow the *default* speakers. Wireless headphones play a little late, so the bars wait 180 ms; change `media.wirelessDelay` in `settings.json` if yours differ. If nothing can be heard, they move to a made-up rhythm and the edge stays still.
 - **Claude Code doesn't show up.** Restart the Claude Code session after connecting. If the log says it cannot listen on the port, pick another in Settings → Claude and restart Ash.

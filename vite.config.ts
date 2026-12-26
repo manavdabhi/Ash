@@ -5,7 +5,8 @@ import { resolve } from "node:path";
 const root = import.meta.dirname;
 
 // Tauri expects a fixed dev port and doesn't want Vite clearing the terminal.
-// Two pages: the always-on-top overlay (index.html) and the settings window.
+// Three pages: the always-on-top overlay (index.html), the settings window and
+// the wall of the Video card.
 export default defineConfig({
   plugins: [react()],
   clearScreen: false,
@@ -20,6 +21,7 @@ export default defineConfig({
       input: {
         overlay: resolve(root, "index.html"),
         settings: resolve(root, "settings.html"),
+        video: resolve(root, "video.html"),
       },
     },
   },

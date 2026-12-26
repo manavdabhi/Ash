@@ -7,6 +7,7 @@ pub mod drop;
 pub mod folders;
 pub mod foreground;
 pub mod glint;
+pub mod host;
 pub mod icons;
 pub mod loopback;
 pub mod msgloop;

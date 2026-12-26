@@ -45,7 +45,7 @@ fn fetch(path: &str, query: &[(&str, &str)]) -> Result<Value, String> {
         .timeout_global(Some(Duration::from_secs(12)))
         .https_only(true)
         .user_agent(concat!("Ash/", env!("CARGO_PKG_VERSION")))
-        .tls_config(ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).build())
+        .tls_config(ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).root_certs(ureq::tls::RootCerts::PlatformVerifier).build())
         .build()
         .into();
     let mut req = agent.get(format!("https://lrclib.net/api/{path}"));

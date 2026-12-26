@@ -1,12 +1,12 @@
-//! Chat sites that can open inside Ash: the services' own web apps, signed in
-//! by you, exactly as in a browser. Ash adds nothing to them and reads nothing
+//! Sites that can open inside Ash (chats, YouTube, Spotify): the services' own
+//! web apps, signed in by you, exactly as in a browser. Ash adds nothing to them and reads nothing
 //! from them; it only decides which addresses stay inside.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 pub struct Site {
-    /// Same key as the app's messages have.
+    /// For chats the same key as the app's messages have.
     pub key: &'static str,
     pub url: &'static str,
     /// Domains that may load here (their subdomains too): the app and its sign-in.
@@ -25,7 +25,23 @@ const SITES: &[Site] = &[
     Site { key: "linkedin", url: "https://www.linkedin.com/messaging/", domains: &["linkedin.com"] },
     Site { key: "slack", url: "https://app.slack.com/client", domains: &["slack.com"] },
     Site { key: "teams", url: "https://teams.microsoft.com/v2/", domains: &["teams.microsoft.com", "teams.live.com", "microsoftonline.com", "login.live.com"] },
+    Site { key: "youtube", url: "https://www.youtube.com/", domains: &["youtube.com", "youtu.be", GOOGLE] },
+    Site { key: "ytmusic", url: "https://music.youtube.com/library/playlists", domains: &["youtube.com", GOOGLE] },
+    Site { key: "spotify", url: "https://open.spotify.com/", domains: &["spotify.com", "spotify.link", GOOGLE, "facebook.com", "appleid.apple.com"] },
 ];
+
+/// Google's sign-in, which also passes through your country's own address
+/// (accounts.google.co.in).
+const GOOGLE: &str = "accounts.google.*";
+
+fn is_google_signin(host: &str) -> bool {
+    let Some(end) = host.strip_prefix("accounts.google.") else { return false };
+    let country = |s: &str| s.len() == 2 && s.bytes().all(|b| b.is_ascii_lowercase());
+    match end.split_once('.') {
+        None => end == "com" || country(end),
+        Some((a, b)) => matches!(a, "co" | "com") && country(b),
+    }
+}
 
 pub fn site(key: &str) -> Option<&'static Site> {
     SITES.iter().find(|s| s.key == key)
@@ -46,7 +62,7 @@ fn host(url: &str) -> Option<String> {
 impl Site {
     /// May this address load inside Ash? Others open in your browser.
     pub fn allows(&self, url: &str) -> bool {
-        host(url).is_some_and(|h| self.domains.iter().any(|d| h == *d || h.strip_suffix(d).is_some_and(|r| r.ends_with('.'))))
+        host(url).is_some_and(|h| self.domains.iter().any(|d| (*d == GOOGLE && is_google_signin(&h)) || h == *d || h.strip_suffix(d).is_some_and(|r| r.ends_with('.'))))
     }
 }
 
@@ -72,6 +88,10 @@ pub struct ChatState {
     /// Running, even if not on screen.
     pub open: bool,
     pub loading: bool,
+    /// Something can be seen: until then the page stays covered.
+    pub ready: bool,
+    /// Why it can't be shown, for people.
+    pub error: Option<String>,
     pub unread: u32,
 }
 
@@ -105,8 +125,21 @@ mod tests {
         let known: Vec<String> = crate::notifications::known_apps().into_iter().map(|a| a.key).collect();
         for s in SITES {
             assert!(s.allows(s.url), "{}", s.key);
-            assert!(known.iter().any(|k| k == s.key), "{}", s.key);
+            let plays = matches!(s.key, "youtube" | "ytmusic" | "spotify");
+            assert!(plays || known.iter().any(|k| k == s.key), "{}", s.key);
         }
+    }
+
+    #[test]
+    fn googles_sign_in_stays_inside_and_nothing_like_it() {
+        let y = site("youtube").unwrap();
+        for ok in ["https://accounts.google.com/v3/signin", "https://accounts.google.co.in/accounts/SetSID", "https://accounts.google.de/x", "https://consent.youtube.com/m"] {
+            assert!(y.allows(ok), "{ok}");
+        }
+        for no in ["https://accounts.google.evil.com/", "https://accounts.google.co.evil/", "https://www.google.com/search?q=x", "https://xaccounts.google.com/"] {
+            assert!(!y.allows(no), "{no}");
+        }
+        assert!(!site("discord").unwrap().allows("https://accounts.google.com/"));
     }
 
     #[test]

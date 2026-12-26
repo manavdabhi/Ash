@@ -149,6 +149,7 @@ pub fn create(app: &tauri::AppHandle) -> tauri::Result<WebviewWindow> {
     let window = builder.build()?;
     if let Ok(hwnd) = window.hwnd() {
         win::window::apply_overlay_attributes(hwnd);
+        win::host::keep_beneath(hwnd);
     }
     // Click-through until the cursor enters the pill.
     let _ = window.set_ignore_cursor_events(true);
@@ -232,9 +233,9 @@ pub fn set_expanded(ctx: &AppCtx, expanded: bool) {
         crate::services::activity::refresh(ctx, 20_000);
     } else {
         let fg = win::window::foreground();
-        let was_ours = fg == ours || services::chats::owns(&ctx.app, fg);
+        let was_ours = fg == ours || services::inside(ctx, fg);
         ctx.overlay.set_pinned(false);
-        services::chats::hide_all(&ctx.app);
+        services::hide_inside(ctx);
         if !was_ours {
             return;
         }
@@ -249,20 +250,20 @@ pub fn just_expanded(ctx: &AppCtx) -> bool {
     ash_core::time::now_ms() - ctx.overlay.expanded_at.load(Ordering::Relaxed) < 600
 }
 
-/// The card or a chat on it lost keyboard focus. Clicking anywhere else closes
+/// The card or what lies on it lost keyboard focus. Clicking anywhere else closes
 /// the card, unless it's pinned; going from one to the other doesn't.
 pub fn focus_moved(ctx: &Arc<AppCtx>) {
     if !ctx.overlay.is_expanded() || ctx.overlay.pinned.load(Ordering::Relaxed) {
         return;
     }
     // Right after opening it's Windows shuffling focus, not a click.
-    let chats = services::chats::any_open();
-    if just_expanded(ctx) && !chats {
+    let inside = services::any_inside();
+    if just_expanded(ctx) && !inside {
         log::debug!("focus lost while opening; taking it back");
         refocus(ctx.clone());
         return;
     }
-    if !chats {
+    if !inside {
         events::emit_overlay(&ctx.app, events::FOCUS, false);
         return;
     }
@@ -271,7 +272,7 @@ pub fn focus_moved(ctx: &Arc<AppCtx>) {
     ctx::spawn("focus-moved", move || {
         std::thread::sleep(Duration::from_millis(90));
         let fg = win::window::foreground();
-        let ours = fg == ctx.overlay.hwnd() || services::chats::owns(&ctx.app, fg);
+        let ours = fg == ctx.overlay.hwnd() || services::hosted::starting() || services::inside(&ctx, fg);
         if ours || !ctx.overlay.is_expanded() || ctx.overlay.pinned.load(Ordering::Relaxed) {
             return;
         }

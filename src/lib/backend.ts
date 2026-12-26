@@ -10,6 +10,11 @@ import type { LyricsHit } from "@/bindings/LyricsHit";
 import type { Note } from "@/bindings/Note";
 import type { PermissionChoice } from "@/bindings/PermissionChoice";
 import type { PhoneShare } from "@/bindings/PhoneShare";
+import type { HostedApp } from "@/bindings/HostedApp";
+import type { InstalledApp } from "@/bindings/InstalledApp";
+import type { Library } from "@/bindings/Library";
+import type { OpenWindow } from "@/bindings/OpenWindow";
+import type { WallLayout } from "@/bindings/WallLayout";
 import type { VolumeState } from "@/bindings/VolumeState";
 import type { ClearScope } from "@/bindings/ClearScope";
 import type { AskStatus } from "@/bindings/AskStatus";
@@ -101,6 +106,9 @@ export const EV = {
   claude: "ash://claude",
   apps: "ash://apps",
   chat: "ash://chat",
+  library: "ash://library",
+  hosted: "ash://hosted",
+  seen: "ash://seen",
   ask: "ash://ask",
   model: "ash://model",
   bluetooth: "ash://bluetooth",
@@ -212,5 +220,27 @@ export const api = {
   chatClose: (site: string) => call<void>("chat_close", { site }),
   chatOutside: (site: string) => call<void>("chat_outside", { site }),
   chatForget: () => call<void>("chat_forget"),
+  library: () => call<Library>("library"),
+  musicAdd: (link: string) => call<Library>("music_add", { link }),
+  musicSaveOpen: (site: string) => call<Library>("music_save_open", { site }),
+  musicRemove: (id: string) => call<Library>("music_remove", { id }),
+  /** Play something saved or a link; tells which page it plays on. */
+  musicPlay: (what: string) => call<string>("music_play", { what }),
+  videoAdd: (link: string) => call<Library>("video_add", { link }),
+  videoFiles: () => call<Library | null>("video_files"),
+  videoRemove: (id: string) => call<Library>("video_remove", { id }),
+  videoFocus: (id: string) => call<Library>("video_focus", { id }),
+  videoHear: (id: string, on: boolean) => call<Library>("video_hear", { id, on }),
+  videoLayout: (layout: WallLayout) => call<Library>("video_layout", { layout }),
+  appsInstalled: () => call<InstalledApp[]>("apps_installed"),
+  appsIcons: (ids: string[]) => call<(string | null)[]>("apps_icons", { ids }),
+  appsWindows: () => call<OpenWindow[]>("apps_windows"),
+  hosted: () => call<HostedApp[]>("hosted"),
+  hostedLaunch: (id: string, name: string) => call<number>("hosted_launch", { id, name }),
+  hostedBring: (window: number) => call<number>("hosted_bring", { window }),
+  hostedShow: (id: number, rect: Rect, focus: boolean) => call<void>("hosted_show", { id, rect, focus }),
+  hostedHide: () => call<void>("hosted_hide"),
+  hostedRelease: (id: number) => call<void>("hosted_release", { id }),
+  hostedClose: (id: number) => call<void>("hosted_close", { id }),
   quit: () => call<void>("quit"),
 };

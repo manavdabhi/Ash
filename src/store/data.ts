@@ -12,6 +12,8 @@ import type { TimerState } from "@/bindings/TimerState";
 import type { BtDevice } from "@/bindings/BtDevice";
 import type { AppsState } from "@/bindings/AppsState";
 import type { ChatState } from "@/bindings/ChatState";
+import type { HostedApp } from "@/bindings/HostedApp";
+import type { Library } from "@/bindings/Library";
 import type { ClaudeState } from "@/bindings/ClaudeState";
 import type { Lyrics } from "@/bindings/Lyrics";
 import type { PhoneShare } from "@/bindings/PhoneShare";
@@ -28,7 +30,11 @@ export interface DataState {
   resources: ResourceSample | null;
   claude: ClaudeState;
   apps: AppsState;
-  /** Chats open inside Ash, by app key. */
+  /** Apps running inside Ash. */
+  hosted: HostedApp[];
+  /** Saved music and the video wall. */
+  library: Library;
+  /** Pages open inside Ash (chats, music, videos), by key. */
   chats: Record<string, ChatState>;
   volume: VolumeState;
   bluetooth: BtDevice[];
@@ -67,6 +73,8 @@ export const emptyMedia: MediaState = {
   canSeek: false,
 };
 
+export const emptyLibrary: Library = { music: [], videos: [], layout: "stage", main: "", heard: [], recentApps: [] };
+
 export const emptyActivity: ActivityNow = {
   tracking: true,
   paused: false,
@@ -101,6 +109,8 @@ export const useData = create<DataState>((set) => ({
   resources: null,
   claude: { connected: false, sessions: [] },
   apps: { open: [], questions: [] },
+  hosted: [],
+  library: emptyLibrary,
   chats: {},
   volume: { level: 0, muted: false },
   bluetooth: [],

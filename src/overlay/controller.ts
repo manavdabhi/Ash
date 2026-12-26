@@ -8,6 +8,8 @@ import type { AppsState } from "@/bindings/AppsState";
 import type { ChatState } from "@/bindings/ChatState";
 import type { ClaudeState } from "@/bindings/ClaudeState";
 import type { CursorEvent } from "@/bindings/CursorEvent";
+import type { HostedApp } from "@/bindings/HostedApp";
+import type { Library } from "@/bindings/Library";
 import type { DropEvent } from "@/bindings/DropEvent";
 import type { NotifItem } from "@/bindings/NotifItem";
 import type { Settings } from "@/bindings/Settings";
@@ -18,7 +20,7 @@ import { PHASES } from "@/personality/ambient";
 import { startPersonality } from "@/personality/director";
 import { usePersonality } from "@/personality/store";
 import { useData } from "@/store/data";
-import { MODULES, useUi, type Mode, type ModuleId } from "@/store/ui";
+import { MODULES, useUi, type Mode, type ModuleId, type MusicView } from "@/store/ui";
 import { pendingAsk, putAside, type Ask } from "./asks";
 import { breaksFocus, dequeue, enqueue, makeBanner, type Queued } from "./banners";
 import { applyZone, DRAG_START, zoneFor, type DockState } from "./dock";
@@ -130,10 +132,15 @@ async function resizeWindow(on: boolean) {
   await frames();
 }
 
+/** Can this card fill the screen right now? */
+export function fills(module: ModuleId, music = ui().music) {
+  return CAN_FILL.has(module) && (module !== "media" || (music !== "now" && music !== "saved"));
+}
+
 /** Let the card fill the screen, or bring it back. */
 export async function setFull(on: boolean) {
   const { mode, module, full } = ui();
-  if (on === full || (on && (mode !== "expanded" || !CAN_FILL.has(module)))) return;
+  if (on === full || (on && (mode !== "expanded" || !fills(module)))) return;
   const seq = ++fullSeq;
   if (!on) {
     setUi({ full: false });
@@ -144,7 +151,7 @@ export async function setFull(on: boolean) {
   await resizeWindow(true);
   if (seq !== fullSeq) return;
   // Closed or switched meanwhile?
-  if (ui().mode === "expanded" && CAN_FILL.has(ui().module)) setUi({ full: true, dim: false, moving: false });
+  if (ui().mode === "expanded" && fills(ui().module)) setUi({ full: true, dim: false, moving: false });
   else shrinkWindow(0);
 }
 
@@ -206,14 +213,14 @@ export function showModule(id: ModuleId) {
   const cur = MODULES.indexOf(ui().module);
   const next = MODULES.indexOf(id);
   if (cur === next) return;
-  if (ui().full && !CAN_FILL.has(id)) setFull(false);
+  if (ui().full && !fills(id)) setFull(false);
   setUi({ module: id, direction: next > cur ? 1 : -1, choosingLook: false });
 }
 
 export function stepModule(delta: 1 | -1) {
   const i = MODULES.indexOf(ui().module);
   const id = MODULES[(i + delta + MODULES.length) % MODULES.length];
-  if (ui().full && !CAN_FILL.has(id)) setFull(false);
+  if (ui().full && !fills(id)) setFull(false);
   setUi({ module: id, direction: delta, choosingLook: false });
 }
 
@@ -669,7 +676,7 @@ function endBanner() {
 function onDrop(e: DropEvent) {
   const mode = ui().mode;
   // A chat takes its own files; ours would only flicker on the way there.
-  if (mode === "expanded" && ui().module === "discord" && (e.phase === "enter" || e.phase === "leave")) {
+  if (mode === "expanded" && ["discord", "apps", "video"].includes(ui().module) && (e.phase === "enter" || e.phase === "leave")) {
     modeBeforeCatch = "expanded";
     return;
   }
@@ -718,7 +725,23 @@ function onDrop(e: DropEvent) {
   }
 }
 
-// ───────────── chats inside Ash ─────────────
+// ───────────── pages and apps inside Ash ─────────────
+
+/** Show the song, what you saved, or one of the pages in Music. */
+export function setMusic(view: MusicView) {
+  if (ui().full && ui().module === "media" && !fills("media", view)) setFull(false);
+  setUi({ music: view });
+}
+
+function onHosted(all: HostedApp[]) {
+  const before = new Set(useData.getState().hosted.map((a) => a.id));
+  useData.setState({ hosted: all });
+  const at = ui().hosted;
+  // One that opened by itself (an app's second window) comes forward.
+  const fresh = all.filter((a) => !before.has(a.id)).at(-1);
+  if (fresh && at !== null) setUi({ hosted: fresh.id });
+  else if (at !== null && !all.some((a) => a.id === at)) setUi({ hosted: all.at(-1)?.id ?? null });
+}
 
 function onChat(c: ChatState) {
   useData.setState((s) => ({ chats: { ...s.chats, [c.site]: c } }));
@@ -734,14 +757,14 @@ export function isTallReply(item: NotifItem | null): boolean {
 let lastRect = "";
 
 function reportHitRect() {
-  const { mode, peek, slide, banner, module, cardHeights, full, win, reply } = ui();
+  const { mode, peek, slide, banner, module, cardHeights, music, full, win, reply } = ui();
   const data = useData.getState();
   const { dock, tucked } = dockState();
   const scale = data.settings?.appearance.pillScale ?? 1;
   const y = dock === "notch" ? 0 : (data.settings?.general.offsetY ?? 8);
   const hidden = isHidden(mode, peek, tucked, !!slide);
   const live = liveKinds(data);
-  const size = sizeFor({ mode, scale, dock, live: live[0] ?? null, rich: isRichBanner(banner), card: cardSize(module, { heights: cardHeights, win, scale, full }), tall: isTallReply(reply) });
+  const size = sizeFor({ mode, scale, dock, live: live[0] ?? null, rich: isRichBanner(banner), card: cardSize(module, { heights: cardHeights, music, win, scale, full }), tall: isTallReply(reply) });
   const bubble = live[1] && (mode === "collapsed" || mode === "hover") ? (BUBBLE + BUBBLE_GAP) * scale : 0;
   const rect = hidden ? edgeRect(win.w) : hitRect(mode === "expanded" ? withDock(size, scale) : size, y, bubble, tucked, win.w);
   const key = JSON.stringify([rect, hidden]);
@@ -810,6 +833,14 @@ export function startOverlay() {
     .then((all) => all.forEach(onChat))
     .catch(() => {});
   api
+    .library()
+    .then((library) => library && useData.setState({ library }))
+    .catch(() => {});
+  api
+    .hosted()
+    .then((hosted) => hosted && useData.setState({ hosted }))
+    .catch(() => {});
+  api
     .snapshot()
     .then((s) => {
       data().applySnapshot(s);
@@ -854,6 +885,8 @@ export function startOverlay() {
   on<AppsState>(EV.apps, onApps);
   on<VolumeState>(EV.volume, onVolume);
   on<ChatState>(EV.chat, onChat);
+  on<HostedApp[]>(EV.hosted, onHosted);
+  on<Library>(EV.library, (library) => useData.setState({ library }));
   on(EV.phone, (phone) => useData.setState({ phone: phone as never }));
   on(EV.lyrics, (lyrics) => useData.setState({ lyrics: lyrics as never }));
   on(EV.bluetooth, (bluetooth) => useData.setState({ bluetooth: bluetooth as never }));
@@ -872,7 +905,7 @@ export function startOverlay() {
   useUi.subscribe(considerDozing);
   useData.subscribe(considerDozing);
   useUi.subscribe((s, prev) => {
-    if (s.mode !== prev.mode || s.banner !== prev.banner || s.module !== prev.module || s.cardHeights !== prev.cardHeights || s.full !== prev.full || s.win !== prev.win || s.reply !== prev.reply || s.peek !== prev.peek) {
+    if (s.mode !== prev.mode || s.banner !== prev.banner || s.module !== prev.module || s.cardHeights !== prev.cardHeights || s.music !== prev.music || s.full !== prev.full || s.win !== prev.win || s.reply !== prev.reply || s.peek !== prev.peek) {
       reportHitRect();
     }
   });
@@ -902,7 +935,9 @@ export function startOverlay() {
       e.preventDefault();
       setUi({ askDraft: (ui().askDraft ?? "") + e.key });
     } else if (/^[1-9]$/.test(e.key)) showModule(MODULES[Number(e.key) - 1]);
-    else if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    else if (["discord", "apps", "video"].includes(ui().module) || (ui().module === "media" && fills("media"))) {
+      // Meant for the page or app on the card, not for Ask.
+    } else if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.altKey && !e.metaKey) {
       // Just start typing: it lands in the Ask bar.
       e.preventDefault();
       setUi({ askDraft: e.key });

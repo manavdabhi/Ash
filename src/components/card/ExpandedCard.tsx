@@ -11,6 +11,7 @@ import { useData } from "@/store/data";
 import { useUi, type ModuleId } from "@/store/ui";
 import type { Box } from "../box";
 import { ActivityCard } from "../modules/ActivityCard";
+import { AppsCard } from "../modules/AppsCard";
 import { AskCard } from "../modules/AskCard";
 import { CalendarCard } from "../modules/CalendarCard";
 import { ChatCard } from "../modules/ChatCard";
@@ -25,6 +26,7 @@ import { NotesCard } from "../modules/NotesCard";
 import { ShelfCard } from "../modules/ShelfCard";
 import { SystemCard } from "../modules/SystemCard";
 import { TypeCard } from "../modules/TypeCard";
+import { VideoCard } from "../modules/VideoCard";
 
 const VIEWS: Record<ModuleId, () => React.ReactElement | null> = {
   home: HomeCard,
@@ -39,6 +41,8 @@ const VIEWS: Record<ModuleId, () => React.ReactElement | null> = {
   notes: NotesCard,
   type: TypeCard,
   discord: ChatCard,
+  apps: AppsCard,
+  video: VideoCard,
   activity: ActivityCard,
   devices: DevicesCard,
   system: SystemCard,
@@ -66,6 +70,7 @@ export function ExpandedCard({ box }: { box: Box }) {
   const direction = useUi((s) => s.direction);
   const heights = useUi((s) => s.cardHeights);
   const reduce = useData((s) => s.settings?.appearance.reduceMotion ?? false);
+  const music = useUi((s) => s.music);
   const win = useUi((s) => s.win);
   const full = useUi((s) => s.full);
   const View = VIEWS[module];
@@ -94,7 +99,7 @@ export function ExpandedCard({ box }: { box: Box }) {
             key={module}
             className={`card__page page--${module}`}
             // Laid out for this card's size even while the island is still another's.
-            style={{ height: cardSize(module, { heights, win, scale: box.zoom, full }).h - PAD * 2 }}
+            style={{ height: cardSize(module, { heights, music, win, scale: box.zoom, full }).h - PAD * 2 }}
             custom={direction}
             variants={reduce ? fadeOnly : through}
             initial="enter"

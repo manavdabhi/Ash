@@ -148,6 +148,27 @@ pub fn run() {
             commands::chat_outside,
             commands::chat_forget,
             commands::chats,
+            commands::library,
+            commands::music_add,
+            commands::music_save_open,
+            commands::music_remove,
+            commands::music_play,
+            commands::video_add,
+            commands::video_files,
+            commands::video_remove,
+            commands::video_focus,
+            commands::video_hear,
+            commands::video_layout,
+            commands::apps_installed,
+            commands::apps_icons,
+            commands::apps_windows,
+            commands::hosted,
+            commands::hosted_launch,
+            commands::hosted_bring,
+            commands::hosted_show,
+            commands::hosted_hide,
+            commands::hosted_release,
+            commands::hosted_close,
             commands::quit,
         ])
         // Ash never uses raw device events; don't let every key and mouse move wake it.
@@ -200,6 +221,7 @@ pub fn run() {
             ctx::install(ctx.clone());
             app.manage(ctx.clone());
             overlay::attach(&ctx, &window);
+            services::hosted::start(&ctx);
 
             mood::start(ctx.clone(), mood_rx);
             mood::update_late_night(&ctx);
@@ -273,6 +295,7 @@ pub fn run() {
         if let RunEvent::Exit = event {
             if let Some(c) = ctx::get() {
                 services::ask::stop(c);
+                services::hosted::stop(c);
                 activity::stop(c);
             }
         }
