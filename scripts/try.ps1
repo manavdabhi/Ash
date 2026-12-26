@@ -340,6 +340,7 @@ Check 'Chrome comes in beside it' (Until 25 { (LogSince $from) -match 'apps insi
 Start-Sleep -Seconds 4; Shot 'two-apps'
 "      its window: $([Look]::At(@(Get-Process chrome -ErrorAction SilentlyContinue | ForEach-Object Id), 'Chrome_WidgetWin_1'))"
 Check 'and Notepad waits' ((Pad) -match 'hidden')
+# Chrome doesn't get as small as the card, so Ash gave it the whole screen.
 Click ($mid - 383) 35; Start-Sleep -Seconds 2; Shot 'first-tab'
 Check 'its tab shows it again' ((Pad) -match 'seen tool front')
 Click 6 600; Start-Sleep -Seconds 2
