@@ -935,7 +935,9 @@ export function startOverlay() {
       e.preventDefault();
       setUi({ askDraft: (ui().askDraft ?? "") + e.key });
     } else if (/^[1-9]$/.test(e.key)) showModule(MODULES[Number(e.key) - 1]);
-    else if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    else if (["discord", "apps", "video"].includes(ui().module) || (ui().module === "media" && fills("media"))) {
+      // Meant for the page or app on the card, not for Ask.
+    } else if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.altKey && !e.metaKey) {
       // Just start typing: it lands in the Ask bar.
       e.preventDefault();
       setUi({ askDraft: e.key });

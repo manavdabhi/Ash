@@ -94,7 +94,7 @@ fn fetch(url: &str, most: u64) -> Option<Vec<u8>> {
         .timeout_global(Some(Duration::from_secs(10)))
         .https_only(true)
         .user_agent(concat!("Ash/", env!("CARGO_PKG_VERSION")))
-        .tls_config(ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).build())
+        .tls_config(ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).root_certs(ureq::tls::RootCerts::PlatformVerifier).build())
         .build()
         .into();
     match agent.get(url).call().and_then(|mut r| r.body_mut().with_config().limit(most).read_to_vec()) {
@@ -134,7 +134,7 @@ fn look_up(m: MusicLink) -> SavedMusic {
     SavedMusic {
         title,
         by: text(&d, "author_name"),
-        cover: fetch(picture, 4 << 20).filter(|_| !picture.is_empty()).and_then(|b| imaging::thumbnail_data_url(&imaging::decode(&b)?, 160)),
+        cover: Some(picture).filter(|p| !p.is_empty()).and_then(|p| fetch(p, 4 << 20)).and_then(|b| imaging::thumbnail_data_url(&imaging::decode(&b)?, 160)),
         first: library::video_in_picture(picture).map(String::from),
         kind: m.kind.to_string(),
         id: m.id,

@@ -302,7 +302,7 @@ pub fn show(ctx: &AppCtx, id: u32, rect: Rect, focus: bool) -> Result<(), String
     if !ctx.overlay.is_expanded() {
         return Ok(());
     }
-    SHOWS.fetch_add(1, Ordering::SeqCst);
+    let turn = SHOWS.fetch_add(1, Ordering::SeqCst) + 1;
     let g = ctx.overlay.geometry();
     let px = |v: f64| (v * g.scale).round() as i32;
     let at = [g.x + px(rect.x), g.y + px(rect.y), px(rect.w).max(1), px(rect.h).max(1)];
@@ -332,7 +332,10 @@ pub fn show(ctx: &AppCtx, id: u32, rect: Rect, focus: bool) -> Result<(), String
             }
             std::thread::sleep(Duration::from_millis(10));
         }
-        win::window::set_foreground(h);
+        if SHOWS.load(Ordering::SeqCst) == turn && ctx.overlay.is_expanded() {
+            let got = win::window::hand_over(h);
+            log::debug!("apps inside: laid at {at:?}, seen: {}, keyboard: {got}", host::is_visible(h));
+        }
     }
     // The card closed while this was on its way.
     if !ctx.overlay.is_expanded() {
@@ -345,6 +348,7 @@ pub fn show(ctx: &AppCtx, id: u32, rect: Rect, focus: bool) -> Result<(), String
 /// The card shows something else: it gets the keyboard back first.
 pub fn put_away(ctx: &AppCtx) {
     let shows = SHOWS.load(Ordering::SeqCst);
+    log::debug!("apps inside: put away");
     if ctx.overlay.is_expanded() && owns(win::window::foreground()) {
         overlay::take_focus(ctx);
     }

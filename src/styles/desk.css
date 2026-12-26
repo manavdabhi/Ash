@@ -655,6 +655,8 @@
   gap: 11px;
 }
 .saved__list {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -821,6 +823,8 @@ button.song {
   border-radius: 12px;
 }
 .chooseapp__list {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(167, 139, 250, 0.3) transparent;
   flex: 1;
   min-height: 0;
   overflow-y: auto;

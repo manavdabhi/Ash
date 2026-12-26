@@ -10,7 +10,7 @@ use windows::Win32::Graphics::Dwm::{
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::SystemInformation::GetTickCount;
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetLastInputInfo, LASTINPUTINFO, VK_LBUTTON};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetLastInputInfo, SendInput, INPUT, INPUT_MOUSE, LASTINPUTINFO, VK_LBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, GetCursorPos, GetForegroundWindow, GetGUIThreadInfo, GetWindow, GetWindowThreadProcessId, GW_OWNER,
     IsWindow, RegisterClassW, SetForegroundWindow, SetWindowPos, ShowWindow, GUITHREADINFO, GUI_INMOVESIZE,
@@ -164,6 +164,23 @@ pub fn foreground() -> isize {
 
 pub fn set_foreground(h: isize) -> bool {
     unsafe { IsWindow(Some(hwnd(h))).as_bool() && SetForegroundWindow(hwnd(h)).as_bool() }
+}
+
+/// Give another program's window the keyboard, and see that it got it. Windows
+/// only allows that to whoever had the last input: an empty one makes it Ash.
+pub fn hand_over(h: isize) -> bool {
+    for i in 0..12 {
+        if foreground() == h {
+            return true;
+        }
+        if i > 0 {
+            let nothing = INPUT { r#type: INPUT_MOUSE, ..Default::default() };
+            unsafe { SendInput(&[nothing], std::mem::size_of::<INPUT>() as i32) };
+        }
+        set_foreground(h);
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+    foreground() == h
 }
 
 /// Cursor position in physical screen pixels.

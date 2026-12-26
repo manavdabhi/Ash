@@ -332,7 +332,16 @@ Click ($mid + 452) 35; Start-Sleep -Seconds 4; Shot 'app-full'
 "      full size: $(Pad)"
 Check 'it grows with the card' ((Pad) -match ',(9[89]\d|1\d{3}|2\d{3}),\d+ seen')
 Click ($mid + 466) 35; Start-Sleep -Seconds 3
+# A second one, that draws its own title bar.
 $from = LogCount
+Click ($mid - 257) 35; Start-Sleep -Seconds 2
+Keys 'google chrome'; Start-Sleep -Milliseconds 700; Keys '{ENTER}'
+Check 'Chrome comes in beside it' (Until 25 { (LogSince $from) -match 'apps inside: Google Chrome is in' })
+Start-Sleep -Seconds 4; Shot 'two-apps'
+"      its window: $([Look]::At(@(Get-Process chrome -ErrorAction SilentlyContinue | ForEach-Object Id), 'Chrome_WidgetWin_1'))"
+Check 'and Notepad waits' ((Pad) -match 'hidden')
+Click ($mid - 383) 35; Start-Sleep -Seconds 2; Shot 'first-tab'
+Check 'its tab shows it again' ((Pad) -match 'seen tool front')
 Click 6 600; Start-Sleep -Seconds 2
 Check 'and goes with it' ((Pad) -match 'hidden')
 Click $mid 24; Start-Sleep -Seconds 3; Shot 'app-again'
@@ -345,7 +354,7 @@ Start-Process $exe; Start-Sleep -Seconds 9
 "      after the next start: $(Pad)"
 Check 'until Ash gives it back' ((Pad) -match ' seen$|seen front$')
 Shot 'app-back'
-Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 1
+Get-Process notepad, chrome -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 1
 
 '── saved music'
 $from = LogCount
