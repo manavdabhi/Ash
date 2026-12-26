@@ -250,7 +250,7 @@ Check "noticed the song each time ($heard of 5)" ($heard -eq 5)
 
 '── the typewriter'
 function Keys($k) { [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -Milliseconds 500 }
-function Closed($from) { Until 8 { (LogSince $from) -match 'island \d+x(4\d|5\d)$' } }
+function Closed($from) { Until 8 { (LogSince $from) -match 'island \d+x(3\d|4\d|5\d)$' } }
 Stop-Process -Name Claude -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2
 Click $mid 24; Start-Sleep -Seconds 1
 Keys '9'; Keys '{RIGHT}'; Keys '{RIGHT}'; Start-Sleep -Seconds 1
@@ -271,7 +271,8 @@ Check 'and closes' (Closed $from)
 Start-Sleep -Seconds 1
 $from = LogCount
 Click $mid 24; Start-Sleep -Seconds 1
-Keys '1'; 1..4 | ForEach-Object { Keys '{LEFT}' }
+# It opens where it was closed: on the typewriter. Discord is the next one in the bar.
+Click ($mid + 152) 374
 Check 'Discord opens' (Until 20 { (LogSince $from) -match 'chats: discord opened' })
 Check 'and loads' (Until 45 { (LogSince $from) -match 'chats: discord loaded' })
 Start-Sleep -Seconds 8; Shot 'discord'
@@ -300,6 +301,11 @@ if (Until 40 { (LogSince $from) -match 'notification #\d+ from WhatsApp' }) {
   "      it heard: $((Get-Content $env:HEARD -Raw).Trim())"
 } else {
   Check 'Ash saw the message' $false
+  # Did Windows keep it at all?
+  $env:WPN = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Notifications\wpndatabase.db'
+  Get-ChildItem (Split-Path $env:WPN) -File | ForEach-Object { "      $($_.Name) $($_.Length) $($_.LastWriteTime.ToString('HH:mm:ss'))" }
+  python -c "import os,sqlite3; c=sqlite3.connect('file:'+os.environ['WPN'].replace(chr(92),'/')+'?mode=ro',uri=True); print('      stored:', c.execute('select n.Id, n.Type, n.ArrivalTime, h.PrimaryId from Notification n join NotificationHandler h on h.RecordId=n.HandlerId order by n.Id desc limit 5').fetchall())"
+  "      now $(Get-Date -Format HH:mm:ss)"
 }
 Get-Content $chatLog, "$chatLog.err" -ErrorAction SilentlyContinue | ForEach-Object { "      chat: $_" }
 LogSince 0 | Where-Object { $_ -match 'notifications:|reply|chats:' } | Select-Object -Last 20

@@ -18,7 +18,7 @@ const STILL_FRAMES = 4;
 export function ChatCard() {
   const site = useUi((s) => s.chat);
   const full = useUi((s) => s.full);
-  const dim = useUi((s) => s.dim);
+  const moving = useUi((s) => s.moving);
   const win = useUi((s) => s.win);
   const pinned = useUi((s) => s.pinned);
   const chats = useData((s) => s.chats);
@@ -31,7 +31,7 @@ export function ChatCard() {
   const tabs = ["discord", ...open.map((c) => c.site), site].filter((s, i, all) => all.indexOf(s) === i && CHATS[s]);
 
   useEffect(() => {
-    if (dim) return;
+    if (moving) return;
     let frame = 0;
     let gone = false;
     let still = 0;
@@ -57,7 +57,7 @@ export function ChatCard() {
       cancelAnimationFrame(frame);
       api.chatHide().catch(() => {});
     };
-  }, [site, full, dim, win, scale, again]);
+  }, [site, full, moving, win, scale, again]);
 
   const close = () => {
     api.chatClose(site).catch(() => {});

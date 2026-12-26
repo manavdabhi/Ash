@@ -98,7 +98,7 @@ Open the cards and pick the keyboard icon. Ash hops onto a rail under your line,
 
 Ash shows messages from the chat apps on your PC in its own way: WhatsApp, Discord, Telegram, Teams, Phone Link (your phone's SMS and calls), Instagram, Messenger, Slack, Signal and others, including their web versions in Chrome, Edge, Brave or Firefox. Apps you install later work too.
 
-**How.** Every app's notifications go into Windows' notification centre. Ash watches that store's folder and reads only the new entries, **read-only**, the moment Windows writes them (`%LOCALAPPDATA%\Microsoft\Windows\Notifications\wpndatabase.db`). No hooks into other apps, no screen reading, no network.
+**How.** Every app's notifications go into Windows' notification centre. Once a second Ash asks that store whether anything new was written, and only then reads the new entries, **read-only** (`%LOCALAPPDATA%\Microsoft\Windows\Notifications\wpndatabase.db`). No hooks into other apps, no screen reading, no network.
 
 | Arrives | Ash shows |
 |---|---|

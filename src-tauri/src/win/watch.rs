@@ -1,4 +1,4 @@
-//! Hear about new and changed files in one folder. The thread sleeps inside
+//! Hear about new files in one folder. The thread sleeps inside
 //! Windows until something happens (the usual crate for this wakes up ten
 //! times a second per folder).
 
@@ -13,7 +13,7 @@ use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::Storage::FileSystem::{
     CreateFileW, ReadDirectoryChangesW, FILE_ACTION, FILE_ACTION_REMOVED, FILE_ACTION_RENAMED_OLD_NAME,
     FILE_FLAG_BACKUP_SEMANTICS, FILE_LIST_DIRECTORY, FILE_NOTIFY_CHANGE, FILE_NOTIFY_CHANGE_FILE_NAME,
-    FILE_NOTIFY_CHANGE_LAST_WRITE, FILE_NOTIFY_CHANGE_SIZE, FILE_NOTIFY_INFORMATION, FILE_SHARE_DELETE, FILE_SHARE_READ,
+    FILE_NOTIFY_INFORMATION, FILE_SHARE_DELETE, FILE_SHARE_READ,
     FILE_SHARE_WRITE, OPEN_EXISTING,
 };
 use windows::Win32::System::IO::CancelSynchronousIo;
@@ -26,22 +26,13 @@ pub struct FolderWatch {
     thread: Option<JoinHandle<()>>,
 }
 
-/// Which changes to report.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum What {
-    /// Files that appear or get a new name.
-    Names,
-    /// Those, and files being written to.
-    Writes,
-}
-
 struct Dir(HANDLE);
 // A file handle may be used from any thread.
 unsafe impl Send for Dir {}
 
 /// Call `on` with the file's path. Several quick changes may arrive as one;
 /// `None` means there were too many to list.
-pub fn folder(dir: &Path, what: What, on: impl Fn(Option<PathBuf>) + Send + 'static) -> Result<FolderWatch, String> {
+pub fn folder(dir: &Path, on: impl Fn(Option<PathBuf>) + Send + 'static) -> Result<FolderWatch, String> {
     let handle = unsafe {
         CreateFileW(
             pcwstr(&wide(&dir.to_string_lossy())),
@@ -54,10 +45,8 @@ pub fn folder(dir: &Path, what: What, on: impl Fn(Option<PathBuf>) + Send + 'sta
         )
     }
     .map_err(|e| e.to_string())?;
-    let filter = match what {
-        What::Names => FILE_NOTIFY_CHANGE_FILE_NAME,
-        What::Writes => FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE,
-    };
+    // Files that appear or get a new name.
+    let filter = FILE_NOTIFY_CHANGE_FILE_NAME;
     let stop = Arc::new(AtomicBool::new(false));
     let (dir, stopped, handle) = (dir.to_path_buf(), stop.clone(), Dir(handle));
     let thread = std::thread::Builder::new()

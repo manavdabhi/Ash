@@ -140,20 +140,22 @@ export async function setFull(on: boolean) {
     shrinkWindow();
     return;
   }
+  setUi({ moving: true });
   await resizeWindow(true);
   if (seq !== fullSeq) return;
   // Closed or switched meanwhile?
-  if (ui().mode === "expanded" && CAN_FILL.has(ui().module)) setUi({ full: true, dim: false });
+  if (ui().mode === "expanded" && CAN_FILL.has(ui().module)) setUi({ full: true, dim: false, moving: false });
   else shrinkWindow(0);
 }
 
 /** Back to the small window, once the island has finished shrinking in it. */
 async function shrinkWindow(after = 460) {
   const seq = ++fullSeq;
+  setUi({ moving: true });
   await pause(after);
   if (seq !== fullSeq) return;
   await resizeWindow(false);
-  if (seq === fullSeq) setUi({ dim: false });
+  if (seq === fullSeq) setUi({ dim: false, moving: false });
 }
 
 /** Keep the open card while you click elsewhere (a stream while you work). */

@@ -256,12 +256,13 @@ pub fn focus_moved(ctx: &Arc<AppCtx>) {
         return;
     }
     // Right after opening it's Windows shuffling focus, not a click.
-    if just_expanded(ctx) && !services::chats::any_shown() {
+    let chats = services::chats::any_open();
+    if just_expanded(ctx) && !chats {
         log::debug!("focus lost while opening; taking it back");
         refocus(ctx.clone());
         return;
     }
-    if !services::chats::any_shown() {
+    if !chats {
         events::emit_overlay(&ctx.app, events::FOCUS, false);
         return;
     }
@@ -271,10 +272,28 @@ pub fn focus_moved(ctx: &Arc<AppCtx>) {
         std::thread::sleep(Duration::from_millis(90));
         let fg = win::window::foreground();
         let ours = fg == ctx.overlay.hwnd() || services::chats::owns(&ctx.app, fg);
-        if !ours && ctx.overlay.is_expanded() && !ctx.overlay.pinned.load(Ordering::Relaxed) {
+        if ours || !ctx.overlay.is_expanded() || ctx.overlay.pinned.load(Ordering::Relaxed) {
+            return;
+        }
+        if just_expanded(&ctx) {
+            refocus(ctx);
+        } else {
             events::emit_overlay(&ctx.app, events::FOCUS, false);
         }
     });
+}
+
+/// Give the card the keyboard now. Not for the main thread: it waits (briefly)
+/// until Windows has done it.
+pub fn take_focus(ctx: &AppCtx) {
+    let Some(w) = overlay_window(ctx) else { return };
+    let _ = w.set_focus();
+    for _ in 0..15 {
+        if win::window::foreground() == ctx.overlay.hwnd() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }
 
 /// Take keyboard focus (again) in a moment, if the card is still open.

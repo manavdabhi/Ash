@@ -210,7 +210,17 @@ fn set_shown(app: &AppHandle, site: &str, on: bool) {
     }
 }
 
-/// The card closed or shows something else.
+/// The card shows something else or changes size. It gets the keyboard back
+/// first: hiding the window that has it would hand it to another app, and
+/// that would close the card.
+pub fn put_away(ctx: &AppCtx) {
+    if ctx.overlay.is_expanded() && owns(&ctx.app, win::window::foreground()) {
+        overlay::take_focus(ctx);
+    }
+    hide_all(&ctx.app);
+}
+
+/// The card closed.
 pub fn hide_all(app: &AppHandle) {
     *WANTED.lock() = None;
     let shown: Vec<String> = with(|m| {
@@ -228,8 +238,8 @@ pub fn hide_all(app: &AppHandle) {
     }
 }
 
-pub fn any_shown() -> bool {
-    CHATS.lock().as_ref().is_some_and(|m| m.values().any(|c| c.shown))
+pub fn any_open() -> bool {
+    CHATS.lock().as_ref().is_some_and(|m| !m.is_empty())
 }
 
 /// Is this window a chat, or something a chat opened (a file picker, the

@@ -56,6 +56,8 @@ export interface UiState {
   cardHeights: Partial<Record<ModuleId, number>>;
   /** The card fills the screen (typewriter, chats). */
   full: boolean;
+  /** The window is changing size: nothing may be laid over the card yet. */
+  moving: boolean;
   /** Unseen for a moment, while the window underneath changes size. */
   dim: boolean;
   /** Part of the window that's on the screen. */
@@ -84,6 +86,7 @@ export const useUi = create<UiState>((set) => ({
   timerDraft: null,
   cardHeights: {},
   full: false,
+  moving: false,
   dim: false,
   win: { w: WINDOW_W, h: WINDOW_H },
   pinned: false,

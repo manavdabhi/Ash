@@ -38,6 +38,9 @@ Set-ItemProperty $key CustomActivator '{7C1A0E52-5C0B-4C0E-9B0E-6A5A7E57C4A7}'
 [void][Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom, ContentType = WindowsRuntime]
 $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
 $xml.LoadXml('<toast launch="chat=7"><visual><binding template="ToastGeneric"><text>Sam</text><text>Are you coming tonight?</text></binding></visual><actions><input id="answer" type="text" placeHolderContent="Reply"/><action content="Send" arguments="reply;chat=7" hint-inputId="answer"/></actions></toast>')
-[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id).Show((New-Object Windows.UI.Notifications.ToastNotification $xml))
-'shown'
+$tell = [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($id)
+$tell.Show((New-Object Windows.UI.Notifications.ToastNotification $xml))
+"shown, Windows says: $($tell.Setting)"
+Start-Sleep -Seconds 2
+"in the notification centre: $([Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory($id).Count)"
 Start-Sleep -Seconds 90

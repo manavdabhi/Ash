@@ -565,7 +565,7 @@ pub async fn chat_show(site: String, rect: Rect, zoom: f64, focus: bool) -> Res<
 
 #[tauri::command]
 pub async fn chat_hide() -> Res<()> {
-    services::chats::hide_all(&ctx()?.app);
+    services::chats::put_away(ctx()?);
     Ok(())
 }
 
