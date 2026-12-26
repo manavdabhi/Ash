@@ -10,6 +10,7 @@
 //   __ash.drop("enter" | "drop" | "leave")
 //   __ash.media(true | false)        // play / stop the demo track
 //   __ash.sound("on" | "off")        // what the speakers play: a beat, or nothing to hear
+//   __ash.pages("ok" | "broken")     // how Discord, YouTube… load inside Ash
 //   __ash.message("whatsapp" | "discord" | "group" | "long" | "private" | "code" | "meeting"
 //                 | "call" | "missed" | "away" | "confirm" | "sent")   // messages from other apps
 //   __ashReact("pet" | "love" | "dizzy" | "startled" | "annoyed" | "shy" | "squeeze" | "release"
@@ -29,6 +30,7 @@ import type { TimerState } from "@/bindings/TimerState";
 import { makeBanner } from "@/overlay/banners";
 import { createMockBluetooth } from "./mockBluetooth";
 import { createMockClaude } from "./mockClaude";
+import { createMockRooms } from "./mockRooms";
 import { createMockMessages } from "./mockMessages";
 
 type Listener = (payload: unknown) => void;
@@ -204,6 +206,8 @@ export function createMockBackend() {
   ];
 
   const chats: Record<string, ChatState> = {};
+  let pages = "ok";
+  const rooms = createMockRooms(emit, (l) => claude.log.push(l));
 
   const snapshot = (): Snapshot => ({
     settings,
@@ -289,6 +293,9 @@ export function createMockBackend() {
     claudeDone: () => claude.done(),
     volume: (level: number) => claude.volume(level),
     bluetooth: (what: string) => bluetooth.demo(what),
+    /** "ok" | "broken": how web pages inside Ash load. */
+    pages: (how: string) => void (pages = how),
+    rooms,
     ask: (what: string) => claude.askMode(what),
     log: () => claude.log,
     focus: (on: boolean) => emit("ash://focus", on),
@@ -303,6 +310,11 @@ export function createMockBackend() {
       if (m.handled) return m.value as T;
       const c = claude.call(cmd, a);
       if (c.handled) return c.value as T;
+      const r = rooms.call(cmd, a);
+      if (r.handled) {
+        if (r.error) throw r.error;
+        return r.value as T;
+      }
       const b = bluetooth.call(cmd, a);
       if (b.handled) return b.value as T;
       switch (cmd) {
@@ -430,14 +442,14 @@ export function createMockBackend() {
           const site = a.site as string;
           claude.log.push(`chat:show:${site}:${JSON.stringify(a.rect)}`);
           if (!chats[site]) {
-            chats[site] = { site, open: true, loading: true, unread: 0 };
+            chats[site] = { site, open: true, loading: true, ready: false, error: null, unread: 0 };
             emit("ash://chat", chats[site]);
-            window.setTimeout(() => emit("ash://chat", (chats[site] = { site, open: true, loading: false, unread: site === "discord" ? 3 : 0 })), 400);
+            window.setTimeout(() => emit("ash://chat", (chats[site] = { site, open: true, loading: false, ready: pages === "ok", error: pages === "ok" ? null : "It didn't load. Are you online?", unread: site === "discord" ? 3 : 0 })), 400);
           }
           return undefined as T;
         }
         case "chat_close":
-          emit("ash://chat", { site: a.site, open: false, loading: false, unread: 0 });
+          emit("ash://chat", { site: a.site, open: false, loading: false, ready: false, error: null, unread: 0 });
           delete chats[a.site as string];
           return undefined as T;
         case "chat_hide":

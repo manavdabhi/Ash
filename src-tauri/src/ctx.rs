@@ -28,6 +28,10 @@ pub struct Paths {
     pub clips: PathBuf,
     /// Copies of images/text dropped on the shelf.
     pub shelf: PathBuf,
+    /// Saved music, the video wall and the apps last used inside Ash.
+    pub library: PathBuf,
+    /// Windows of other apps that are inside Ash right now (see `hosted.rs`).
+    pub hosted: PathBuf,
     /// Cached app icons (PNG).
     pub icons: PathBuf,
 }
@@ -45,6 +49,8 @@ impl Paths {
             clips: root.join("clips"),
             shelf: root.join("shelf"),
             icons: root.join("icons"),
+            library: root.join("library.json"),
+            hosted: root.join("hosted.json"),
             root,
         };
         for dir in [&p.root, &p.logs, &p.clips, &p.shelf, &p.icons] {

@@ -4,7 +4,7 @@ use std::ffi::c_void;
 
 use windows::Win32::Graphics::Gdi::{
     DeleteObject, GetDC, GetDIBits, GetObjectW, ReleaseDC, BITMAP, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
-    DIB_RGB_COLORS, HGDIOBJ,
+    DIB_RGB_COLORS, HBITMAP, HGDIOBJ,
 };
 use windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES;
 use windows::Win32::UI::Controls::{IImageList, ILD_TRANSPARENT};
@@ -105,6 +105,29 @@ fn hicon_to_png(icon: HICON) -> Option<Vec<u8>> {
     }
 }
 
+/// A bitmap from the shell (its colours are already multiplied by alpha) → PNG.
+pub fn bitmap_png(bitmap: HBITMAP) -> Option<Vec<u8>> {
+    unsafe {
+        let mut bm = BITMAP::default();
+        let size = std::mem::size_of::<BITMAP>() as i32;
+        if GetObjectW(HGDIOBJ(bitmap.0), size, Some(&mut bm as *mut _ as *mut c_void)) == 0 {
+            return None;
+        }
+        let mut px = read_bits(HGDIOBJ(bitmap.0), bm.bmWidth, bm.bmHeight)?;
+        for p in px.chunks_exact_mut(4) {
+            p.swap(0, 2);
+            let a = p[3] as u32;
+            if a > 0 && a < 255 {
+                for c in &mut p[..3] {
+                    *c = (*c as u32 * 255 / a).min(255) as u8;
+                }
+            }
+        }
+        let img = ash_core::imaging::rgba_image(bm.bmWidth as u32, bm.bmHeight as u32, px)?;
+        ash_core::imaging::encode_png(&img)
+    }
+}
+
 /// Read a bitmap as 32-bit BGRA, top-down.
 unsafe fn read_bits(bitmap: HGDIOBJ, w: i32, h: i32) -> Option<Vec<u8>> {
     unsafe {
@@ -124,7 +147,7 @@ unsafe fn read_bits(bitmap: HGDIOBJ, w: i32, h: i32) -> Option<Vec<u8>> {
         let mut buf = vec![0u8; (w * h * 4) as usize];
         let lines = GetDIBits(
             dc,
-            windows::Win32::Graphics::Gdi::HBITMAP(bitmap.0),
+            HBITMAP(bitmap.0),
             0,
             h as u32,
             Some(buf.as_mut_ptr() as *mut c_void),

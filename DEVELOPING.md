@@ -32,9 +32,9 @@ The first build compiles the Rust side and takes a few minutes; after that it's 
 ```powershell
 cd C:\Ash
 npm run tauri build
-# → target\release\bundle\nsis\Ash_1.1.0_x64-setup.exe   (per-user install, no admin)
-# → target\release\bundle\msi\Ash_1.1.0_x64_en-US.msi
-$env:ASH_INSTALLER = (Resolve-Path target\release\bundle\nsis\Ash_1.1.0_x64-setup.exe)
+# → target\release\bundle\nsis\Ash_1.2.0_x64-setup.exe   (per-user install, no admin)
+# → target\release\bundle\msi\Ash_1.2.0_x64_en-US.msi
+$env:ASH_INSTALLER = (Resolve-Path target\release\bundle\nsis\Ash_1.2.0_x64-setup.exe)
 cargo build --release -p ash-setup
 # → target\release\ash-setup.exe   (one double-click: installs the one above and starts Ash)
 ```

@@ -12,6 +12,8 @@ pub mod bluetooth;
 pub mod chats;
 pub mod claude;
 pub mod clipboard;
+pub mod hosted;
+pub mod library;
 pub mod lyrics;
 pub mod media;
 pub mod mood;
@@ -55,11 +57,28 @@ pub fn banner(ctx: &AppCtx, banner: Banner) {
 }
 
 /// The foreground window changed.
-pub fn on_foreground_changed(_hwnd: isize) {
+pub fn on_foreground_changed(hwnd: isize) {
     let Some(ctx) = ctx::get() else { return };
+    hosted::on_foreground(ctx, hwnd);
     activity::on_foreground(ctx);
     check_fullscreen(ctx);
     overlay::raise(ctx);
+}
+
+/// Is this window a page or an app inside Ash, or something one of them opened?
+pub fn inside(ctx: &AppCtx, hwnd: isize) -> bool {
+    chats::owns(&ctx.app, hwnd) || hosted::owns(hwnd)
+}
+
+/// Is any page or app inside Ash, on the card or not?
+pub fn any_inside() -> bool {
+    chats::any_open() || hosted::any()
+}
+
+/// The card closed, or Ash hides.
+pub fn hide_inside(ctx: &AppCtx) {
+    chats::hide_all(&ctx.app);
+    hosted::hide_all(ctx);
 }
 
 /// Every few seconds, on the Win32 event thread. Keep it cheap. Returns how

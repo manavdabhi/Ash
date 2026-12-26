@@ -64,7 +64,7 @@ pub fn is_shell(fg: &FgWindow) -> bool {
         || fg.exe.eq_ignore_ascii_case("SearchHost.exe")
 }
 
-fn class_name(h: HWND) -> String {
+pub fn class_name(h: HWND) -> String {
     let mut buf = [0u16; 128];
     let n = unsafe { GetClassNameW(h, &mut buf) };
     from_wide(&buf[..n.max(0) as usize])
@@ -76,7 +76,7 @@ pub fn window_title(h: isize) -> String {
     from_wide(&buf[..n.max(0) as usize])
 }
 
-fn pid_of(h: HWND) -> u32 {
+pub fn pid_of(h: HWND) -> u32 {
     let mut pid = 0u32;
     unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
     pid
@@ -120,6 +120,23 @@ fn uwp_child_pid(h: HWND, host_pid: u32) -> Option<u32> {
         let _ = EnumChildWindows(Some(h), Some(cb), LPARAM(&mut s as *mut Search as isize));
     }
     (s.found != 0).then_some(s.found)
+}
+
+/// The program behind a window: its process id and path.
+pub fn program(h: isize) -> Option<(u32, String)> {
+    let h = HWND(h as *mut c_void);
+    let pid = pid_of(h);
+    let path = process_path(pid)?;
+    if file_name(&path).eq_ignore_ascii_case("ApplicationFrameHost.exe") {
+        if let Some((p, child)) = uwp_child_pid(h, pid).and_then(|c| Some((c, process_path(c)?))) {
+            return Some((p, child));
+        }
+    }
+    Some((pid, path))
+}
+
+pub fn is_shell_class(class: &str) -> bool {
+    SHELL_CLASSES.contains(&class)
 }
 
 /// Handle and title only: enough to notice a change, and much cheaper.

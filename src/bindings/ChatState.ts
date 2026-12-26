@@ -7,4 +7,12 @@ export type ChatState = { site: string,
 /**
  * Running, even if not on screen.
  */
-open: boolean, loading: boolean, unread: number, };
+open: boolean, loading: boolean, 
+/**
+ * Something can be seen: until then the page stays covered.
+ */
+ready: boolean, 
+/**
+ * Why it can't be shown, for people.
+ */
+error: string | null, unread: number, };

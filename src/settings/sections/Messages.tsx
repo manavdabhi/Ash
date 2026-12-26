@@ -110,16 +110,16 @@ export function Messages() {
       </Section>
 
       <Section
-        title="Chats inside Ash"
-        hint="Discord, and any chat you open with Reply, runs inside Ash as its own web app. You sign in there once; the sign-in stays on this PC, apart from your browser. A chat that's been out of sight and silent for 15 minutes is closed to free memory."
+        title="Chats and music inside Ash"
+        hint="Discord, YouTube, Spotify and any chat you open with Reply run inside Ash as their own web pages. You sign in there once; the sign-in stays on this PC, apart from your browser. A page that's been out of sight and silent for 15 minutes is closed to free memory."
       >
-        <Row label="Sign out everywhere" hint="Closes the chats and deletes their sign-ins and stored files from this PC.">
+        <Row label="Sign out everywhere" hint="Closes the pages and deletes their sign-ins and stored files from this PC.">
           <ConfirmButton
             label="Sign out"
             onConfirm={() =>
               api
                 .chatForget()
-                .then(() => toast("Signed out of all chats"))
+                .then(() => toast("Signed out everywhere"))
                 .catch((e) => toast(String(e)))
             }
           />

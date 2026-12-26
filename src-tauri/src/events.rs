@@ -21,8 +21,14 @@ pub const RESOURCES: &str = "ash://resources";
 pub const CLAUDE: &str = "ash://claude";
 /// Questions from the connected AI desktop apps.
 pub const APPS: &str = "ash://apps";
-/// A chat inside Ash opened, loaded, closed or has news.
+/// A page inside Ash opened, loaded, closed or has news.
 pub const CHAT: &str = "ash://chat";
+/// Saved music and the video wall.
+pub const LIBRARY: &str = "ash://library";
+/// To the video wall: it came on or went off the screen.
+pub const SEEN: &str = "ash://seen";
+/// The apps running inside Ash.
+pub const HOSTED: &str = "ash://hosted";
 pub const ASK: &str = "ash://ask";
 pub const MODEL: &str = "ash://model";
 pub const BLUETOOTH: &str = "ash://bluetooth";

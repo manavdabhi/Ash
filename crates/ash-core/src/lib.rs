@@ -22,6 +22,7 @@ pub mod clipboard;
 pub mod db;
 pub mod focus;
 pub mod imaging;
+pub mod library;
 pub mod lyrics;
 pub mod mood;
 pub mod notifications;

@@ -212,12 +212,12 @@ Check 'in smooth waves' (($edges.Jump | Measure-Object -Maximum).Maximum -le 2)
 Check 'and moves' (@($edges.Deep | Sort-Object -Unique).Count -gt 2)
 
 # The card's own buttons, from the left: previous, 10 s back, pause, 10 s on, next.
-Click $mid 24; Glide $mid 194; Start-Sleep -Seconds 2; Shot 'player'
+Click $mid 24; Glide $mid 228; Start-Sleep -Seconds 2; Shot 'player'
 function Press($name, $x, $want) {
   # Near its start or end the song can't move the full 10 seconds: then once more.
   for ($try = 0; $try -lt 3; $try++) {
     Set-Content $env:FAKE_OUT ''
-    Glide ($mid + $x) 192; Start-Sleep -Milliseconds 400
+    Glide ($mid + $x) 228; Start-Sleep -Milliseconds 400
     $at = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
     [Win.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40
     [Win.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
@@ -272,10 +272,11 @@ Start-Sleep -Seconds 1
 $from = LogCount
 Click $mid 24; Start-Sleep -Seconds 1
 # It opens where it was closed: on the typewriter. Discord is the next one in the bar.
-Click ($mid + 152) 374
+Click ($mid + 120) 374
 Check 'Discord opens' (Until 20 { (LogSince $from) -match 'chats: discord opened' })
-Check 'and loads' (Until 45 { (LogSince $from) -match 'chats: discord loaded' })
-Start-Sleep -Seconds 8; Shot 'discord'
+Start-Sleep -Milliseconds 900; Shot 'discord-opening'
+Check 'and is seen once it has drawn' (Until 60 { (LogSince $from) -match 'chats: discord drawn' })
+Start-Sleep -Seconds 2; Shot 'discord'
 $from = LogCount
 Click ($mid + 452) 35; Start-Sleep -Seconds 4; Shot 'discord-full'
 Click ($mid + 466) 35; Start-Sleep -Seconds 3; Shot 'discord-back'
@@ -284,6 +285,97 @@ Click 6 600
 Check 'a click elsewhere closes it' (Closed $from)
 Start-Sleep -Seconds 1; Shot 'discord-closed'
 "      $((Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum / 1MB -as [int]) MB in WebView2 processes, Discord asleep"
+
+'── an app inside Ash'
+Add-Type -TypeDefinition @'
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class Look {
+  delegate bool Each(IntPtr h, IntPtr l);
+  [StructLayout(LayoutKind.Sequential)] struct R { public int L, T, Rt, B; }
+  [DllImport("user32.dll")] static extern bool EnumWindows(Each e, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r);
+  [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  // The app's main window: "x,y,w,h seen|hidden [tool] [front]".
+  public static string At(int[] pids, string cls) {
+    var found = "";
+    EnumWindows((h, l) => {
+      uint p; GetWindowThreadProcessId(h, out p);
+      var c = new StringBuilder(99); GetClassName(h, c, 99);
+      if (Array.IndexOf(pids, (int)p) < 0 || c.ToString() != cls) return true;
+      R r; GetWindowRect(h, out r);
+      found = r.L + "," + r.T + "," + (r.Rt - r.L) + "," + (r.B - r.T) + (IsWindowVisible(h) ? " seen" : " hidden") + ((GetWindowLong(h, -20) & 0x80) != 0 ? " tool" : "") + (GetForegroundWindow() == h ? " front" : "");
+      return false;
+    }, IntPtr.Zero);
+    return found;
+  }
+}
+'@
+function Pad { [Look]::At(@(Get-Process notepad -ErrorAction SilentlyContinue | ForEach-Object Id), 'Notepad') }
+Start-Sleep -Seconds 1
+$from = LogCount
+Click $mid 24; Start-Sleep -Seconds 1
+Click ($mid + 160) 610; Start-Sleep -Seconds 3; Shot 'apps'
+Keys 'notepad'; Start-Sleep -Seconds 1; Shot 'apps-find'
+Keys '{ENTER}'
+Check 'Notepad comes in' (Until 25 { (LogSince $from) -match 'apps inside: Notepad is in' })
+Start-Sleep -Seconds 2
+Keys 'Written inside Ash.'; Shot 'app-inside'
+"      its window: $(Pad)"
+$x, $y, $w, $h = [int[]](((Pad) -split ' ')[0] -split ',' | Where-Object { $_ })
+Check 'it lies on the card' ([math]::Abs($x - ($mid - 470)) -le 3 -and [math]::Abs($y - 56) -le 3 -and [math]::Abs($w - 940) -le 4 -and [math]::Abs($h - 510) -le 4)
+Check 'has the keyboard and no taskbar button' ((Pad) -match 'seen tool front')
+Click ($mid + 452) 35; Start-Sleep -Seconds 4; Shot 'app-full'
+"      full size: $(Pad)"
+Check 'it grows with the card' ((Pad) -match ',(9[89]\d|1\d{3}|2\d{3}),\d+ seen')
+Click ($mid + 466) 35; Start-Sleep -Seconds 3
+$from = LogCount
+Click 6 600; Start-Sleep -Seconds 2
+Check 'and goes with it' ((Pad) -match 'hidden')
+Click $mid 24; Start-Sleep -Seconds 3; Shot 'app-again'
+"      opened again: $(Pad)"
+Check 'and comes back' ((Pad) -match ' seen tool')
+Click 6 600; Start-Sleep -Seconds 1
+Stop-Process -Name ash -Force; Start-Sleep -Seconds 2
+Check 'if Ash crashes it stays hidden' ((Pad) -match 'hidden')
+Start-Process $exe; Start-Sleep -Seconds 9
+"      after the next start: $(Pad)"
+Check 'until Ash gives it back' ((Pad) -match ' seen$|seen front$')
+Shot 'app-back'
+Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 1
+
+'── saved music'
+$from = LogCount
+Click $mid 24; Start-Sleep -Seconds 1
+Keys '3'; Start-Sleep -Seconds 1
+Click ($mid - 233) 35; Start-Sleep -Seconds 2
+Set-Clipboard 'https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf'
+Keys '^v'; Keys '{ENTER}'; Start-Sleep -Seconds 5; Shot 'saved'
+$kept = Get-Content (Join-Path $home2 'library.json') -Raw -ErrorAction SilentlyContinue
+Check 'it saves a playlist' ($kept -match 'PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf')
+"      title: $(($kept | ConvertFrom-Json).music[0].title)"
+Click ($mid + 53) 163
+Check 'and plays it on YouTube' (Until 40 { (LogSince $from) -match 'chats: youtube drawn' })
+Start-Sleep -Seconds 8; Shot 'saved-playing'
+"      heard: $((LogSince $from) -match 'media: playing' | Select-Object -Last 2)"
+Click 6 600; Start-Sleep -Seconds 1
+
+'── several videos'
+$from = LogCount
+Click $mid 24; Start-Sleep -Seconds 1
+Click ($mid + 190) 610; Start-Sleep -Seconds 2; Shot 'video-empty'
+foreach ($u in 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'https://vimeo.com/76979871', 'https://www.twitch.tv/monstercat') {
+  Set-Clipboard $u; Keys '^v'; Start-Sleep -Seconds 3
+}
+Check 'the wall is drawn' (Until 30 { (LogSince $from) -match 'chats: video drawn' })
+Start-Sleep -Seconds 10; Shot 'videos'
+Click ($mid + 360) 150; Start-Sleep -Seconds 3; Shot 'videos-switched'
+Check 'a click switches to another' ((Get-Content (Join-Path $home2 'library.json') -Raw | ConvertFrom-Json).main -eq 'youtube:aqz-KE-bpKQ')
+Click 6 600; Start-Sleep -Seconds 1
+"      $((Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum / 1MB -as [int]) MB in WebView2 processes, everything asleep"
 
 '── answering a message'
 $env:HEARD = Join-Path $env:TEMP 'heard.txt'; Set-Content $env:HEARD ''

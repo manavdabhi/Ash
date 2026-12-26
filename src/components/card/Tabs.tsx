@@ -5,9 +5,11 @@
 
 import {
   Activity,
+  AppWindow,
   AudioLines,
   Bluetooth,
   CalendarDays,
+  Clapperboard,
   Clipboard,
   Cpu,
   Home,
@@ -46,6 +48,8 @@ export const MODULE_META: Record<ModuleId, { label: string; icon: LucideIcon }> 
   notes: { label: "Notes", icon: NotebookPen },
   type: { label: "Typewriter", icon: Keyboard },
   discord: { label: "Discord", icon: ((p: { size?: number }) => <DiscordMark size={p.size} />) as unknown as LucideIcon },
+  apps: { label: "Apps", icon: AppWindow },
+  video: { label: "Video", icon: Clapperboard },
   activity: { label: "Activity", icon: Activity },
   devices: { label: "Devices", icon: Bluetooth },
   system: { label: "System", icon: Cpu },

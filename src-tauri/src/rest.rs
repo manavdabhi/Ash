@@ -172,7 +172,7 @@ fn converge(webview: tauri::webview::PlatformWebview) {
     }
     if want.window != have.window && hwnd != 0 {
         if !want.window {
-            crate::services::chats::hide_all(&ctx.app);
+            crate::services::hide_inside(ctx);
         }
         win::window::show_now(hwnd, want.window);
     }
