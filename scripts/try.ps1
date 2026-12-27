@@ -435,9 +435,10 @@ public static class OpenWith {
 '@
 $file = Join-Path $env:TEMP 'My budget.xlsx'
 Copy-Item (Join-Path $PSScriptRoot 'fixtures/Budget.xlsx') $file -Force
-$was = (Get-Item $file).LastWriteTime
+$was = (Get-Item $file).LastWriteTime; $from = LogCount
 [void][OpenWith]::Ash($file); Start-Sleep -Seconds 5; Shot 'file'
 Check 'one Ash opens it' (@(Get-Process ash).Count -eq 1)
+Check 'without stumbling' (-not ((LogSince $from) -match '\[(ERROR|WARN)\].*files'))
 Keys '4242'; Keys '{ENTER}'; Keys '^s'; Shot 'file-saved'
 Check 'and saves what was typed' (Until 8 { (Get-Item $file).LastWriteTime -gt $was })
 Add-Type -AssemblyName System.IO.Compression.FileSystem
