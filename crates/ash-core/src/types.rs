@@ -8,6 +8,8 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::queue::LoopMode;
+
 use crate::mood::Mood;
 use crate::settings::Settings;
 
@@ -263,6 +265,11 @@ pub struct MediaState {
     pub can_toggle: bool,
     /// The player lets others move the position.
     pub can_seek: bool,
+    /// `None`: this player doesn't let others change it.
+    pub repeat: Option<LoopMode>,
+    pub shuffle: Option<bool>,
+    /// The saved song that comes after this one.
+    pub up_next: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

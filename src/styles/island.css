@@ -1337,7 +1337,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 11px;
 }
 .ctl {
   display: grid;
@@ -1379,6 +1379,15 @@
   font-weight: 800;
   letter-spacing: -0.02em;
   pointer-events: none;
+}
+.ctl--mode {
+  width: 28px;
+  height: 28px;
+  color: rgba(255, 255, 255, 0.55);
+}
+.ctl--mode.is-on {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.22);
 }
 .ctl--main {
   width: 40px;

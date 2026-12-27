@@ -10,8 +10,10 @@ use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSessionManager as Manager,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status,
 };
+use windows::Media::MediaPlaybackAutoRepeatMode as Mode;
 use windows::Storage::Streams::{DataReader, IRandomAccessStreamReference};
 
+use ash_core::queue::LoopMode;
 use ash_core::types::MediaAction;
 
 /// Something changed; the media worker should re-read the session.
@@ -21,6 +23,8 @@ pub enum Wake {
     PropsChanged,
     PlaybackChanged,
     Action(MediaAction),
+    Repeat(LoopMode),
+    Shuffle(bool),
 }
 
 pub fn manager() -> Option<Manager> {
@@ -122,6 +126,9 @@ pub struct Playback {
     pub can_next: bool,
     pub can_toggle: bool,
     pub can_seek: bool,
+    /// `None`: the player doesn't let others change it.
+    pub repeat: Option<LoopMode>,
+    pub shuffle: Option<bool>,
 }
 
 /// 100-ns ticks since 1601-01-01 → Unix ms.
@@ -145,6 +152,16 @@ pub fn playback(s: &Session, now_ms: i64) -> Playback {
                 || c.IsPlayEnabled().unwrap_or(false)
                 || c.IsPauseEnabled().unwrap_or(false);
             out.can_seek = c.IsPlaybackPositionEnabled().unwrap_or(false);
+            if c.IsRepeatEnabled().unwrap_or(false) {
+                out.repeat = Some(match info.AutoRepeatMode().and_then(|m| m.Value()) {
+                    Ok(Mode::Track) => LoopMode::One,
+                    Ok(Mode::List) => LoopMode::All,
+                    _ => LoopMode::Off,
+                });
+            }
+            if c.IsShuffleEnabled().unwrap_or(false) {
+                out.shuffle = Some(info.IsShuffleActive().and_then(|s| s.Value()).unwrap_or(false));
+            }
         }
     }
     if let Ok(tl) = s.GetTimelineProperties() {
@@ -232,6 +249,27 @@ pub fn control(s: &Session, action: MediaAction) {
     };
     let taken = r.and_then(|op| op.join()).unwrap_or(false);
     log::debug!("media: {action:?} {}", if taken { "taken" } else { "refused" });
+}
+
+pub fn set_repeat(s: &Session, to: LoopMode) {
+    let mode = match to {
+        LoopMode::Off => Mode::None,
+        LoopMode::All => Mode::List,
+        LoopMode::One => Mode::Track,
+    };
+    let taken = s.TryChangeAutoRepeatModeAsync(mode).and_then(|op| op.join()).unwrap_or(false);
+    log::debug!("media: repeat {to:?} {}", if taken { "taken" } else { "refused" });
+}
+
+pub fn set_shuffle(s: &Session, on: bool) {
+    let taken = s.TryChangeShuffleActiveAsync(on).and_then(|op| op.join()).unwrap_or(false);
+    log::debug!("media: shuffle {on} {}", if taken { "taken" } else { "refused" });
+}
+
+/// Is it a page inside a program (one of Ash's, most likely), not a browser?
+pub fn is_page(s: &Session) -> bool {
+    let id = s.SourceAppUserModelId().map(|h| h.to_string()).unwrap_or_default().to_ascii_lowercase();
+    ["webview", "msedge", "ash"].iter().any(|x| id.contains(x))
 }
 
 /// Move to a position in the song. False: the player didn't take it.

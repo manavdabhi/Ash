@@ -159,6 +159,7 @@ pub fn run() {
             commands::music_add,
             commands::music_remove,
             commands::music_play,
+            commands::music_mode,
             commands::video_add,
             commands::video_files,
             commands::video_remove,

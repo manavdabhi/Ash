@@ -74,3 +74,120 @@ if (ASH.mode === "music" && top_) {
     addEventListener("pagehide", () => clearInterval(t));
   });
 }
+
+// ───────────── what comes after ─────────────
+
+if (ASH.mode === "music" && top_) {
+  // {repeat, shuffle, single, more}: how you want it. `single`: one song, and
+  // Ash knows what comes next; otherwise the site plays its own list.
+  let how = null;
+  let done = false;
+  const ad = () => !!document.querySelector(".html5-video-player.ad-showing, ytmusic-player[ad-showing]");
+  const spotify = at("spotify.com");
+  const ytm = host === "music.youtube.com";
+
+  const over = () => {
+    if (done || !how) return;
+    done = true;
+    for (const m of document.querySelectorAll("video, audio")) m.pause();
+    tell("ended");
+  };
+
+  // Next and Previous (on the card, the keyboard, your earphones) go through your songs.
+  const session = navigator.mediaSession;
+  const theirs = {};
+  const KEYS = { nexttrack: "next", previoustrack: "prev" };
+  const set = MediaSession.prototype.setActionHandler;
+  const keys = () => {
+    for (const k in KEYS) {
+      const ours = how?.single && how.more;
+      try {
+        if (ours) set.call(session, k, () => tell(KEYS[k]));
+        else if (k in theirs) set.call(session, k, theirs[k]);
+      } catch {}
+    }
+  };
+  MediaSession.prototype.setActionHandler = function (k, f) {
+    if (!(k in KEYS)) return set.call(this, k, f);
+    theirs[k] = f;
+    if (!(how?.single && how.more)) set.call(this, k, f);
+  };
+
+  const ended = (m) => {
+    if (done || !how || ad() || (Number.isFinite(m.duration) && m.duration < 3)) return;
+    if (how.repeat === "one") {
+      m.currentTime = 0;
+      m.play().catch(() => {});
+      return;
+    }
+    if (how.single && at("youtube.com")) return over();
+    // Another one of its list may follow.
+    const p = document.getElementById("movie_player");
+    const [n, all] = [p?.getPlaylistIndex?.() ?? -1, p?.getPlaylist?.()?.length ?? 0];
+    if (!how.single && !ytm && all && n === all - 1 && !how.shuffle) return over();
+    setTimeout(() => {
+      const sounds = [...document.querySelectorAll("video, audio"), ...heard].some((x) => !x.paused && !x.ended);
+      if (!sounds) over();
+    }, how.single ? 1500 : 6000);
+  };
+  const heard = new Set();
+  const { play } = HTMLMediaElement.prototype;
+  HTMLMediaElement.prototype.play = function (...a) {
+    // Those never put into the page are only met here.
+    if (!heard.has(this)) {
+      heard.add(this);
+      this.addEventListener("ended", () => ended(this));
+    }
+    return play.apply(this, a);
+  };
+  document.addEventListener("ended", (e) => e.target instanceof HTMLMediaElement && !heard.has(e.target) && ended(e.target), true);
+
+  // Sites with buttons for it get them pressed, one step at a time.
+  let presses = 0;
+  const turn = (b, is, want) => {
+    if (!b || is === want || presses > 8) return;
+    presses++;
+    b.click();
+  };
+  let mixed = false;
+  let title = "";
+  let same = 0;
+  const look = () => {
+    if (!how || done) return;
+    const one = how.repeat === "one";
+    if (!spotify) for (const m of [...document.querySelectorAll("video, audio"), ...heard]) m.loop = one && !ad();
+    if (spotify) {
+      const r = document.querySelector('[data-testid="control-button-repeat"]');
+      turn(r, r?.getAttribute("aria-checked"), one ? "mixed" : how.repeat === "all" && !how.single ? "true" : "false");
+      const s = document.querySelector('[data-testid="control-button-shuffle"]');
+      if (!how.single) turn(s, s?.getAttribute("aria-checked"), String(how.shuffle));
+    } else if (ytm && !how.single) {
+      const bar = document.querySelector("ytmusic-player-bar");
+      turn(bar?.querySelector(".repeat"), (bar?.getAttribute("repeat-mode") ?? "").toLowerCase(), { off: "none", all: "all", one: "one" }[how.repeat]);
+    } else if (at("youtube.com") && !how.single && how.shuffle !== mixed) {
+      // Asked again it would mix again.
+      const p = document.getElementById("movie_player");
+      if (p?.setShuffle && p.getPlaylist?.()?.length) p.setShuffle((mixed = how.shuffle));
+    }
+    // These two go on to a song of their choice without a word.
+    if ((spotify || ytm) && how.single && !one && !ad()) {
+      const t = session.metadata?.title ?? "";
+      if (t && t === title) same++;
+      else if (t && title && same > 3) return over();
+      else if (t) [title, same] = [t, 0];
+    }
+  };
+  orders.queue = (x) => {
+    how = x;
+    presses = 0;
+    keys();
+    look();
+  };
+  tell("queue");
+  whenReady(() => {
+    // The first question may have come before Ash was listening.
+    tell("queue");
+    const t = setInterval(look, 1200);
+    addEventListener("pagehide", () => clearInterval(t));
+  });
+}

@@ -876,7 +876,13 @@ export function startOverlay() {
   on<Accounts>(EV.accounts, (accounts) => useData.setState({ accounts }));
   on(EV.videoFull, () => ui().module === "video" && setFull(!ui().full));
   on<HostedApp[]>(EV.hosted, onHosted);
-  on<Library>(EV.library, (library) => useData.setState({ library }));
+  on<Library>(EV.library, (library) => {
+    const before = data().library.playing;
+    useData.setState({ library });
+    // The next song comes by itself.
+    const m = library.playing !== before && ui().starting?.what !== library.playing && library.music.find((x) => x.id === library.playing);
+    if (m) setUi({ starting: { what: m.id, title: m.title, by: m.by, cover: m.cover, url: m.url } });
+  });
   on(EV.phone, (phone) => useData.setState({ phone: phone as never }));
   on(EV.lyrics, (lyrics) => useData.setState({ lyrics: lyrics as never }));
   on(EV.bluetooth, (bluetooth) => useData.setState({ bluetooth: bluetooth as never }));

@@ -10,6 +10,7 @@ use ash_core::db::ClearScope;
 use ash_core::library::{HostedApp, InstalledApp, Library, OpenWindow, WallLayout};
 use ash_core::lyrics::{Lyrics, LyricsHit};
 use ash_core::notifications::{NotifApp, NotifItem, NotifStatus};
+use ash_core::queue::LoopMode;
 use ash_core::sites::{Accounts, PageState, Shield};
 use ash_core::types::{
     ActivityStats, AskStatus, AskTurn, ClipItem, MediaAction, NewReminder, Note, PhoneShare, Rect, Reminder, ShelfItem, Snapshot,
@@ -652,6 +653,12 @@ pub async fn music_remove(id: String) -> Res<Library> {
 #[tauri::command]
 pub async fn music_play(what: String) -> Res<()> {
     services::library::music_play(ctx()?, &what)
+}
+
+/// Repeat and shuffle, for the music that plays.
+#[tauri::command]
+pub async fn music_mode(repeat: Option<LoopMode>, shuffle: Option<bool>) -> Res<Library> {
+    Ok(services::library::music_mode(ctx()?, repeat, shuffle))
 }
 
 #[tauri::command]

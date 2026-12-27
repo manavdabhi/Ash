@@ -22,6 +22,7 @@ import type { ClearScope } from "@/bindings/ClearScope";
 import type { AskStatus } from "@/bindings/AskStatus";
 import type { AskTurn } from "@/bindings/AskTurn";
 import type { ClipItem } from "@/bindings/ClipItem";
+import type { LoopMode } from "@/bindings/LoopMode";
 import type { MediaAction } from "@/bindings/MediaAction";
 import type { NewReminder } from "@/bindings/NewReminder";
 import type { NotifApp } from "@/bindings/NotifApp";
@@ -239,6 +240,8 @@ export const api = {
   musicRemove: (id: string) => call<Library>("music_remove", { id }),
   /** Play something saved, or a link, out of sight. */
   musicPlay: (what: string) => call<void>("music_play", { what }),
+  /** Repeat and shuffle, for whatever plays. */
+  musicMode: (mode: { repeat?: LoopMode; shuffle?: boolean }) => call<Library>("music_mode", mode),
   videoAdd: (link: string) => call<Library>("video_add", { link }),
   videoFiles: () => call<Library | null>("video_files"),
   videoRemove: (id: string) => call<Library>("video_remove", { id }),

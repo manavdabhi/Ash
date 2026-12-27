@@ -323,6 +323,13 @@ pub fn music_open() -> bool {
     with(|m| m.get(MUSIC).is_some_and(|p| p.state.open))
 }
 
+/// Tell the page that plays how to go on.
+pub fn music_told(ctx: &AppCtx) {
+    if let Some(w) = window(&ctx.app, MUSIC) {
+        let _ = w.eval(format!("window.__ash?.('queue', {})", super::library::music_order(ctx)));
+    }
+}
+
 /// Play an address where nobody sees it.
 pub fn play(ctx: &Arc<AppCtx>, url: &str) -> Result<(), String> {
     let url: Url = url.parse().map_err(|_| "That's not an address")?;
@@ -670,6 +677,7 @@ fn heard(app: &AppHandle, key: &str, kind: PageKind, m: Value, from: &str) {
         }
         ("playing", PageKind::Music) if on => {
             log::info!("pages: music plays");
+            super::library::music_started();
             update(app, key, |p| {
                 p.state.ready = true;
                 p.state.error = None;
@@ -678,9 +686,26 @@ fn heard(app: &AppHandle, key: &str, kind: PageKind, m: Value, from: &str) {
             });
             settle(app);
         }
+        ("queue", PageKind::Music) => {
+            if let Some(ctx) = ctx::get() {
+                music_told(ctx);
+            }
+        }
+        (what @ ("ended" | "next" | "prev"), PageKind::Music) => {
+            // Not from the page before, which may still have something to say.
+            let long = with(|p| p.get(key).is_some_and(|p| p.state.ready));
+            if let (Some(ctx), true) = (ctx::get(), long || what != "ended") {
+                log::info!("pages: music: {what}");
+                let (ctx, ended, by) = (ctx.clone(), what == "ended", if what == "prev" { -1 } else { 1 });
+                ctx::spawn("music-next", move || super::library::music_step(&ctx, by, ended));
+            }
+        }
         ("stuck", PageKind::Music) => {
             let why = m["why"].as_str().unwrap_or_default();
             log::info!("pages: music doesn't start ({})", why.split(':').next().unwrap_or_default());
+            if why != "signin" && ctx::get().is_some_and(super::library::music_stuck) {
+                return;
+            }
             update(app, key, |p| {
                 p.state.signin = why == "signin";
                 p.state.error = Some(match why {

@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ash_core::playhead::{Mark, Pace, SETTLE_MS, SKIP_MS};
+use ash_core::queue::LoopMode;
 use ash_core::types::{Banner, BannerKind, BannerPriority, MediaAction, MediaState};
 use ash_core::{imaging, time};
 
@@ -24,6 +25,16 @@ impl MediaHandle {
     pub fn action(&self, a: MediaAction) {
         let _ = self.0.send(Wake::Action(a));
     }
+    pub fn repeat(&self, to: LoopMode) {
+        let _ = self.0.send(Wake::Repeat(to));
+    }
+    pub fn shuffle(&self, on: bool) {
+        let _ = self.0.send(Wake::Shuffle(on));
+    }
+    /// What Ash itself knows about the music has changed.
+    pub fn look_again(&self) {
+        let _ = self.0.send(Wake::PlaybackChanged);
+    }
     fn sender(&self) -> Sender<Wake> {
         self.0.clone()
     }
@@ -35,6 +46,17 @@ impl MediaHandle {
 const ASK_AGAIN: [Duration; 3] = [Duration::from_millis(400), Duration::from_millis(1500), Duration::from_secs(5)];
 const WHILE_PLAYING: Duration = Duration::from_secs(10);
 const OTHERWISE: Duration = Duration::from_secs(600);
+
+/// Something was asked for: do it. Returns where a jump went.
+fn take(s: &smtc::Session, w: Wake, aim: Option<Mark>) -> Option<Mark> {
+    match w {
+        Wake::Action(a) => return act(s, a, aim),
+        Wake::Repeat(to) => smtc::set_repeat(s, to),
+        Wake::Shuffle(on) => smtc::set_shuffle(s, on),
+        _ => {}
+    }
+    aim
+}
 
 /// Do what a button asks, at once. Returns where a jump went.
 fn act(s: &smtc::Session, action: MediaAction, aim: Option<Mark>) -> Option<Mark> {
@@ -143,11 +165,14 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Wake>) {
                         can_next: pb.can_next,
                         can_toggle: pb.can_toggle,
                         can_seek: pb.can_seek,
+                        repeat: pb.repeat,
+                        shuffle: pb.shuffle,
+                        up_next: None,
                     }
                 }
             };
 
-            super::library::dress_media(&mut state);
+            super::library::dress_media(&ctx, &mut state, session.as_ref().is_some_and(smtc::is_page));
             if state != last {
                 let track_changed = state.title != last.title || state.artist != last.artist;
                 if state.playing != last.playing {
@@ -173,10 +198,10 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Wake>) {
                 // After a jump, look once more what the player made of it.
                 let wait = if aim.is_some() { wait.min(Duration::from_millis(SETTLE_MS as u64)) } else { wait };
                 match rx.recv_timeout(wait) {
-                    Ok(Wake::Action(a)) => {
+                    Ok(w @ (Wake::Action(_) | Wake::Repeat(_) | Wake::Shuffle(_))) => {
                         asked = 0;
                         if let Some(s) = &session {
-                            aim = act(s, a, aim);
+                            aim = take(s, w, aim);
                         }
                         pending.push(Wake::PlaybackChanged);
                     }
@@ -185,8 +210,8 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Wake>) {
                         pending.push(w);
                         std::thread::sleep(Duration::from_millis(90));
                         while let Ok(w) = rx.try_recv() {
-                            if let (Wake::Action(a), Some(s)) = (w, &session) {
-                                aim = act(s, a, aim);
+                            if let Some(s) = &session {
+                                aim = take(s, w, aim);
                             }
                             pending.push(w);
                         }

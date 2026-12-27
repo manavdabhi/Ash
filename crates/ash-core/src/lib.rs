@@ -29,6 +29,7 @@ pub mod ollama;
 pub mod qr;
 pub mod playhead;
 pub mod relay;
+pub mod queue;
 pub mod reminders;
 pub mod rest;
 pub mod settings;

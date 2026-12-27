@@ -138,6 +138,9 @@ export function createMockBackend() {
     canNext: true,
     canToggle: true,
     canSeek: true,
+    repeat: "off",
+    shuffle: false,
+    upNext: null,
   };
 
   let clips: ClipItem[] = [
@@ -167,7 +170,7 @@ export function createMockBackend() {
     { id: 4, kind: "countdown", title: "Ali's birthday", dueAt: midnight(40), repeat: "yearly", done: false },
   ];
 
-  const rooms = createMockRooms(emit, (l) => claude.log.push(l));
+  const rooms = createMockRooms(emit, (l) => claude.log.push(l), (mode) => emit("ash://media", { ...Object.assign(media, mode) }));
 
   const snapshot = (): Snapshot => ({
     settings,
