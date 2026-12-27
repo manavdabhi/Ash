@@ -59,12 +59,9 @@ async function drawNotes(out: PDFDocument, page: PDFPage, notes: Note[], at: (x:
       const lean = (Math.atan2(py - oy, px - ox) * 180) / Math.PI;
       const font = await out.embedFont(StandardFonts.Helvetica);
       const lines = n.text.split("\n");
-      let plain = true;
-      try {
-        lines.forEach((l) => font.encodeText(l));
-      } catch {
-        plain = false;
-      }
+      // The font writes "?" for a letter it lacks, without a word about it.
+      const has = new Set(font.getCharacterSet());
+      const plain = [...lines.join("")].every((c) => has.has(c.codePointAt(0)!));
       if (plain) {
         for (const [i, l] of lines.entries()) {
           const [x, y] = at(...beside(n, 0, (i * 1.3 + 1.02) * n.size));

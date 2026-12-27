@@ -88,7 +88,58 @@ export class Paper {
       this.has.set(p, [...(this.has.get(p) ?? []), t]);
     }
     for (const g of gone) if (!g.textContent && g.tagName !== "P") g.remove();
+    this.bands(body);
+    this.close(body);
     into.replaceChildren(styles, body);
+  }
+
+  /** Table styles look for these names; most files leave it to the reader to count. */
+  private bands(body: HTMLElement) {
+    for (const t of body.querySelectorAll<HTMLTableElement>('table[class*="docx_"]')) {
+      const has = (c: string) => t.classList.contains(c);
+      const rows = [...t.rows];
+      rows.forEach((r, i) => {
+        if (!/-row/.test(r.className)) {
+          if (has("first-row") && !i) r.classList.add("first-row");
+          else if (has("last-row") && i === rows.length - 1) r.classList.add("last-row");
+          else if (!has("no-hband")) r.classList.add((i - (has("first-row") ? 1 : 0)) % 2 ? "even-row" : "odd-row");
+        }
+        const cells = [...r.cells];
+        cells.forEach((c, j) => {
+          if (/-col/.test(c.className)) return;
+          if (has("first-col") && !j) c.classList.add("first-col");
+          else if (has("last-col") && j === cells.length - 1) c.classList.add("last-col");
+          else if (!has("no-vband")) c.classList.add((j - (has("first-col") ? 1 : 0)) % 2 ? "even-col" : "odd-col");
+        });
+      });
+    }
+  }
+
+  /** Lists and the like: no gap between two paragraphs of the same style. */
+  private close(body: HTMLElement) {
+    const file = this.files["word/styles.xml"];
+    if (!file) return;
+    const all = new Map(w(new DOMParser().parseFromString(strFromU8(file), "text/xml").documentElement, "style").map((e) => [e.getAttributeNS(W, "styleId") ?? "", e]));
+    const known = new Map<string, boolean>();
+    const tight = (id: string, deep = 0): boolean => {
+      const e = all.get(id);
+      if (!e || deep > 12) return false;
+      const c = w(e, "contextualSpacing")[0];
+      if (c) return !/^(0|false|off)$/.test(c.getAttributeNS(W, "val") ?? "");
+      return tight(kid(e, "basedOn")?.getAttributeNS(W, "val") ?? "", deep + 1);
+    };
+    const of = (p: Element | null) => {
+      const pr = p && this.para.get(p) && kid(this.para.get(p)!, "pPr");
+      return (pr && kid(pr, "pStyle")?.getAttributeNS(W, "val")) || "";
+    };
+    for (const p of body.querySelectorAll<HTMLElement>("p")) {
+      const id = of(p);
+      if (!id) continue;
+      if (!known.has(id)) known.set(id, tight(id));
+      if (!known.get(id)) continue;
+      if (of(p.nextElementSibling) === id) p.style.marginBottom = "0";
+      if (of(p.previousElementSibling) === id) p.style.marginTop = "0";
+    }
   }
 
   mine = (p: Element) => this.para.has(p);
