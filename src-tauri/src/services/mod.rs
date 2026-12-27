@@ -13,6 +13,7 @@ pub mod bluetooth;
 pub mod boards;
 pub mod claude;
 pub mod clipboard;
+pub mod files;
 pub mod guard;
 pub mod hosted;
 pub mod library;

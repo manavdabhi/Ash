@@ -1,6 +1,7 @@
 //! Thin, safe-ish wrappers over the Win32 / WinRT APIs Ash uses.
 //! Each file covers one OS area; callers never touch `unsafe` directly.
 
+pub mod assoc;
 pub mod bluetooth;
 pub mod clipboard;
 pub mod drop;

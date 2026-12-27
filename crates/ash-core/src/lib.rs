@@ -20,6 +20,7 @@ pub mod adblock;
 pub mod claude;
 pub mod clipboard;
 pub mod db;
+pub mod files;
 pub mod imaging;
 pub mod library;
 pub mod lyrics;

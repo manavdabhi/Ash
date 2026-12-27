@@ -13,7 +13,7 @@ use windows::Win32::System::SystemInformation::GetTickCount;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetLastInputInfo, SendInput, INPUT, INPUT_MOUSE, LASTINPUTINFO, VK_LBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, GetCursorPos, GetForegroundWindow, GetGUIThreadInfo, GetWindow, GetWindowThreadProcessId, GW_OWNER,
-    IsWindow, RegisterClassW, SetForegroundWindow, SetWindowPos, ShowWindow, GUITHREADINFO, GUI_INMOVESIZE,
+    IsWindow, RegisterClassW, AllowSetForegroundWindow, SetForegroundWindow, SetWindowPos, ASFW_ANY, ShowWindow, GUITHREADINFO, GUI_INMOVESIZE,
     HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
@@ -203,5 +203,11 @@ pub fn idle_ms() -> i64 {
         } else {
             0
         }
+    }
+}
+
+pub fn let_others_front() {
+    unsafe {
+        let _ = AllowSetForegroundWindow(ASFW_ANY);
     }
 }

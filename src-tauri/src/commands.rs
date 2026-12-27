@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use ash_core::claude::{ClaudeState, PermissionChoice};
 use ash_core::db::ClearScope;
+use ash_core::files::{DefaultState, FileInfo, OtherApp, PlainSheet, RecentFile};
 use ash_core::library::{HostedApp, InstalledApp, Library, OpenWindow, WallLayout};
 use ash_core::lyrics::{Lyrics, LyricsHit};
 use ash_core::notifications::{NotifApp, NotifItem, NotifStatus};
@@ -21,7 +22,7 @@ use serde::Serialize;
 use tauri::AppHandle;
 
 use crate::ctx::{self, AppCtx};
-use crate::services::{activity, clipboard, notifications, reminders, shelf, system};
+use crate::services::{activity, clipboard, files, notifications, reminders, shelf, system};
 use crate::{events, hotkey, overlay, services, settings_window, tray};
 
 type Res<T> = Result<T, String>;
@@ -340,6 +341,9 @@ pub async fn clear_data(scope: ClearScope) -> Res<()> {
     let files = c.db.lock().clear(scope).map_err(|e| e.to_string())?;
     for f in files {
         let _ = std::fs::remove_file(f);
+    }
+    if matches!(scope, ClearScope::All) {
+        files::forget(c, None);
     }
     activity::push(c);
     events::emit_overlay(&c.app, events::CLIPBOARD, ());
@@ -853,4 +857,161 @@ pub async fn board_delete(id: String) -> Res<()> {
 #[tauri::command]
 pub async fn boards_order(ids: Vec<String>) -> Res<()> {
     services::boards::order(ctx()?, &ids)
+}
+
+// ───────────── the Viewer ─────────────
+
+/// Choose files to open.
+#[tauri::command]
+pub async fn files_pick(app: AppHandle) -> Res<Vec<FileInfo>> {
+    use tauri_plugin_dialog::DialogExt;
+    let picked = app.dialog().file().set_title("Open in Ash").blocking_pick_files().unwrap_or_default();
+    Ok(files::pick(ctx()?, picked.into_iter().filter_map(|f| f.into_path().ok()).collect()))
+}
+
+#[tauri::command]
+pub async fn files_waiting() -> Res<Vec<FileInfo>> {
+    Ok(files::waiting())
+}
+
+#[tauri::command]
+pub async fn files_here(on: bool) -> Res<()> {
+    files::here(on);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn files_recent() -> Res<Vec<RecentFile>> {
+    Ok(files::recent(ctx()?))
+}
+
+#[tauri::command]
+pub async fn files_forget(path: Option<String>) -> Res<()> {
+    files::forget(ctx()?, path.as_deref());
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn file_again(path: String) -> Res<FileInfo> {
+    files::again(ctx()?, &path)
+}
+
+#[tauri::command]
+pub async fn file_read(id: u32, from: u64, len: u64) -> Res<tauri::ipc::Response> {
+    files::read(id, from, len).map(tauri::ipc::Response::new)
+}
+
+fn raw<'a>(request: &'a tauri::ipc::Request<'_>) -> Res<&'a [u8]> {
+    match request.body() {
+        tauri::ipc::InvokeBody::Raw(b) => Ok(b),
+        _ => Err("Nothing to save".into()),
+    }
+}
+
+/// The bytes are the message; `id` and `anyway` are headers.
+#[tauri::command]
+pub async fn file_save(request: tauri::ipc::Request<'_>) -> Res<FileInfo> {
+    let id = header(&request, "id").parse().map_err(|_| "Which file?")?;
+    files::save(ctx()?, id, raw(&request)?, header(&request, "anyway") == "1")
+}
+
+#[tauri::command]
+pub async fn file_save_as(app: AppHandle, request: tauri::ipc::Request<'_>) -> Res<Option<FileInfo>> {
+    use tauri_plugin_dialog::DialogExt;
+    let name = clean_name(&header(&request, "name"));
+    let mut dialog = app.dialog().file().set_title("Save as").set_file_name(&name);
+    let kind = ash_core::files::ext(&name);
+    if !kind.is_empty() {
+        dialog = dialog.add_filter(kind.to_ascii_uppercase(), &[&kind]);
+    }
+    if let Some(dir) = header(&request, "id").parse().ok().and_then(files::folder_of) {
+        dialog = dialog.set_directory(dir);
+    }
+    let Some(path) = dialog.blocking_save_file().and_then(|f| f.into_path().ok()) else { return Ok(None) };
+    files::saved_as(ctx()?, path, raw(&request)?).map(Some)
+}
+
+#[tauri::command]
+pub async fn file_undo(id: u32) -> Res<FileInfo> {
+    files::undo(ctx()?, id)
+}
+
+/// Something out of an archive, to look at.
+#[tauri::command]
+pub async fn file_temp(request: tauri::ipc::Request<'_>) -> Res<FileInfo> {
+    files::from_bytes(ctx()?, &clean_name(&header(&request, "name")), raw(&request)?)
+}
+
+#[tauri::command]
+pub async fn file_mark(id: u32, mark: Option<String>, cover: Option<String>, read: f64) -> Res<()> {
+    files::mark(ctx()?, id, mark, cover, read)
+}
+
+#[tauri::command]
+pub async fn file_next(id: u32, step: i32, look: bool) -> Res<Option<FileInfo>> {
+    files::next(ctx()?, id, step, look)
+}
+
+#[tauri::command]
+pub async fn file_close(id: u32) -> Res<()> {
+    files::close(id);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn file_reveal(id: u32) -> Res<()> {
+    files::reveal(id)
+}
+
+#[tauri::command]
+pub async fn file_apps(id: u32) -> Res<Vec<OtherApp>> {
+    files::apps(id)
+}
+
+#[tauri::command]
+pub async fn file_open_with(id: u32, app_id: Option<String>) -> Res<()> {
+    files::open_with(id, app_id)
+}
+
+#[tauri::command]
+pub async fn file_tray(id: u32) -> Res<()> {
+    files::tray(ctx()?, id)
+}
+
+/// Lets the page play this file from the disk; returns its path.
+#[tauri::command]
+pub async fn file_stream(app: AppHandle, id: u32) -> Res<String> {
+    files::stream(&app, id)
+}
+
+#[tauri::command]
+pub async fn file_sheets(id: u32) -> Res<Vec<PlainSheet>> {
+    files::sheets(id)
+}
+
+#[tauri::command]
+pub async fn file_unpack(id: u32) -> Res<Vec<(String, u64)>> {
+    files::unpack(id)
+}
+
+#[tauri::command]
+pub async fn file_unpacked(id: u32, name: String) -> Res<tauri::ipc::Response> {
+    files::unpacked(id, &name).map(tauri::ipc::Response::new)
+}
+
+#[tauri::command]
+pub async fn file_picture(id: u32) -> Res<tauri::ipc::Response> {
+    files::picture(id).map(tauri::ipc::Response::new)
+}
+
+/// Is Ash the default app? `everywhere`: also for apps outside Ash.
+#[tauri::command]
+pub async fn files_default(everywhere: Option<bool>) -> Res<DefaultState> {
+    Ok(files::default_state(ctx()?, everywhere))
+}
+
+#[tauri::command]
+pub async fn files_default_open() -> Res<()> {
+    files::default_open();
+    Ok(())
 }

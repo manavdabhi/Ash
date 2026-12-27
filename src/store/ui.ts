@@ -61,6 +61,8 @@ export interface UiState {
   cardHeights: Partial<Record<ModuleId, number>>;
   /** The card fills the screen (typewriter, apps, videos). */
   full: boolean;
+  /** Files are held over the Viewer. */
+  over: boolean;
   /** The window is changing size: nothing may be laid over the card yet. */
   moving: boolean;
   /** Unseen for a moment, while the window underneath changes size. */
@@ -93,6 +95,7 @@ export const useUi = create<UiState>((set) => ({
   drag: null,
   cardHeights: {},
   full: false,
+  over: false,
   moving: false,
   dim: false,
   win: { w: WINDOW_W, h: WINDOW_H },

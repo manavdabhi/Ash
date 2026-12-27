@@ -537,6 +537,12 @@ fn create(ctx: &Arc<AppCtx>, key: &str) -> Result<WebviewWindow, String> {
         .initialization_script_for_all_frames(agent(ctx, kind, plain))
         .on_navigation(move |u| allows(kind, u))
         .on_new_window(move |u, _| on_new_window(&new_app, &new_key, kind, &u))
+        .on_download(move |w, event| {
+            if let tauri::webview::DownloadEvent::Finished { path: Some(path), success: true, .. } = event {
+                super::files::downloaded(w.app_handle(), path);
+            }
+            true
+        })
         .on_document_title_changed(move |_, title| {
             update(&title_app, &title_key, |c| {
                 if kind == PageKind::Site {
@@ -607,6 +613,11 @@ fn create(ctx: &Arc<AppCtx>, key: &str) -> Result<WebviewWindow, String> {
     });
     start_reaper();
     Ok(w)
+}
+
+/// A website is on the card right now.
+pub fn showing() -> bool {
+    with(|m| m.values().any(|p| p.shown && p.state.kind == PageKind::Site))
 }
 
 /// Where you go is nobody's business: the log only says what kind of page.

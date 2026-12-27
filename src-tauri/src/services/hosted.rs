@@ -169,6 +169,11 @@ pub fn starting() -> bool {
     TABS.lock().iter().any(|t| t.state.starting && t.born.elapsed() < Duration::from_secs(30))
 }
 
+/// An app in Ash is on the card right now.
+pub fn showing() -> bool {
+    TABS.lock().iter().any(|t| t.shown || t.held.as_ref().is_some_and(|k| k.hwnd == win::foreground::glance().0))
+}
+
 fn held(h: isize) -> bool {
     TABS.lock().iter().any(|t| t.held.as_ref().is_some_and(|k| k.hwnd == h))
 }

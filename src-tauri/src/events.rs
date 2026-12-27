@@ -37,6 +37,8 @@ pub const VIDEO_FULL: &str = "ash://video-full";
 pub const LIBRARY: &str = "ash://library";
 /// To the video wall: it came on or went off the screen.
 pub const SEEN: &str = "ash://seen";
+/// Files to open in the Viewer.
+pub const FILES: &str = "ash://files";
 /// The apps running inside Ash.
 pub const HOSTED: &str = "ash://hosted";
 pub const ASK: &str = "ash://ask";

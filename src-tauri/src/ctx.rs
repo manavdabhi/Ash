@@ -36,6 +36,10 @@ pub struct Paths {
     pub icons: PathBuf,
     /// The Artboard's boards.
     pub boards: PathBuf,
+    /// What was open lately in the Viewer.
+    pub files: PathBuf,
+    /// Files as they were before they were last saved in Ash.
+    pub backups: PathBuf,
 }
 
 impl Paths {
@@ -52,11 +56,13 @@ impl Paths {
             shelf: root.join("shelf"),
             icons: root.join("icons"),
             boards: root.join("boards"),
+            files: root.join("files.json"),
+            backups: root.join("backups"),
             library: root.join("library.json"),
             hosted: root.join("hosted.json"),
             root,
         };
-        for dir in [&p.root, &p.logs, &p.clips, &p.shelf, &p.icons, &p.boards] {
+        for dir in [&p.root, &p.logs, &p.clips, &p.shelf, &p.icons, &p.boards, &p.backups] {
             let _ = std::fs::create_dir_all(dir);
         }
         p

@@ -29,7 +29,14 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use crate::ctx::{AppCtx, Live, Paths};
 use crate::services::{activity, clipboard, media, mood, notifications, reminders, shelf, system, volume};
 
+/// Ash is being uninstalled: files open as they did without it.
+pub fn unregister() {
+    win::assoc::unregister(&ash_core::files::offered());
+}
+
 pub fn run() {
+    // Started with a file while Ash runs: the one that runs may come to the front.
+    win::window::let_others_front();
     let paths = Paths::resolve();
     let (settings, issue) = Settings::load(&paths.settings);
     let first_start = matches!(issue, Some(LoadIssue::Missing));
@@ -40,7 +47,7 @@ pub fn run() {
 
     let app = tauri::Builder::default()
         // Must be first: a second launch just toggles the running Ash.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| hotkey::toggle(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| services::files::from_args(app, args)))
         .plugin(
             tauri_plugin_log::Builder::new()
                 .clear_targets()
@@ -142,6 +149,31 @@ pub fn run() {
             commands::board_save,
             commands::board_delete,
             commands::boards_order,
+            commands::files_pick,
+            commands::files_waiting,
+            commands::files_here,
+            commands::files_recent,
+            commands::files_forget,
+            commands::file_again,
+            commands::file_read,
+            commands::file_save,
+            commands::file_save_as,
+            commands::file_undo,
+            commands::file_temp,
+            commands::file_mark,
+            commands::file_next,
+            commands::file_close,
+            commands::file_reveal,
+            commands::file_apps,
+            commands::file_open_with,
+            commands::file_tray,
+            commands::file_stream,
+            commands::file_sheets,
+            commands::file_unpack,
+            commands::file_unpacked,
+            commands::file_picture,
+            commands::files_default,
+            commands::files_default_open,
             commands::page_show,
             commands::page_hide,
             commands::page_back,
@@ -249,6 +281,7 @@ pub fn run() {
             notifications::start(ctx.clone(), notif_rx);
             services::ashley::start(ctx.clone());
             services::guard::start(ctx.clone());
+            services::files::start(&ctx);
             win::msgloop::start();
             overlay::start_cursor_watch(ctx.clone());
 
