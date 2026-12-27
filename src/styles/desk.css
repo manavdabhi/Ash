@@ -1131,3 +1131,12 @@ button.song {
     animation: none;
   }
 }
+/* Many sites' icons are black: they need something light behind them. */
+.apptab--site img,
+.sitetile img,
+.pane--page > img {
+  background: rgba(255, 255, 255, 0.92);
+}
+.apptab--site img {
+  border-radius: 4px;
+}

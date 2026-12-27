@@ -169,7 +169,10 @@ fn keep_site(ctx: &Arc<AppCtx>, s: SavedSite) -> Library {
             let host = u.host_str().unwrap_or_default().to_string();
             let f = facts(&s.url).unwrap_or_default();
             let last = u.join("/favicon.ico").map(String::from).ok();
-            let icon = f.icons.iter().take(3).chain(last.iter()).find_map(|i| picture(i, 64));
+            let icon = f.icons.iter().take(3).chain(last.iter()).find_map(|i| imaging::decode(&fetch(i, 6 << 20)?));
+            // A site Ash doesn't know glows in its icon's colour.
+            let color = sites::color_of(&host).map(String::from).or_else(|| imaging::dominant_color(icon.as_ref()?));
+            let icon = icon.and_then(|i| imaging::thumbnail_data_url(&i, 64));
             let name = sites::site_name(&f, &host);
             if icon.is_none() && name == s.name {
                 return;
@@ -177,6 +180,9 @@ fn keep_site(ctx: &Arc<AppCtx>, s: SavedSite) -> Library {
             site_edit(&c, &s.id, |x| {
                 x.icon = icon;
                 x.name = name;
+                if let Some(c) = color {
+                    x.color = c;
+                }
             });
         });
     }

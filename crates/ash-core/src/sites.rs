@@ -432,7 +432,17 @@ pub fn site_name(f: &PageFacts, host: &str) -> String {
     let known = host_name(host.trim_start_matches("www."));
     let parts: Vec<&str> = f.title.split([" - ", " | ", " – ", " — ", " · ", ": "].map(|s| s.to_string()).iter().find(|s| f.title.contains(s.as_str())).map_or("\n", |s| s.as_str())).map(str::trim).collect();
     let squeeze = |s: &str| s.to_lowercase().replace([' ', '-', '.'], "");
-    parts.iter().find(|p| squeeze(p).contains(&squeeze(&known)) && p.chars().count() <= 28).map(|p| p.to_string()).unwrap_or(known)
+    if let Some(p) = parts.iter().find(|p| squeeze(p).contains(&squeeze(&known)) && p.chars().count() <= 28) {
+        return p.to_string();
+    }
+    // "… from the Guardian" → theguardian.com.
+    let words: Vec<&str> = f.title.split_whitespace().collect();
+    let written = (0..words.len()).flat_map(|i| (i + 1..=words.len().min(i + 4)).map(move |j| (i, j))).map(|(i, j)| words[i..j].join(" ")).find(|w| squeeze(w) == squeeze(&known));
+    if let Some(w) = written {
+        let mut c = w.chars();
+        return c.next().map(|a| a.to_uppercase().chain(c).collect()).unwrap_or(known);
+    }
+    known
 }
 
 #[cfg(test)]
@@ -535,6 +545,7 @@ mod tests {
         assert_eq!(named("x", "GitHub", "github.com"), "GitHub");
         assert_eq!(named("GitHub · Build software", "", "github.com"), "GitHub");
         assert_eq!(named("Home - BBC News", "", "www.bbc.co.uk"), "BBC News");
+        assert_eq!(named("Latest news and opinion from the Guardian", "", "www.theguardian.com"), "The Guardian");
         assert_eq!(named("Welcome!", "", "www.example.com"), "Example");
     }
 
