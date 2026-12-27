@@ -379,7 +379,7 @@ Click 6 600; Start-Sleep -Seconds 1
 $from = LogCount
 Click $mid 24; Start-Sleep -Seconds 1
 Click ($mid + 141) 300; Start-Sleep -Seconds 2; Shot 'video-empty'
-foreach ($u in 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'https://vimeo.com/76979871', 'https://www.twitch.tv/monstercat') {
+foreach ($u in 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'https://vimeo.com/22439234', 'https://www.twitch.tv/monstercat') {
   Set-Clipboard $u; Keys '^v'; Start-Sleep -Seconds 3
 }
 Check 'the wall is drawn' (Until 30 { (LogSince $from) -match 'pages: video drawn' })

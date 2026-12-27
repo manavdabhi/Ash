@@ -15,7 +15,8 @@ const at = (domain) => host === domain || host.endsWith(`.${domain}`);
 const bridge = window.chrome?.webview;
 const send = bridge?.postMessage?.bind(bridge);
 const tell = (what, more = {}) => {
-  if (top_ && send) send({ ash: what, ...more });
+  // As text: Tauri listens too, and an object is lost on the way to Ash because Tauri can't read it.
+  if (top_ && send) send(`ash:${JSON.stringify({ ash: what, ...more })}`);
 };
 
 const styles = (root, css) => {

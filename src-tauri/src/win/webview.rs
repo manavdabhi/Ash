@@ -187,10 +187,10 @@ pub fn hook(w: &PlatformWebview, hooks: Hooks) {
         let _ = core.add_WebResourceRequested(&requested, &mut token);
         let message = WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
             let Some(a) = args else { return Ok(()) };
-            let json = text(|p| a.WebMessageAsJson(p));
-            // Tauri's own messages are strings.
-            if json.starts_with('{') && json.len() < 1 << 20 {
-                if let Ok(v) = serde_json::from_str::<serde_json::Value>(&json) {
+            let said = text(|p| a.TryGetWebMessageAsString(p));
+            // The others are Tauri's own.
+            if let Some(json) = said.strip_prefix("ash:").filter(|j| j.len() < 1 << 20) {
+                if let Ok(v) = serde_json::from_str::<serde_json::Value>(json) {
                     says(v, text(|p| a.Source(p)));
                 }
             }
