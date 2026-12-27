@@ -365,10 +365,13 @@ Click $mid 24; Start-Sleep -Seconds 1
 Keys '3'; Start-Sleep -Seconds 1
 Click ($mid - 233) 35; Start-Sleep -Seconds 2
 Set-Clipboard 'https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf'
+Keys '^v'; Start-Sleep -Seconds 5
+# YouTube wants a sign-in from machines in data centres; SoundCloud plays anywhere.
+Set-Clipboard 'https://soundcloud.com/forss/flickermood'
 Keys '^v'; Start-Sleep -Seconds 5; Shot 'saved'
 $kept = Get-Content (Join-Path $home2 'library.json') -Raw -ErrorAction SilentlyContinue
 Check 'it saves a playlist' ($kept -match 'PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf')
-"      title: $(($kept | ConvertFrom-Json).music[0].title)"
+"      titles: $((($kept | ConvertFrom-Json).music | ForEach-Object title) -join ' | ')"
 Click ($mid - 267) 163
 Check 'and plays it out of sight' (Until 40 { (LogSince $from) -match 'pages: music plays' })
 Start-Sleep -Seconds 8; Shot 'saved-playing'
