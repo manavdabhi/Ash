@@ -53,6 +53,8 @@ function make(v: Video): Tile {
   const box = document.createElement("div");
   box.className = "box";
   box.style.setProperty("--c", v.color || "#8b5cf6");
+  // While its page loads there's no player yet to say it was clicked.
+  box.addEventListener("click", () => v.id !== lib?.main && api.videoFocus(v.id).catch(() => {}));
   const heard = (what: Said, on: boolean) => {
     if (what === "staged" || what === "stuck") box.classList.add("is-ready");
     if (what === "stuck") api.videoOnPage(v.id).catch(() => {});
