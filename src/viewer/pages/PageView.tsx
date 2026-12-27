@@ -407,7 +407,8 @@ export function PageView({ doc, room }: { doc: Doc; room: PagesRoom }) {
       {s.side ? <Side room={room} go={(i) => go(i)} /> : null}
       <div className="pages__room">
         <div className="pages__scroll no-slide" ref={scroller} onScroll={look} onPointerUp={() => window.setTimeout(selected)} onPointerDown={() => (setBubble(null), setCut(null))} tabIndex={-1}>
-          <div className="pages__long" style={{ height: laid.height + 92, width: laid.width }}>
+          {/* clientWidth is rounded: on a 125 % screen a width in pixels could stick out by a hair. */}
+          <div className="pages__long" style={{ height: laid.height + 92, width: laid.width > box.w ? laid.width : "100%" }}>
             {leaves.slice(range[0], range[1] + 1).map((l, i) => {
               const n = range[0] + i;
               return laid.places[n] ? <LeafView key={l.key} room={room} leaf={l} place={laid.places[n]} size={room.sizeOf(l, sizes)} near={Math.abs(n - s.spot.page)} links={links} onCut={setCut} /> : null;
