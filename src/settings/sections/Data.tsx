@@ -14,7 +14,7 @@ export function Data() {
   return (
     <>
       <Section title="Your data" hint="Everything Ash stores lives in one folder on this PC. Nothing is uploaded.">
-        <Row label="Export everything" hint="Activity, clipboard, shelf, notes, reminders and settings as one JSON file.">
+        <Row label="Export everything" hint="Activity, clipboard, shelf, typewriter pages, reminders and settings as one JSON file.">
           <button
             className="s-btn"
             onClick={() =>
@@ -43,11 +43,11 @@ export function Data() {
         <Row label="Shelf">
           <ConfirmButton label="Clear" onConfirm={() => clear("shelf", "Shelf")} />
         </Row>
-        <Row label="Reminders & focus history">
-          <ConfirmButton label="Clear" onConfirm={() => clear("reminders", "Reminders & focus history")} />
+        <Row label="Reminders">
+          <ConfirmButton label="Clear" onConfirm={() => clear("reminders", "Reminders")} />
         </Row>
-        <Row label="Notes">
-          <ConfirmButton label="Clear" onConfirm={() => clear("notes", "Notes")} />
+        <Row label="Typewriter pages">
+          <ConfirmButton label="Clear" onConfirm={() => clear("notes", "Typewriter pages")} />
         </Row>
         <Row label="Everything">
           <ConfirmButton danger label="Clear all data" onConfirm={() => clear("all", "All data")} />

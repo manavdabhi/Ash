@@ -16,11 +16,10 @@ import {
   Inbox,
   MessageCircle,
   Keyboard,
-  NotebookPen,
   Palette,
+  Plug,
   Settings2,
   Sparkles,
-  Timer,
   type LucideIcon,
 } from "lucide-react";
 import { motion, useTransform, type MotionValue } from "motion/react";
@@ -32,22 +31,17 @@ import { showModule, stepModule } from "@/overlay/controller";
 import { DOCK } from "@/overlay/layout";
 import { useData } from "@/store/data";
 import { MODULES, useUi, type ModuleId } from "@/store/ui";
-import { ClaudeMark } from "../ui/ClaudeMark";
-import { DiscordMark } from "../ui/DiscordMark";
 
 export const MODULE_META: Record<ModuleId, { label: string; icon: LucideIcon }> = {
   home: { label: "Home", icon: Home },
-  claude: { label: "Claude", icon: ((p: { size?: number }) => <ClaudeMark size={p.size} color="currentColor" />) as unknown as LucideIcon },
+  claude: { label: "Connect", icon: Plug },
   media: { label: "Music", icon: AudioLines },
   ask: { label: "Ask", icon: Sparkles },
-  focus: { label: "Focus", icon: Timer },
   inbox: { label: "Inbox", icon: MessageCircle },
   calendar: { label: "Calendar", icon: CalendarDays },
   shelf: { label: "Tray", icon: Inbox },
   clips: { label: "Clips", icon: Clipboard },
-  notes: { label: "Notes", icon: NotebookPen },
   type: { label: "Typewriter", icon: Keyboard },
-  discord: { label: "Discord", icon: ((p: { size?: number }) => <DiscordMark size={p.size} />) as unknown as LucideIcon },
   apps: { label: "Apps", icon: AppWindow },
   video: { label: "Video", icon: Clapperboard },
   activity: { label: "Activity", icon: Activity },
@@ -59,13 +53,12 @@ export function Tabs() {
   const active = useUi((s) => s.module);
   const unread = useData((s) => s.unread);
   const waiting = useData((s) => s.apps.questions.length > 0 || s.claude.sessions.some((c) => c.phase === "waiting"));
-  const news = useData((s) => (s.chats.discord?.unread ?? 0) > 0);
   return (
     <nav className="tabs" aria-label="Cards">
       {MODULES.map((id, i) => {
         const { label, icon: Icon } = MODULE_META[id];
         const on = id === active;
-        const dot = !on && ((id === "inbox" && unread > 0) || (id === "claude" && waiting) || (id === "discord" && news));
+        const dot = !on && ((id === "inbox" && unread > 0) || (id === "claude" && waiting));
         return (
           <motion.button
             key={id}

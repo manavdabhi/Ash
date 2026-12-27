@@ -1,15 +1,21 @@
-// Any installed app, inside Ash: pick one and its window is laid on this card
-// instead of the desktop, without a button in the taskbar. Every app is a tab.
+// Any installed app and any website, inside Ash: an app's window is laid on
+// this card instead of the desktop, a website comes without a browser around
+// it. Each one is a tab.
 
-import { AppWindow, ArrowUpRight, Plus, Search, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { AppWindow, ArrowLeft, ArrowUpRight, Bookmark, ExternalLink, Globe, Plus, RotateCw, Search, ShieldCheck, Sparkles, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { InstalledApp } from "@/bindings/InstalledApp";
 import type { OpenWindow } from "@/bindings/OpenWindow";
+import type { PageState } from "@/bindings/PageState";
+import type { SavedSite } from "@/bindings/SavedSite";
 import { api } from "@/lib/backend";
-import { setFull } from "@/overlay/controller";
+import { isLink } from "@/lib/links";
+import { openSite, setFull } from "@/overlay/controller";
 import { useData } from "@/store/data";
-import { useUi } from "@/store/ui";
+import { useUi, type AppTab } from "@/store/ui";
+import { AppBadge } from "../ui/AppBadge";
 import { CardTools } from "../ui/CardTools";
+import { PagePane } from "../ui/PagePane";
 import { usePane } from "../ui/usePane";
 
 /** Icons once fetched, for as long as Ash runs. */
@@ -20,19 +26,29 @@ function Icon({ src, size }: { src: string | null | undefined; size: number }) {
   return src ? <img src={src} width={size} height={size} alt="" draggable={false} /> : <AppWindow size={size * 0.75} strokeWidth={1.5} />;
 }
 
+function SiteIcon({ site, size }: { site: SavedSite; size: number }) {
+  return site.icon ? <img src={site.icon} width={size} height={size} alt="" draggable={false} /> : <AppBadge name={site.name} accent={site.color} size={size} />;
+}
+
+const go = (tab: AppTab | null) => useUi.setState({ tab });
+
 export function AppsCard() {
-  const at = useUi((s) => s.hosted);
-  const tabs = useData((s) => s.hosted);
-  const current = tabs.find((t) => t.id === at) ?? null;
-  const go = (id: number | null) => useUi.setState({ hosted: id });
+  const tab = useUi((s) => s.tab);
+  const apps = useData((s) => s.hosted);
+  const pages = useData((s) => s.pages);
+  const saved = useData((s) => s.library.sites);
+  const sites = Object.values(pages).filter((p) => p.kind === "site" && p.site);
+  const app = tab && "app" in tab ? (apps.find((t) => t.id === tab.app) ?? null) : null;
+  const page = tab && "page" in tab ? (sites.find((p) => p.key === tab.page) ?? null) : null;
+  const siteOf = (p: PageState) => saved.find((s) => s.id === p.site!.id) ?? p.site!;
 
   return (
     <div className="chat">
       <header>
         <div className="chat__tabs apptabs hscroll">
-          {tabs.map((t) => (
-            <div key={t.id} className={`apptab${t.id === at ? " is-on" : ""}`}>
-              <button title={t.title} aria-pressed={t.id === at} onClick={() => go(t.id)}>
+          {apps.map((t) => (
+            <div key={`a${t.id}`} className={`apptab${t === app ? " is-on" : ""}`}>
+              <button title={t.title} aria-pressed={t === app} onClick={() => go({ app: t.id })}>
                 <Icon src={t.icon} size={16} />
                 <b>{t.title || t.name}</b>
               </button>
@@ -41,19 +57,85 @@ export function AppsCard() {
               </button>
             </div>
           ))}
-          <button className={`icon-btn${current ? "" : " is-on"}`} title="Open an app" onClick={() => go(null)}>
+          {sites.map((p) => {
+            const s = siteOf(p);
+            return (
+              <div key={p.key} className={`apptab apptab--site${p === page ? " is-on" : ""}`} style={{ "--c": s.color } as CSSProperties}>
+                <button title={p.title || s.name} aria-pressed={p === page} onClick={() => go({ page: p.key })}>
+                  <SiteIcon site={s} size={16} />
+                  <b>{s.name}</b>
+                  {p.unread > 0 ? <i>{p.unread > 99 ? "99+" : p.unread}</i> : null}
+                </button>
+                <button className="apptab__x" title={`Close ${s.name}`} onClick={() => api.pageClose(p.key)}>
+                  <X size={11} />
+                </button>
+              </div>
+            );
+          })}
+          <button className={`icon-btn${app || page ? "" : " is-on"}`} title="Open an app or a website" onClick={() => go(null)}>
             <Plus size={15} />
           </button>
         </div>
-        {current && !current.starting ? (
-          <button className="chip" title="Give it back to the desktop, as it was" onClick={() => api.hostedRelease(current.id)}>
+        {app && !app.starting ? (
+          <button className="chip" title="Give it back to the desktop, as it was" onClick={() => api.hostedRelease(app.id)}>
             <ArrowUpRight size={12} /> To the desktop
           </button>
         ) : null}
+        {page ? <SiteTools page={page} site={siteOf(page)} kept={saved.some((s) => s.id === page.site!.id)} /> : null}
         <CardTools />
+        {page?.ready && page.loading ? <i className="chat__line" style={{ "--c": siteOf(page).color } as CSSProperties} /> : null}
       </header>
-      {current ? <AppPane key={current.id} id={current.id} /> : <Chooser />}
+      {app ? (
+        <AppPane key={app.id} id={app.id} />
+      ) : page ? (
+        <PagePane
+          key={page.key}
+          page={page.key}
+          name={siteOf(page).name}
+          icon={<SiteIcon site={siteOf(page)} size={44} />}
+          color={siteOf(page).color}
+          hint="Need to sign in? Once is enough, and Ash can’t see your password."
+        />
+      ) : (
+        <Chooser />
+      )}
     </div>
+  );
+}
+
+function SiteTools({ page, site, kept }: { page: PageState; site: SavedSite; kept: boolean }) {
+  const dark = useData((s) => s.settings?.web.dark ?? true);
+  return (
+    <>
+      {page.popup ? (
+        <span className="popup" title={page.popup}>
+          <ShieldCheck size={12} /> Stopped a pop-up
+          <button onClick={() => (api.pagePopupSeen(page.key), openSite(page.popup!).catch(() => {}))}>Open</button>
+          <button title="Leave it" onClick={() => api.pagePopupSeen(page.key)}>
+            <X size={11} />
+          </button>
+        </span>
+      ) : null}
+      {!kept ? (
+        <button className="chip" title="Keep this website in Apps" onClick={() => api.siteKeep(page.key)}>
+          <Bookmark size={12} /> Keep
+        </button>
+      ) : null}
+      <button className="icon-btn" title="Back" disabled={!page.back} onClick={() => api.pageBack(page.key)}>
+        <ArrowLeft size={14} />
+      </button>
+      <button className="icon-btn" title="Reload" onClick={() => api.pageReload(page.key)}>
+        <RotateCw size={14} />
+      </button>
+      {dark ? (
+        <button className={`icon-btn${site.plain ? "" : " is-on"}`} title={site.plain ? "Give it Ash's looks" : "Show it with its own looks"} aria-pressed={!site.plain} onClick={() => api.sitePlain(page.key, !site.plain)}>
+          <Sparkles size={14} />
+        </button>
+      ) : null}
+      <button className="icon-btn" title="Open in your browser" onClick={() => api.pageOutside(page.key)}>
+        <ExternalLink size={14} />
+      </button>
+    </>
   );
 }
 
@@ -87,6 +169,7 @@ function AppPane({ id }: { id: number }) {
 function Chooser() {
   const recent = useData((s) => s.library.recentApps);
   const tabs = useData((s) => s.hosted);
+  const sites = useData((s) => s.library.sites);
   const [all, setAll] = useState(known);
   const [windows, setWindows] = useState<OpenWindow[]>([]);
   const [find, setFind] = useState("");
@@ -137,7 +220,7 @@ function Chooser() {
   const launch = async (a: InstalledApp) => {
     setError(null);
     try {
-      useUi.setState({ hosted: await api.hostedLaunch(a.id, a.name) });
+      go({ app: await api.hostedLaunch(a.id, a.name) });
     } catch (e) {
       setError(String(e));
     }
@@ -145,11 +228,23 @@ function Chooser() {
   const bring = async (w: OpenWindow) => {
     setError(null);
     try {
-      useUi.setState({ hosted: await api.hostedBring(w.id) });
+      go({ app: await api.hostedBring(w.id) });
     } catch (e) {
       setError(String(e));
     }
   };
+  /** A link is kept, and opens right away. */
+  const site = async (what: string, keep: boolean) => {
+    setError(null);
+    try {
+      if (keep) await api.siteAdd(what);
+      await openSite(what);
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+  const link = isLink(find);
+  const web = words && !link ? sites.filter((s) => s.name.toLowerCase().includes(words) || s.url.includes(words)) : sites;
   const tile = (a: InstalledApp) => (
     <button key={a.id} className="apptile" title={a.name} onClick={() => launch(a)}>
       <Icon src={icons.get(a.id)} size={32} />
@@ -163,14 +258,58 @@ function Chooser() {
         className="linkbox"
         onSubmit={(e) => {
           e.preventDefault();
-          if (shown[0]) launch(shown[0]);
+          if (link) site(find.trim(), true);
+          else if (web[0] && words) site(web[0].id, false);
+          else if (shown[0]) launch(shown[0]);
         }}
       >
-        <Search size={13} />
-        <input value={find} autoFocus spellCheck={false} placeholder="Find an app, Enter opens the first" onChange={(e) => setFind(e.target.value)} />
+        {link ? <Globe size={13} /> : <Search size={13} />}
+        <input
+          value={find}
+          autoFocus
+          spellCheck={false}
+          placeholder="Find an app, or paste a link to a website"
+          onChange={(e) => {
+            setFind(e.target.value);
+            setError(null);
+          }}
+          onPaste={(e) => {
+            const text = e.clipboardData.getData("text").trim();
+            if (find || !isLink(text)) return;
+            e.preventDefault();
+            site(text, true);
+          }}
+        />
         {error ? <span className="linkbox__say is-err">{error}</span> : null}
       </form>
       <div className="chooseapp__list">
+        {link ? (
+          <button className="openlink" onClick={() => site(find.trim(), true)}>
+            <Globe size={18} />
+            <span>
+              <b>Open {find.trim().replace(/^https?:\/\/(www\.)?/, "")}</b>
+              <small>It’s kept here, too. Press Enter.</small>
+            </span>
+          </button>
+        ) : null}
+        {web.length ? (
+          <>
+            <h4>Websites</h4>
+            <div className="apptiles">
+              {web.map((s) => (
+                <div key={s.id} className="apptile sitetile" style={{ "--c": s.color } as CSSProperties}>
+                  <button title={s.url} onClick={() => site(s.id, false)}>
+                    <SiteIcon site={s} size={32} />
+                    <span>{s.name}</span>
+                  </button>
+                  <button className="song__x" title={`Remove ${s.name}`} onClick={() => api.siteRemove(s.id)}>
+                    <X size={11} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : null}
         {often.length ? (
           <>
             <h4>Last used here</h4>
@@ -193,8 +332,12 @@ function Chooser() {
             </div>
           </>
         ) : null}
-        <h4>{words ? (shown.length ? "Found" : "No app by that name") : all ? "All apps" : "Looking for your apps…"}</h4>
-        <div className="apptiles">{shown.map(tile)}</div>
+        {link ? null : (
+          <>
+            <h4>{words ? (shown.length ? "Apps" : web.length ? "No app by that name" : "Nothing by that name. A link to a website works, too.") : all ? "All apps" : "Looking for your apps…"}</h4>
+            <div className="apptiles">{shown.map(tile)}</div>
+          </>
+        )}
       </div>
     </div>
   );

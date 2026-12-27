@@ -1,25 +1,23 @@
 // Music: album art, live progress, controls, and lyrics that follow along.
 // Works with anything Windows' media controls see (Spotify, browsers, VLC…).
-// Beside it: the playlists and favourites you saved, and YouTube, YouTube
-// Music and Spotify themselves to play them on.
+// Beside it, Saved: the links to music you keep. A tap plays one; the page it
+// comes from stays out of sight.
 
-import { Bookmark, BookmarkCheck, ExternalLink, Heart, Music2, Pause, Play, Plus, RotateCcw, RotateCw, SkipBack, SkipForward, X } from "lucide-react";
+import { Bookmark, ExternalLink, Heart, Music2, Pause, Play, Plus, RotateCcw, RotateCw, SkipBack, SkipForward, UserRound, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { memo, useEffect, useState, type ReactNode } from "react";
+import { memo, useState, type ReactNode } from "react";
 import type { MediaAction } from "@/bindings/MediaAction";
 import type { MediaState } from "@/bindings/MediaState";
 import type { SavedMusic } from "@/bindings/SavedMusic";
 import { api } from "@/lib/backend";
-import { CHATS } from "@/lib/chats";
 import { trackTime } from "@/lib/format";
+import { isLink } from "@/lib/links";
 import { useStill } from "@/lib/music";
-import { setMusic } from "@/overlay/controller";
+import { openSite, playSaved, setMusic } from "@/overlay/controller";
 import { useData } from "@/store/data";
 import { useUi, type MusicView } from "@/store/ui";
 import { Bars } from "../Equalizer";
-import { CardTools } from "../ui/CardTools";
 import { usePosition } from "../ui/hooks";
-import { PagePane } from "../ui/PagePane";
 import { Lyrics } from "./Lyrics";
 
 /** Where the song is. On its own, so that only this redraws as time passes. */
@@ -56,14 +54,11 @@ const Controls = memo(function Controls({ playing, canPrev, canNext, canToggle, 
 const VIEWS: [MusicView, string][] = [
   ["now", "Now"],
   ["saved", "Saved"],
-  ["youtube", "YouTube"],
-  ["ytmusic", "YT Music"],
-  ["spotify", "Spotify"],
 ];
 
 export function MediaCard() {
   const view = useUi((s) => s.music);
-  const page = view !== "now" && view !== "saved";
+  const starting = useUi((s) => s.starting);
   return (
     <div className="chat music">
       <header>
@@ -74,63 +69,25 @@ export function MediaCard() {
             </button>
           ))}
         </div>
-        {page ? (
-          <>
-            <Save key={view} site={view} />
-            <button className="icon-btn" title="Open in your browser" onClick={() => api.chatOutside(view)}>
-              <ExternalLink size={14} />
-            </button>
-            <CardTools />
-          </>
-        ) : null}
       </header>
-      {page ? (
-        <PagePane key={view} site={view} hint={`Sign in here once to have your own playlists and favourites. Ash can’t see your password.`} />
-      ) : (
-        <div className="music__body">{view === "saved" ? <Saved /> : <Now />}</div>
-      )}
+      <div className="music__body">{view === "saved" ? <Saved /> : starting ? <Starting key={starting.what} /> : <Now />}</div>
     </div>
   );
 }
 
-/** Keep the playlist, album or song that's open on the page. */
-function Save({ site }: { site: string }) {
-  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (!said) return;
-    const t = window.setTimeout(() => setSaid(null), 5000);
-    return () => window.clearTimeout(t);
-  }, [said]);
-  const save = async () => {
-    setBusy(true);
-    try {
-      const l = await api.musicSaveOpen(site);
-      setSaid({ ok: true, text: `Saved: ${l.music[0]?.title ?? ""}` });
-    } catch (e) {
-      setSaid({ ok: false, text: String(e) });
-    }
-    setBusy(false);
-  };
-  return (
-    <>
-      {said ? <span className={`linkbox__say${said.ok ? "" : " is-err"}`}>{said.text}</span> : null}
-      <button className="chip" disabled={busy} title="Keep what's open here under Saved" onClick={save}>
-        {said?.ok ? <BookmarkCheck size={12} /> : <Bookmark size={12} />} {busy ? "Saving…" : "Save this"}
-      </button>
-    </>
-  );
-}
+const FROM: Record<SavedMusic["service"], string> = { youtube: "YouTube", ytmusic: "YouTube Music", spotify: "Spotify", web: "" };
 
-/** Everyone's own favourites: they open once you're signed in. */
-const FAVOURITES: [string, string, string][] = [
-  ["https://open.spotify.com/collection/tracks", "Liked songs", "Spotify"],
-  ["https://www.youtube.com/playlist?list=LL", "Liked videos", "YouTube"],
-  ["https://music.youtube.com/playlist?list=LM", "Liked music", "YouTube Music"],
+/** Everyone's own favourites: here once you're signed in. */
+const FAVOURITES: [string, string, SavedMusic["service"]][] = [
+  ["https://open.spotify.com/collection/tracks", "Liked songs", "spotify"],
+  ["https://music.youtube.com/playlist?list=LM", "Liked music", "ytmusic"],
+  ["https://www.youtube.com/playlist?list=LL", "Liked videos", "youtube"],
 ];
 
 function Saved() {
   const music = useData((s) => s.library.music);
+  const google = useData((s) => s.accounts.google.length > 0);
+  const spotify = useData((s) => s.accounts.spotify);
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -147,14 +104,7 @@ function Saved() {
     }
     setBusy(false);
   };
-  const play = async (what: string) => {
-    setError(null);
-    try {
-      setMusic((await api.musicPlay(what)) as MusicView);
-    } catch (e) {
-      setError(String(e));
-    }
-  };
+  const favourites = FAVOURITES.filter(([url, , from]) => (from === "spotify" ? spotify : google) && !music.some((m) => m.url === url));
   return (
     <div className="saved">
       <form
@@ -169,51 +119,106 @@ function Saved() {
           value={link}
           autoFocus
           spellCheck={false}
-          placeholder="Paste a playlist, album or song link from YouTube or Spotify"
+          placeholder="Paste a link to a song, album or playlist"
           onChange={(e) => {
             setLink(e.target.value);
             setError(null);
+          }}
+          onPaste={(e) => {
+            const text = e.clipboardData.getData("text").trim();
+            if (link || busy || !isLink(text)) return;
+            e.preventDefault();
+            add(text);
           }}
         />
         {busy ? <i className="dots" /> : null}
         {error ? <span className="linkbox__say is-err">{error}</span> : null}
       </form>
-      <div className="saved__list">
-        {FAVOURITES.filter(([url]) => !music.some((m) => m.url === url)).map(([url, title, by]) => (
-          <button key={url} className="song" title={`Play your ${title.toLowerCase()}`} onClick={() => play(url)}>
-            <span className="song__cover is-fav">
-              <Heart size={24} fill="currentColor" strokeWidth={0} />
-              <Play className="song__play" size={20} fill="currentColor" />
-            </span>
-            <b>{title}</b>
-            <small>{by}</small>
-          </button>
-        ))}
-        {music.map((m) => (
-          <Song key={m.id} m={m} play={() => play(m.id)} />
-        ))}
-      </div>
+      {music.length || favourites.length ? (
+        <div className="saved__list">
+          {favourites.map(([url, title, from]) => (
+            <button key={url} className="song" title={`Play your ${title.toLowerCase()}`} onClick={() => playSaved({ what: url, title, by: FROM[from], cover: null, url })}>
+              <span className="song__cover is-fav">
+                <Heart size={24} fill="currentColor" strokeWidth={0} />
+                <Play className="song__play" size={20} fill="currentColor" />
+              </span>
+              <b>{title}</b>
+              <small>{FROM[from]}</small>
+            </button>
+          ))}
+          {music.map((m) => (
+            <Song key={m.id} m={m} />
+          ))}
+        </div>
+      ) : (
+        <div className="empty">
+          <Music2 size={24} />
+          <b>Your music goes here</b>
+          <span>Copy a link from YouTube, Spotify, SoundCloud or any site and press Ctrl+V. It stays here with its cover; tap it to play.</span>
+        </div>
+      )}
     </div>
   );
 }
 
-function Song({ m, play }: { m: SavedMusic; play: () => void }) {
+function Song({ m }: { m: SavedMusic }) {
+  const from = FROM[m.service] || m.kind;
   return (
     <div className="song">
-      <button title={`Play ${m.title}`} onClick={play}>
+      <button title={`Play ${m.title}`} onClick={() => playSaved({ what: m.id, title: m.title, by: m.by || from, cover: m.cover, url: m.url })}>
         <span className="song__cover">
           {m.cover ? <img src={m.cover} alt="" draggable={false} /> : <Music2 size={24} />}
           <Play className="song__play" size={20} fill="currentColor" />
         </span>
         <b>{m.title}</b>
-        <small>
-          {CHATS[m.service].name}
-          {m.by ? ` · ${m.by}` : ` ${m.kind}`}
-        </small>
+        <small>{m.by && m.by !== from ? `${m.by} · ${from}` : from}</small>
       </button>
       <button className="song__x" title="Remove from Saved" onClick={() => api.musicRemove(m.id)}>
         <X size={11} />
       </button>
+    </div>
+  );
+}
+
+/** Something from Saved is on its way, or won't come. */
+function Starting() {
+  const m = useUi((s) => s.starting)!;
+  const page = useData((s) => s.pages.music);
+  const error = page?.error ?? null;
+  const away = () => useUi.setState({ starting: null });
+  return (
+    <div className="starting">
+      <span className={`starting__art${error ? "" : " is-coming"}`}>{m.cover ? <img src={m.cover} alt="" /> : <Music2 size={30} />}</span>
+      <div>
+        <b>{m.title}</b>
+        <small>{m.by}</small>
+        {error ? (
+          <>
+            <span>{error}</span>
+            <div className="starting__do">
+              {page?.signin ? (
+                <button className="chip" onClick={() => api.accountOpen(/spotify/.test(m.url) ? "spotify" : "google")}>
+                  <UserRound size={12} /> Sign in
+                </button>
+              ) : null}
+              <button className="chip" onClick={() => playSaved(m)}>
+                <RotateCw size={12} /> Try again
+              </button>
+              <button className="chip" title="In a tab of Apps" onClick={() => (away(), openSite(m.url).catch(() => {}))}>
+                <ExternalLink size={12} /> Open its page
+              </button>
+              <button className="chip" onClick={away}>
+                <X size={12} /> Leave it
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <i className="pane__load" />
+            <span>Starting…</span>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -228,7 +233,7 @@ function Now() {
       <div className="empty">
         <Music2 size={24} />
         <b>Nothing playing</b>
-        <span>Play something in Spotify, YouTube, VLC or any player and it shows up here.</span>
+        <span>Tap something you saved, or play it in any app: it shows up here.</span>
         <button className="chip" onClick={() => setMusic("saved")}>
           <Bookmark size={12} /> Play something I saved
         </button>

@@ -3,7 +3,7 @@
 // UI can be previewed and screenshot-tested without Windows.
 
 import type { ActivityStats } from "@/bindings/ActivityStats";
-import type { ChatState } from "@/bindings/ChatState";
+import type { Accounts } from "@/bindings/Accounts";
 import type { ClaudeState } from "@/bindings/ClaudeState";
 import type { Lyrics } from "@/bindings/Lyrics";
 import type { LyricsHit } from "@/bindings/LyricsHit";
@@ -12,6 +12,8 @@ import type { PermissionChoice } from "@/bindings/PermissionChoice";
 import type { PhoneShare } from "@/bindings/PhoneShare";
 import type { HostedApp } from "@/bindings/HostedApp";
 import type { InstalledApp } from "@/bindings/InstalledApp";
+import type { PageState } from "@/bindings/PageState";
+import type { Shield } from "@/bindings/Shield";
 import type { Library } from "@/bindings/Library";
 import type { OpenWindow } from "@/bindings/OpenWindow";
 import type { WallLayout } from "@/bindings/WallLayout";
@@ -105,7 +107,12 @@ export const EV = {
   resources: "ash://resources",
   claude: "ash://claude",
   apps: "ash://apps",
-  chat: "ash://chat",
+  page: "ash://page",
+  pageClosed: "ash://page-closed",
+  pageOpen: "ash://page-open",
+  accounts: "ash://accounts",
+  shield: "ash://shield",
+  videoFull: "ash://video-full",
   library: "ash://library",
   hosted: "ash://hosted",
   seen: "ash://seen",
@@ -120,7 +127,6 @@ export const EV = {
   shelf: "ash://shelf",
   drop: "ash://drop",
   settings: "ash://settings",
-  timer: "ash://timer",
   reminders: "ash://reminders",
   inbox: "ash://inbox",
 } as const;
@@ -190,11 +196,6 @@ export const api = {
   appInfo: () => call<AppInfo>("app_info"),
   openDataFolder: () => call<void>("open_data_folder"),
   previewChime: () => call<void>("preview_chime"),
-  timerStart: (minutes: number, label?: string) => call<void>("timer_start", { minutes, label: label ?? null }),
-  timerPause: () => call<void>("timer_pause"),
-  timerResume: () => call<void>("timer_resume"),
-  timerStop: () => call<void>("timer_stop"),
-  timerAdd: (minutes: number) => call<void>("timer_add", { minutes }),
   remindersList: () => call<Reminder[]>("reminders_list"),
   reminderAdd: (reminder: NewReminder) => call<Reminder>("reminder_add", { reminder }),
   reminderDelete: (id: number) => call<void>("reminder_delete", { id }),
@@ -213,23 +214,40 @@ export const api = {
   setFull: (on: boolean) => call<void>("set_full", { on }),
   setPinned: (on: boolean) => call<void>("set_pinned", { on }),
   saveText: (name: string, text: string) => call<boolean>("save_text", { name, text }),
-  chats: () => call<ChatState[]>("chats"),
-  chatShow: (site: string, rect: Rect, zoom: number, focus: boolean) => call<void>("chat_show", { site, rect, zoom, focus }),
-  chatHide: () => call<void>("chat_hide"),
-  chatReload: (site: string) => call<void>("chat_reload", { site }),
-  chatClose: (site: string) => call<void>("chat_close", { site }),
-  chatOutside: (site: string) => call<void>("chat_outside", { site }),
-  chatForget: () => call<void>("chat_forget"),
+  pages: () => call<PageState[]>("pages"),
+  pageShow: (key: string, rect: Rect, zoom: number, focus: boolean) => call<void>("page_show", { key, rect, zoom, focus }),
+  pageHide: () => call<void>("page_hide"),
+  pageBack: (key: string) => call<void>("page_back", { key }),
+  pageReload: (key: string) => call<void>("page_reload", { key }),
+  pageClose: (key: string) => call<void>("page_close", { key }),
+  pageOutside: (key: string) => call<void>("page_outside", { key }),
+  pagePopupSeen: (key: string) => call<void>("page_popup_seen", { key }),
+  pagesForget: () => call<void>("pages_forget"),
+  /** A tab for a saved website, a chat app's website (by its key), or a link. */
+  siteOpen: (what: string) => call<PageState>("site_open", { what }),
+  siteAdd: (link: string) => call<Library>("site_add", { link }),
+  siteKeep: (key: string) => call<Library>("site_keep", { key }),
+  siteRemove: (id: string) => call<Library>("site_remove", { id }),
+  /** Ash's looks for a tab's website, or its own. */
+  sitePlain: (key: string, plain: boolean) => call<Library>("site_plain", { key, plain }),
+  accounts: () => call<Accounts>("accounts"),
+  accountOpen: (which: "google" | "spotify", out = false) => call<void>("account_open", { which, out }),
+  shield: () => call<Shield>("shield"),
+  shieldUpdate: () => call<void>("shield_update"),
   library: () => call<Library>("library"),
   musicAdd: (link: string) => call<Library>("music_add", { link }),
-  musicSaveOpen: (site: string) => call<Library>("music_save_open", { site }),
   musicRemove: (id: string) => call<Library>("music_remove", { id }),
-  /** Play something saved or a link; tells which page it plays on. */
-  musicPlay: (what: string) => call<string>("music_play", { what }),
+  /** Play something saved, or a link, out of sight. */
+  musicPlay: (what: string) => call<void>("music_play", { what }),
   videoAdd: (link: string) => call<Library>("video_add", { link }),
   videoFiles: () => call<Library | null>("video_files"),
   videoRemove: (id: string) => call<Library>("video_remove", { id }),
   videoFocus: (id: string) => call<Library>("video_focus", { id }),
+  /** Its small player refuses: play it on its own page. */
+  videoOnPage: (id: string) => call<Library>("video_on_page", { id }),
+  /** Where the videos with a window of their own go on the wall. */
+  videoPlaces: (places: { id: string; rect: Rect }[]) => call<void>("video_places", { places }),
+  videoFull: () => call<void>("video_full"),
   videoHear: (id: string, on: boolean) => call<Library>("video_hear", { id, on }),
   videoLayout: (layout: WallLayout) => call<Library>("video_layout", { layout }),
   appsInstalled: () => call<InstalledApp[]>("apps_installed"),

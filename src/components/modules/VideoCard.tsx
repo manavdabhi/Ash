@@ -1,10 +1,12 @@
-// Several videos at once: YouTube, Twitch, Vimeo, links to video files and
-// files of this PC. The wall itself is a page of Ash's own (src/video), laid
-// over the pane like the others; click a video there to switch to it.
+// Several videos at once, from any link: YouTube, Twitch, Vimeo and others in
+// their own small players, everything else on its page, and files of this PC.
+// The wall itself is a page of Ash's own (src/video), laid over the pane; the
+// player on every video is Ash's (src-tauri/agent/player.js).
 
-import { FolderOpen, LayoutGrid, PanelLeft, Plus } from "lucide-react";
+import { Clapperboard, FolderOpen, LayoutGrid, PanelLeft, Plus } from "lucide-react";
 import { useState } from "react";
 import { api } from "@/lib/backend";
+import { isLink } from "@/lib/links";
 import { useData } from "@/store/data";
 import { CardTools } from "../ui/CardTools";
 import { PagePane } from "../ui/PagePane";
@@ -43,14 +45,14 @@ export function VideoCard() {
             value={link}
             autoFocus
             spellCheck={false}
-            placeholder="Paste a YouTube, Twitch or Vimeo link"
+            placeholder="Paste a link to any video"
             onChange={(e) => {
               setLink(e.target.value);
               setError(null);
             }}
             onPaste={(e) => {
               const text = e.clipboardData.getData("text").trim();
-              if (link || !/^(https?:\/\/)?[\w.-]+\.\w+\/\S+$/.test(text)) return;
+              if (link || !isLink(text)) return;
               e.preventDefault();
               addLink(text);
             }}
@@ -70,11 +72,11 @@ export function VideoCard() {
         <CardTools />
       </header>
       {videos.length ? (
-        <PagePane site="video" hint="Your videos are on their way." zoom={[1, 1]} focus={false} outside={false} />
+        <PagePane page="video" name="your videos" icon={<Clapperboard size={34} strokeWidth={1.5} />} color="#8b5cf6" hint="They play in Ash’s own player." zoom={[1, 1]} focus={false} outside={false} />
       ) : (
         <div className="pane">
           <b>Watch several videos at once</b>
-          <span>Copy a link from YouTube, Twitch or Vimeo and press Ctrl+V here, then add more. Or pick films from this PC. Up to nine play side by side; click one to switch to it and hear it.</span>
+          <span>Copy a link to a video, from any site, and press Ctrl+V here, then add more. Or pick films from this PC. Up to nine play side by side; click one to switch to it and hear it.</span>
         </div>
       )}
     </div>

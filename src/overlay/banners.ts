@@ -43,11 +43,6 @@ export function enqueue(queue: Queued[], banner: Banner, now: number): Queued[] 
   return [...rest.slice(0, idx), item, ...rest.slice(idx)];
 }
 
-/** Can this banner interrupt a focus session? Only important ones. */
-export function breaksFocus(b: Banner): boolean {
-  return RANK[b.priority] >= RANK.high;
-}
-
 /** Next banner worth showing, and the remaining queue. */
 export function dequeue(queue: Queued[], now: number): [Banner | null, Queued[]] {
   const fresh = queue.filter((q) => now - q.at <= maxAge(q.banner.priority));

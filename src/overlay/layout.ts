@@ -21,7 +21,7 @@ export interface Size {
 export const PAD = 14;
 
 /** The bar with the tabs, floating under an open card. */
-export const DOCK = { w: 664, h: 42, gap: 9 };
+export const DOCK = { w: 566, h: 42, gap: 9 };
 
 /** Each card's own size; the island resizes to fit as you switch. */
 export const CARD: Record<ModuleId, { w: number; h: number }> = {
@@ -29,14 +29,11 @@ export const CARD: Record<ModuleId, { w: number; h: number }> = {
   claude: { w: 690, h: 286 },
   media: { w: 672, h: 262 },
   ask: { w: 672, h: 188 },
-  focus: { w: 672, h: 216 },
   inbox: { w: 672, h: 232 },
   calendar: { w: 672, h: 258 },
   shelf: { w: 672, h: 226 },
   clips: { w: 672, h: 196 },
-  notes: { w: 672, h: 232 },
   type: { w: 720, h: 336 },
-  discord: { w: 964, h: 572 },
   apps: { w: 964, h: 572 },
   video: { w: 964, h: 572 },
   activity: { w: 672, h: 210 },
@@ -44,15 +41,15 @@ export const CARD: Record<ModuleId, { w: number; h: number }> = {
   system: { w: 672, h: 210 },
 };
 
-/** Cards that can fill the screen (Music only while it shows a page). */
-export const CAN_FILL: ReadonlySet<ModuleId> = new Set<ModuleId>(["type", "discord", "apps", "video", "media"]);
+/** Cards that can fill the screen. */
+export const CAN_FILL: ReadonlySet<ModuleId> = new Set<ModuleId>(["type", "apps", "video"]);
 
-/** Music's own views; a page needs the room of a chat. */
-export const MUSIC_SIZE = { now: CARD.media, saved: { w: 672, h: 390 }, page: { w: 964, h: 572 } };
+/** Music's own views. */
+export const MUSIC_SIZE: Record<MusicView, { w: number; h: number }> = { now: CARD.media, saved: { w: 672, h: 390 } };
 
 /** Compact widths by what is going on. */
-export type LiveKind = "claude" | "timer" | "media" | null;
-const LIVE_W: Record<Exclude<LiveKind, null>, number> = { claude: 268, timer: 196, media: 184 };
+export type LiveKind = "claude" | "media" | null;
+const LIVE_W: Record<Exclude<LiveKind, null>, number> = { claude: 268, media: 184 };
 
 export function isRichBanner(b: Pick<Banner, "body" | "actions" | "kind"> | null | undefined): boolean {
   return !!b && (!!b.body || (b.actions?.length ?? 0) > 0 || b.kind === "ashleyConfirm" || b.kind === "bluetooth");
@@ -139,7 +136,7 @@ export interface CardOpts {
 }
 
 export function cardSize(module: ModuleId, { heights, music = "now", win = { w: WINDOW_W, h: WINDOW_H }, scale = 1, full = false }: CardOpts = {}) {
-  const base = module === "media" ? MUSIC_SIZE[music === "now" || music === "saved" ? music : "page"] : CARD[module];
+  const base = module === "media" ? MUSIC_SIZE[music] : CARD[module];
   const room = roomFor(win, scale);
   if (full && CAN_FILL.has(module)) return { w: Math.floor(room.w), h: Math.floor(room.h) };
   return { w: Math.floor(Math.min(base.w, room.w)), h: Math.floor(Math.min(heights?.[module] ?? base.h, room.h)) };

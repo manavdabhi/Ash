@@ -14,9 +14,12 @@ thiserror.workspace = true
 rusqlite = { version = "0.41", features = ["bundled"] }
 ts-rs = { version = "12", features = ["serde-compat", "no-serde-warnings"] }
 qrcode = { version = "0.14", default-features = false }
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "ico", "webp"] }
 base64 = "0.22"
 sha2 = "0.10"
+url = "2"
+# Brave's ad blocker: matches addresses and page parts against public lists.
+adblock = { version = "0.14", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling"] }
 quick-xml = "0.42"
 # Talks to Ollama on 127.0.0.1 only, so no TLS here.
 ureq = { version = "3", default-features = false }

@@ -1,11 +1,13 @@
-//! What you keep in Ash to play again: playlists, songs and favourites from
-//! YouTube and Spotify, and the videos on the video wall. Links are understood
-//! here; only an address made from their id is ever opened.
+//! What you keep in Ash: music to play with one tap, the videos on the video
+//! wall, websites and the apps you used. Links are understood here; for the
+//! places Ash knows, only an address made from their id is ever opened.
 
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+
+use crate::sites::{self, SavedSite};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -14,20 +16,11 @@ pub enum Service {
     Youtube,
     Ytmusic,
     Spotify,
+    /// Anywhere else on the web.
+    Web,
 }
 
-impl Service {
-    /// The page that plays it (see `chats.rs`).
-    pub fn site(self) -> &'static str {
-        match self {
-            Service::Youtube => "youtube",
-            Service::Ytmusic => "ytmusic",
-            Service::Spotify => "spotify",
-        }
-    }
-}
-
-/// A saved playlist, song or album.
+/// A saved playlist, song, album or any page that plays music.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -35,7 +28,7 @@ pub struct SavedMusic {
     /// Made from the link: the same thing can't be saved twice.
     pub id: String,
     pub service: Service,
-    /// "playlist", "song", "album", "artist", "podcast"…
+    /// "playlist", "song", "album", "artist", "podcast"… or the site's name.
     pub kind: String,
     pub title: String,
     /// The channel or artist, if known.
@@ -55,7 +48,11 @@ pub enum VideoKind {
     Youtube,
     Twitch,
     Vimeo,
-    /// A video file on the web.
+    /// Another site's own small player.
+    Embed,
+    /// Only plays on its own page.
+    Page,
+    /// A video file or stream on the web.
     Web,
     /// A file on this PC.
     File,
@@ -73,6 +70,9 @@ pub struct Video {
     pub title: String,
     /// The address to open it in a browser (empty for files).
     pub url: String,
+    /// The colour of the place it comes from.
+    #[serde(default)]
+    pub color: String,
 }
 
 /// An app installed on this PC.
@@ -137,18 +137,28 @@ pub struct Library {
     pub heard: Vec<String>,
     /// Apps opened inside Ash, the latest first.
     pub recent_apps: Vec<String>,
+    /// Websites in the Apps section.
+    pub sites: Vec<SavedSite>,
 }
 
 /// More at once than any PC wants to play.
 pub const MAX_VIDEOS: usize = 9;
 const MAX_MUSIC: usize = 200;
 const MAX_RECENT: usize = 12;
+const MAX_SITES: usize = 60;
 
 impl Library {
     pub fn load(path: &Path) -> Library {
         let mut l: Library = std::fs::read(path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         l.music.truncate(MAX_MUSIC);
         l.videos.truncate(MAX_VIDEOS);
+        l.sites.truncate(MAX_SITES);
+        for v in &mut l.videos {
+            // Kept by an older Ash.
+            if v.color.is_empty() {
+                v.color = color_for(&v.url);
+            }
+        }
         l
     }
 
@@ -195,6 +205,26 @@ impl Library {
             if was_heard && self.heard.is_empty() && !self.main.is_empty() {
                 self.heard.push(self.main.clone());
             }
+        }
+    }
+
+    /// Its small player won't show it: play it on its own page instead.
+    pub fn play_on_page(&mut self, id: &str) -> bool {
+        match self.videos.iter_mut().find(|v| v.id == id) {
+            Some(v) if !v.url.is_empty() && !matches!(v.kind, VideoKind::Page | VideoKind::File | VideoKind::Web) => {
+                v.kind = VideoKind::Page;
+                v.src = v.url.clone();
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Keep a website. One that's there stays where it is.
+    pub fn add_site(&mut self, s: SavedSite) {
+        if !self.sites.iter().any(|x| x.id == s.id) {
+            self.sites.insert(0, s);
+            self.sites.truncate(MAX_SITES);
         }
     }
 
@@ -259,17 +289,23 @@ fn id(s: &str) -> Option<&str> {
 pub struct MusicLink {
     pub id: String,
     pub service: Service,
-    pub kind: &'static str,
+    pub kind: String,
     pub url: String,
 }
 
-/// A YouTube, YouTube Music or Spotify link to something that plays.
+/// Any link to music. YouTube, YouTube Music and Spotify are known; what
+/// plays elsewhere is found on its page.
 pub fn music_link(text: &str) -> Option<MusicLink> {
     // As Spotify's app copies it: spotify:playlist:37i9…
     if let Some(rest) = text.trim().strip_prefix("spotify:") {
         let parts: Vec<&str> = rest.split(':').collect();
         return spotify(&parts);
     }
+    let u = sites::parse_link(text)?;
+    let web = || {
+        let host = u.host_str().unwrap_or_default();
+        MusicLink { id: format!("web:{}", sites::short_hash(u.as_str())), service: Service::Web, kind: sites::host_name(host.trim_start_matches("www.")), url: u.to_string() }
+    };
     let l = parse(text)?;
     match l.host.as_str() {
         "open.spotify.com" => {
@@ -279,13 +315,13 @@ pub fn music_link(text: &str) -> Option<MusicLink> {
         }
         "music.youtube.com" => youtube(&l, Service::Ytmusic),
         "youtube.com" | "youtu.be" => youtube(&l, Service::Youtube),
-        _ => None,
+        _ => Some(web()),
     }
 }
 
 fn spotify(path: &[&str]) -> Option<MusicLink> {
-    let made = |kind, tail: String| {
-        Some(MusicLink { id: format!("spotify:{tail}"), service: Service::Spotify, kind, url: format!("https://open.spotify.com/{tail}") })
+    let made = |kind: &str, tail: String| {
+        Some(MusicLink { id: format!("spotify:{tail}"), service: Service::Spotify, kind: kind.into(), url: format!("https://open.spotify.com/{tail}") })
     };
     match path {
         ["collection", "tracks", ..] => made("favourites", "collection/tracks".into()),
@@ -307,17 +343,17 @@ fn spotify(path: &[&str]) -> Option<MusicLink> {
 
 fn youtube(l: &Link, service: Service) -> Option<MusicLink> {
     let host = if service == Service::Ytmusic { "music.youtube.com" } else { "www.youtube.com" };
-    let site = service.site();
+    let site = if service == Service::Ytmusic { "ytmusic" } else { "youtube" };
     if let Some(list) = l.q("list").and_then(id) {
         // Mixes belong to a song and are made up anew each time.
         if !(list.starts_with("RD") && !list.starts_with("RDCLAK") && l.q("v").is_some()) {
             let kind = if matches!(list, "LL" | "LM") { "favourites" } else { "playlist" };
-            return Some(MusicLink { id: format!("{site}:list/{list}"), service, kind, url: format!("https://{host}/playlist?list={list}") });
+            return Some(MusicLink { id: format!("{site}:list/{list}"), service, kind: kind.into(), url: format!("https://{host}/playlist?list={list}") });
         }
     }
     let v = youtube_id(l)?;
     let kind = if service == Service::Ytmusic { "song" } else { "video" };
-    Some(MusicLink { id: format!("{site}:{v}"), service, kind, url: format!("https://{host}/watch?v={v}") })
+    Some(MusicLink { id: format!("{site}:{v}"), service, kind: kind.into(), url: format!("https://{host}/watch?v={v}") })
 }
 
 fn youtube_id<'a>(l: &'a Link) -> Option<&'a str> {
@@ -330,13 +366,19 @@ fn youtube_id<'a>(l: &'a Link) -> Option<&'a str> {
     id(v).filter(|v| v.len() == 11)
 }
 
-/// Where YouTube and Spotify tell a link's title and picture (no sign-in).
+fn encoded(url: &str) -> String {
+    url.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
+}
+
+/// Where YouTube, Spotify and SoundCloud tell a link's title and picture (no sign-in).
 pub fn details_url(m: &MusicLink) -> Option<String> {
     if m.kind == "favourites" {
         return None;
     }
-    let enc: String = m.url.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+    let enc = encoded(&m.url);
     Some(match m.service {
+        Service::Web if m.url.starts_with("https://soundcloud.com/") => format!("https://soundcloud.com/oembed?format=json&url={enc}"),
+        Service::Web => return None,
         Service::Spotify => format!("https://open.spotify.com/oembed?url={enc}"),
         _ => format!("https://www.youtube.com/oembed?format=json&url={enc}"),
     })
@@ -345,6 +387,9 @@ pub fn details_url(m: &MusicLink) -> Option<String> {
 /// The address that starts it playing. A YouTube playlist starts at a video:
 /// its first one is in the address of the playlist's picture.
 pub fn play_url(m: &SavedMusic) -> String {
+    if m.service == Service::Web {
+        return m.url.clone();
+    }
     let Some(list) = m.url.split_once("list=").map(|(_, l)| l) else { return m.url.clone() };
     match (m.service, m.first.as_deref().and_then(id)) {
         (Service::Ytmusic, _) => format!("https://music.youtube.com/watch?list={list}"),
@@ -359,17 +404,42 @@ pub fn video_in_picture(url: &str) -> Option<&str> {
     id(rest.split('/').next()?).filter(|v| v.len() == 11)
 }
 
-const VIDEO_FILES: &[&str] = &["mp4", "m4v", "webm", "mkv", "mov", "ogv", "ogg", "mp3", "m4a", "wav", "flac"];
+const VIDEO_FILES: &[&str] = &["mp4", "m4v", "webm", "mkv", "mov", "ogv", "ogg", "mp3", "m4a", "wav", "flac", "aac", "opus", "m3u8"];
 
 pub fn plays_file(name: &str) -> bool {
     name.rsplit_once('.').is_some_and(|(_, x)| VIDEO_FILES.contains(&x.to_ascii_lowercase().as_str()))
 }
 
-/// The video a pasted link means.
+fn color_for(url: &str) -> String {
+    let host = sites::parse_link(url).and_then(|u| u.host_str().map(String::from)).unwrap_or_default();
+    sites::color_of(&host).unwrap_or(sites::PURPLE).to_string()
+}
+
+/// The video a pasted link means. Places with a small player of their own use
+/// that; everything else plays on its own page.
 pub fn video_link(text: &str) -> Option<Video> {
+    let u = sites::parse_link(text)?;
+    known_video(text).or_else(|| {
+        let host = u.host_str()?.trim_start_matches("www.");
+        let url = u.to_string();
+        let name = u.path().rsplit('/').next().filter(|n| u.scheme() == "https" && plays_file(n));
+        let (kind, title) = match name {
+            Some(n) => (VideoKind::Web, n.to_string()),
+            None => (VideoKind::Page, sites::host_name(host)),
+        };
+        Some(Video { id: format!("web:{}", sites::short_hash(&url)), kind, src: url.clone(), title, color: color_for(&url), url })
+    })
+}
+
+fn known_video(text: &str) -> Option<Video> {
     let l = parse(text)?;
+    let path = l.path.as_slice();
     let made = |kind, name: &str, src: String, url: String| {
-        Some(Video { id: format!("{name}:{src}"), kind, title: String::new(), src, url })
+        Some(Video { id: format!("{name}:{src}"), kind, title: String::new(), src, color: color_for(&url), url })
+    };
+    // (site, id, its small player, its page)
+    let embed = |name: &str, v: &str, src: String, url: String| {
+        Some(Video { id: format!("{name}:{v}"), kind: VideoKind::Embed, title: String::new(), src, color: color_for(&url), url })
     };
     match l.host.as_str() {
         "youtube.com" | "youtu.be" | "music.youtube.com" | "youtube-nocookie.com" => {
@@ -378,7 +448,7 @@ pub fn video_link(text: &str) -> Option<Video> {
             made(VideoKind::Youtube, "youtube", v, url)
         }
         "twitch.tv" | "clips.twitch.tv" => {
-            let (src, page) = match (l.host.as_str(), l.path.as_slice()) {
+            let (src, page) = match (l.host.as_str(), path) {
                 ("clips.twitch.tv", [c, ..]) | (_, [_, "clip", c, ..]) => (format!("clip={}", id(c)?), format!("https://clips.twitch.tv/{c}")),
                 (_, ["videos", v, ..]) => (format!("video={}", id(v)?), format!("https://www.twitch.tv/videos/{v}")),
                 (_, ["directory" | "settings" | "downloads", ..]) => return None,
@@ -388,18 +458,33 @@ pub fn video_link(text: &str) -> Option<Video> {
             made(VideoKind::Twitch, "twitch", src, page)
         }
         "vimeo.com" | "player.vimeo.com" => {
-            let v = l.path.iter().find(|p| p.len() >= 5 && p.bytes().all(|b| b.is_ascii_digit()))?.to_string();
+            let v = path.iter().find(|p| p.len() >= 5 && p.bytes().all(|b| b.is_ascii_digit()))?.to_string();
             let url = format!("https://vimeo.com/{v}");
             made(VideoKind::Vimeo, "vimeo", v, url)
         }
-        _ => {
-            let t = text.trim();
-            let clean = t.starts_with("https://") && !t.contains(['"', '\'', '<', '>']);
-            let name = l.path.last().filter(|n| clean && plays_file(n))?;
-            let mut v = made(VideoKind::Web, "web", t.to_string(), t.to_string())?;
-            v.title = name.to_string();
-            Some(v)
+        "dailymotion.com" | "dai.ly" => {
+            let v = match path {
+                ["video", v, ..] => id(v)?,
+                [v] if l.host == "dai.ly" => id(v)?,
+                _ => return None,
+            };
+            embed("dailymotion", v, format!("https://geo.dailymotion.com/player.html?video={v}"), format!("https://www.dailymotion.com/video/{v}"))
         }
+        "streamable.com" => match path {
+            [v] | ["e", v] => embed("streamable", id(v)?, format!("https://streamable.com/e/{v}?autoplay=1"), format!("https://streamable.com/{v}")),
+            _ => None,
+        },
+        "loom.com" => match path {
+            ["share" | "embed", v, ..] => embed("loom", id(v)?, format!("https://www.loom.com/embed/{v}?autoplay=1"), format!("https://www.loom.com/share/{v}")),
+            _ => None,
+        },
+        "tiktok.com" => match path {
+            [who, "video", v, ..] if who.starts_with('@') && id(v).is_some() => {
+                embed("tiktok", v, format!("https://www.tiktok.com/player/v1/{v}?autoplay=1"), format!("https://www.tiktok.com/{who}/video/{v}"))
+            }
+            _ => None,
+        },
+        _ => None,
     }
 }
 
@@ -410,14 +495,18 @@ pub fn file_video(path: &Path) -> Option<Video> {
     }
     let src = path.to_str()?.to_string();
     let title = name.rsplit_once('.').map_or(name, |(n, _)| n).to_string();
-    Some(Video { id: format!("file:{src}"), kind: VideoKind::File, src, title, url: String::new() })
+    Some(Video { id: format!("file:{src}"), kind: VideoKind::File, src, title, url: String::new(), color: sites::PURPLE.into() })
 }
 
 pub fn video_details_url(v: &Video) -> Option<String> {
-    let enc: String = v.url.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+    let enc = encoded(&v.url);
     match v.kind {
         VideoKind::Youtube => Some(format!("https://www.youtube.com/oembed?format=json&url={enc}")),
         VideoKind::Vimeo => Some(format!("https://vimeo.com/api/oembed.json?url={enc}")),
+        VideoKind::Embed if v.id.starts_with("dailymotion:") => Some(format!("https://www.dailymotion.com/services/oembed?format=json&url={enc}")),
+        VideoKind::Embed if v.id.starts_with("streamable:") => Some(format!("https://api.streamable.com/oembed.json?url={enc}")),
+        VideoKind::Embed if v.id.starts_with("tiktok:") => Some(format!("https://www.tiktok.com/oembed?url={enc}")),
+        VideoKind::Embed if v.id.starts_with("loom:") => Some(format!("https://www.loom.com/v1/oembed?url={enc}")),
         _ => None,
     }
 }
@@ -431,7 +520,8 @@ pub fn plain_title(v: &Video) -> String {
         },
         VideoKind::Youtube => "YouTube".into(),
         VideoKind::Vimeo => "Vimeo".into(),
-        VideoKind::Web | VideoKind::File => v.title.clone(),
+        VideoKind::Embed => sites::parse_link(&v.url).and_then(|u| u.host_str().map(|h| sites::host_name(h.trim_start_matches("www.")))).unwrap_or_default(),
+        VideoKind::Page | VideoKind::Web | VideoKind::File => v.title.clone(),
     }
 }
 
@@ -439,7 +529,7 @@ pub fn plain_title(v: &Video) -> String {
 mod tests {
     use super::*;
 
-    fn m(t: &str) -> Option<(String, &'static str)> {
+    fn m(t: &str) -> Option<(String, String)> {
         music_link(t).map(|m| (m.url, m.kind))
     }
 
@@ -457,9 +547,12 @@ mod tests {
             ("https://music.youtube.com/watch?v=dQw4w9WgXcQ", "https://music.youtube.com/watch?v=dQw4w9WgXcQ", "song"),
             ("https://www.youtube.com/playlist?list=LL", "https://www.youtube.com/playlist?list=LL", "favourites"),
         ] {
-            assert_eq!(m(from), Some((to.to_string(), kind)), "{from}");
+            assert_eq!(m(from), Some((to.to_string(), kind.to_string())), "{from}");
         }
-        for no in ["", "hello there", "https://evil.example/playlist?list=PL1", "https://open.spotify.com@evil.example/playlist/1", "https://open.spotify.com/", "https://open.spotify.com/playlist/a%22b", "https://www.youtube.com/", "https://www.youtube.com/watch?v=short"] {
+        let web = music_link("soundcloud.com/forss/flickermood").unwrap();
+        assert_eq!((web.service, web.kind.as_str(), web.url.as_str()), (Service::Web, "Soundcloud", "https://soundcloud.com/forss/flickermood"));
+        assert!(details_url(&web).unwrap().starts_with("https://soundcloud.com/oembed?"));
+        for no in ["", "hello there", "javascript:alert(1)", "https://open.spotify.com@evil.example/playlist/1", "https://open.spotify.com/", "https://open.spotify.com/playlist/a%22b", "https://www.youtube.com/", "https://www.youtube.com/watch?v=short"] {
             assert_eq!(m(no), None, "{no}");
         }
     }
@@ -467,20 +560,12 @@ mod tests {
     #[test]
     fn playlists_start_playing() {
         let l = music_link("https://www.youtube.com/playlist?list=PLabc").unwrap();
-        let mut s = SavedMusic { id: l.id, service: l.service, kind: l.kind.into(), title: "x".into(), by: String::new(), cover: None, url: l.url, first: None };
+        let mut s = SavedMusic { id: l.id, service: l.service, kind: l.kind, title: "x".into(), by: String::new(), cover: None, url: l.url, first: None };
         assert_eq!(play_url(&s), "https://www.youtube.com/playlist?list=PLabc");
         s.first = video_in_picture("https://i.ytimg.com/vi/0VH1Lim8gL8/hqdefault.jpg").map(String::from);
         assert_eq!(play_url(&s), "https://www.youtube.com/watch?v=0VH1Lim8gL8&list=PLabc");
         s.service = Service::Ytmusic;
         assert_eq!(play_url(&s), "https://music.youtube.com/watch?list=PLabc");
-    }
-
-    #[test]
-    fn every_music_link_opens_on_its_own_page() {
-        for t in ["https://youtu.be/dQw4w9WgXcQ", "https://music.youtube.com/watch?v=dQw4w9WgXcQ", "spotify:track:4cOd"] {
-            let l = music_link(t).unwrap();
-            assert!(crate::chats::site(l.service.site()).unwrap().allows(&l.url), "{t}");
-        }
     }
 
     #[test]
@@ -494,7 +579,14 @@ mod tests {
         assert_eq!(v("https://www.twitch.tv/ninja/clip/Abc-1"), Some((Twitch, "clip=Abc-1".into())));
         assert_eq!(v("https://vimeo.com/channels/staffpicks/76979871"), Some((Vimeo, "76979871".into())));
         assert_eq!(v("https://example.com/a/clip.MP4?x=1").map(|v| v.0), Some(Web));
-        for no in ["http://example.com/clip.mp4", "https://example.com/page", "https://www.youtube.com/feed/subscriptions", "https://www.twitch.tv/directory/x", "not a link", "https://example.com/\"onload=.mp4"] {
+        assert_eq!(v("dai.ly/x84sh87"), Some((Embed, "https://geo.dailymotion.com/player.html?video=x84sh87".into())));
+        assert_eq!(v("https://www.tiktok.com/@a.b/video/7106594312292453675?x=1"), Some((Embed, "https://www.tiktok.com/player/v1/7106594312292453675?autoplay=1".into())));
+        // Whatever else it is, its own page plays it.
+        for page in ["http://example.com/clip.mp4", "https://example.com/page", "https://www.instagram.com/reel/Abc/", "https://www.youtube.com/feed/subscriptions"] {
+            assert_eq!(v(page).map(|v| v.0), Some(Page), "{page}");
+        }
+        assert_eq!(video_link("https://www.instagram.com/reel/Abc/").map(|v| (v.title, v.color)), Some(("Instagram".into(), "#e1306c".into())));
+        for no in ["not a link", "https://example.com/\"onload=.mp4", "file:///C:/x.mp4", "https://tauri.localhost/x"] {
             assert_eq!(v(no), None, "{no}");
         }
         assert_eq!(file_video(Path::new("/x/My film.mkv")).unwrap().title, "My film");
@@ -520,6 +612,9 @@ mod tests {
         l.focus_video(&last);
         l.remove_video(&last);
         assert_eq!(l.heard, vec![l.main.clone()], "there's still sound");
+        let id = l.main.clone();
+        assert!(l.play_on_page(&id) && !l.play_on_page(&id));
+        assert_eq!(l.videos.iter().find(|v| v.id == id).map(|v| (v.kind, v.src.clone())).unwrap(), (VideoKind::Page, "https://vimeo.com/100007".into()));
         while let Some(v) = l.videos.first().map(|v| v.id.clone()) {
             l.remove_video(&v);
         }
@@ -534,9 +629,17 @@ mod tests {
             l.opened_app(a);
         }
         l.add_video(video_link("twitch.tv/ninja").unwrap()).unwrap();
+        for s in ["example.com", "github.com", "example.com"] {
+            l.add_site(sites::site_link(s).unwrap());
+        }
         l.save(&path).unwrap();
         assert_eq!(Library::load(&path), l);
         assert_eq!(l.recent_apps, ["a", "b"]);
+        assert_eq!(l.sites.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["Github", "Example"]);
+        // What 1.2 kept still opens.
+        std::fs::write(&path, r#"{"music":[{"id":"spotify:track/1","service":"spotify","kind":"song","title":"x","by":"","cover":null,"url":"https://open.spotify.com/track/1"}],"videos":[{"id":"youtube:dQw4w9WgXcQ","kind":"youtube","src":"dQw4w9WgXcQ","title":"t","url":"https://www.youtube.com/watch?v=dQw4w9WgXcQ"}],"layout":"grid"}"#).unwrap();
+        let old = Library::load(&path);
+        assert_eq!((old.music.len(), old.videos[0].color.as_str()), (1, "#ff0033"));
         std::fs::write(&path, "{broken").unwrap();
         assert_eq!(Library::load(&path), Library::default());
         let _ = std::fs::remove_file(&path);

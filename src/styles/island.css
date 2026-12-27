@@ -190,9 +190,6 @@
   font-weight: 600;
   color: var(--ash-text-2);
 }
-.live__end--timer {
-  color: #c4a8ff;
-}
 .live__art {
   width: 20px;
   height: 20px;
@@ -1657,83 +1654,6 @@
   }
 }
 
-/* ───────────── focus ───────────── */
-.focusc {
-  height: 100%;
-  display: grid;
-  grid-template-columns: 1fr 176px 1fr;
-  align-items: center;
-}
-.focusc__dial {
-  position: relative;
-  width: 176px;
-  height: 176px;
-  grid-column: 2;
-}
-.focusc__dial.can-turn {
-  cursor: grab;
-  touch-action: none;
-}
-.focusc__dial.is-turning {
-  cursor: grabbing;
-}
-.focusc__dial svg {
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  filter: drop-shadow(0 0 10px rgba(139, 92, 246, 0.35));
-}
-.focusc__text {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  pointer-events: none;
-}
-.focusc__text strong {
-  font-family: var(--ash-font-display);
-  font-size: 35px;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-}
-.focusc__text small {
-  font-size: 11px;
-  color: var(--ash-text-2);
-}
-.focusc__side {
-  display: grid;
-  justify-items: center;
-  gap: 11px;
-}
-.focusc__btns {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.focusc__presets {
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.06);
-}
-.focusc__presets button {
-  height: 23px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: 12px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--ash-text-3);
-  background: none;
-  cursor: pointer;
-}
-.focusc__presets button.is-on {
-  color: #fff;
-  background: rgba(139, 92, 246, 0.45);
-}
-
 /* ───────────── clips ───────────── */
 .clipsc__row {
   display: flex;
@@ -2194,96 +2114,6 @@ button.cal__next {
   bottom: 3px;
 }
 
-/* ───────────── notes ───────────── */
-.notes {
-  height: 100%;
-  display: grid;
-  grid-template-columns: 168px 1fr;
-  gap: 13px;
-}
-.notes aside {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.notes aside > .pillbtn {
-  align-self: flex-start;
-}
-.notes__list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  display: grid;
-  align-content: start;
-  gap: 3px;
-  scrollbar-width: none;
-}
-.notes__list button {
-  display: grid;
-  gap: 1px;
-  padding: 7px 10px;
-  border: 0;
-  border-radius: 11px;
-  text-align: left;
-  color: var(--ash-text-2);
-  background: none;
-  cursor: pointer;
-}
-.notes__list button:hover {
-  background: rgba(255, 255, 255, 0.05);
-}
-.notes__list button.is-on {
-  color: var(--ash-text);
-  background: rgba(139, 92, 246, 0.26);
-}
-.notes__list b {
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.notes__list small {
-  font-size: 10.5px;
-  color: var(--ash-text-3);
-}
-.notes section {
-  position: relative;
-}
-.notes textarea {
-  width: 100%;
-  height: 100%;
-  resize: none;
-  padding: 13px 15px;
-  border: 0;
-  outline: 0;
-  border-radius: 18px;
-  font: 500 13px/1.55 var(--ash-font);
-  color: var(--ash-text);
-  background: rgba(255, 255, 255, 0.055);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-  transition: box-shadow 0.2s;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(167, 139, 250, 0.3) transparent;
-}
-.notes textarea:focus {
-  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.5);
-}
-.notes textarea::placeholder {
-  color: var(--ash-text-3);
-}
-.notes__del {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-}
-.notes__hint {
-  position: absolute;
-  right: 16px;
-  bottom: 16px;
-  color: var(--ash-text-3);
-}
 .chooser > .icon-btn {
   position: relative;
   z-index: 3;

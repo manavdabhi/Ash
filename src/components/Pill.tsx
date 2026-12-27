@@ -17,7 +17,7 @@ import { BUBBLE, BUBBLE_GAP, cardSize, DOCK, isRichBanner, sizeFor, type Size } 
 import { isLong, pendingAsk } from "@/overlay/asks";
 import { liveSession, useLive } from "@/overlay/live";
 import { PHASES } from "@/personality/ambient";
-import { cancelPress, consumeSuppressedClick, glanceWithWheel, onPressEnd, onPressStart } from "@/personality/director";
+import { cancelPress, consumeSuppressedClick, onPressEnd, onPressStart } from "@/personality/director";
 import { usePersonality } from "@/personality/store";
 import { useData } from "@/store/data";
 import { useUi, type Mode, type ModuleId } from "@/store/ui";
@@ -45,8 +45,6 @@ function faceIn(module: ModuleId, card: { w: number; h: number }, look: string, 
       return { x: -card.w / 2 + 52, y: 50, d: 52 };
     case "ask":
       return { x: 0, y: 52, d: 62 };
-    case "focus":
-      return { x: -card.w / 2 + 92, y: 114, d: 96 };
     default:
       return null;
   }
@@ -215,7 +213,7 @@ export function Pill() {
   const ly = useMotionValue(0);
   const light = useMotionTemplate`radial-gradient(260px circle at ${lx}px ${ly}px, rgba(196,181,253,0.1), transparent 70%)`;
 
-  // Scrolling on the compact pill sets the timer; never scroll the page.
+  // Scrolling on the compact pill never scrolls the page; on the volume bar it changes the volume.
   useEffect(() => {
     const el = isle.current;
     if (!el) return;
@@ -223,10 +221,7 @@ export function Pill() {
       const m = useUi.getState().mode;
       if (m === "expanded") return;
       e.preventDefault();
-      if (m !== "catch") {
-        onPillWheel(e.deltaY);
-        if (m !== "hud") glanceWithWheel(e.deltaY);
-      }
+      onPillWheel(e.deltaY);
     };
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);

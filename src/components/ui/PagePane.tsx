@@ -1,18 +1,20 @@
 // The place of a web page on a card. The page itself is a window of its own
-// (see chats.rs) that Ash lays over this pane, but only once it has drawn
-// something: until then the pane says what's going on, and why if nothing comes.
+// (see services/pages.rs) that Ash lays over this pane, but only once it has
+// drawn something: until then the pane says what's going on, and why if
+// nothing comes.
 
 import { ExternalLink, RotateCw } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { api } from "@/lib/backend";
-import { CHATS } from "@/lib/chats";
 import { useData } from "@/store/data";
 import { useUi } from "@/store/ui";
-import { AppBadge } from "./AppBadge";
 import { usePane } from "./usePane";
 
 interface PagePaneProps {
-  site: string;
+  page: string;
+  name: string;
+  icon: ReactNode;
+  color: string;
   hint: string;
   /** Page zoom in the small card and on the whole screen. */
   zoom?: [number, number];
@@ -21,15 +23,14 @@ interface PagePaneProps {
   outside?: boolean;
 }
 
-export function PagePane({ site, hint, zoom = [0.8, 1], focus = true, outside = true }: PagePaneProps) {
+export function PagePane({ page, name, icon, color, hint, zoom = [0.8, 1], focus = true, outside = true }: PagePaneProps) {
   const full = useUi((s) => s.full);
   const scale = useData((s) => s.settings?.appearance.pillScale ?? 1);
-  const state = useData((s) => s.chats[site]);
+  const state = useData((s) => s.pages[page]);
   const pane = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [again, setAgain] = useState(0);
   const [long, setLong] = useState(false);
-  const { name, accent } = CHATS[site] ?? CHATS.discord;
   const error = problem ?? state?.error ?? null;
   const ready = !!state?.ready;
 
@@ -37,10 +38,10 @@ export function PagePane({ site, hint, zoom = [0.8, 1], focus = true, outside = 
     pane,
     (r) => {
       setProblem(null);
-      api.chatShow(site, r, zoom[full ? 1 : 0] * scale, focus).catch((e) => setProblem(String(e)));
+      api.pageShow(page, r, zoom[full ? 1 : 0] * scale, focus).catch((e) => setProblem(String(e)));
     },
-    () => api.chatHide().catch(() => {}),
-    `${site}:${scale}:${again}`,
+    () => api.pageHide().catch(() => {}),
+    `${page}:${scale}:${again}`,
   );
 
   useEffect(() => {
@@ -48,16 +49,16 @@ export function PagePane({ site, hint, zoom = [0.8, 1], focus = true, outside = 
     if (ready || error) return;
     const t = window.setTimeout(() => setLong(true), 7000);
     return () => window.clearTimeout(t);
-  }, [ready, error, site, again]);
+  }, [ready, error, page, again]);
 
   const retry = async () => {
-    await api.chatReload(site).catch(() => {});
+    await api.pageReload(page).catch(() => {});
     setAgain((n) => n + 1);
   };
 
   return (
-    <div className="pane no-slide" ref={pane}>
-      <AppBadge name={name} accent={accent} size={44} />
+    <div className="pane pane--page no-slide" ref={pane} style={{ "--c": color } as CSSProperties}>
+      {icon}
       {error ? (
         <>
           <b>{name} didn’t open</b>
@@ -67,7 +68,7 @@ export function PagePane({ site, hint, zoom = [0.8, 1], focus = true, outside = 
               <RotateCw size={11} /> Try again
             </button>
             {outside ? (
-              <button className="chip" onClick={() => api.chatOutside(site)}>
+              <button className="chip" onClick={() => api.pageOutside(page)}>
                 <ExternalLink size={11} /> Open in browser
               </button>
             ) : null}

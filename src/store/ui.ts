@@ -13,23 +13,23 @@ export type ModuleId =
   | "claude"
   | "media"
   | "ask"
-  | "focus"
   | "inbox"
   | "calendar"
   | "shelf"
   | "clips"
-  | "notes"
   | "type"
-  | "discord"
   | "apps"
   | "video"
   | "activity"
   | "devices"
   | "system";
-export const MODULES: ModuleId[] = ["home", "claude", "media", "ask", "focus", "inbox", "calendar", "shelf", "clips", "notes", "type", "discord", "apps", "video", "activity", "devices", "system"];
+export const MODULES: ModuleId[] = ["home", "claude", "media", "ask", "inbox", "calendar", "shelf", "clips", "type", "apps", "video", "activity", "devices", "system"];
 
-/** What Music shows: the song, what you saved, or one of the pages. */
-export type MusicView = "now" | "saved" | "youtube" | "ytmusic" | "spotify";
+/** What Music shows: the song, or what you saved. */
+export type MusicView = "now" | "saved";
+
+/** A tab in Apps: an app of this PC, or a page. */
+export type AppTab = { app: number } | { page: string };
 
 export interface ShownBanner extends Banner {
   id: number;
@@ -55,11 +55,9 @@ export interface UiState {
   banner: ShownBanner | null;
   /** Something is being dragged over the pill. */
   drag: { kinds: string[]; caught: number } | null;
-  /** Minutes being chosen by scrolling on the pill (null = not choosing). */
-  timerDraft: number | null;
   /** Cards that size themselves to their content (e.g. the inbox). */
   cardHeights: Partial<Record<ModuleId, number>>;
-  /** The card fills the screen (typewriter, chats). */
+  /** The card fills the screen (typewriter, apps, videos). */
   full: boolean;
   /** The window is changing size: nothing may be laid over the card yet. */
   moving: boolean;
@@ -69,11 +67,11 @@ export interface UiState {
   win: { w: number; h: number };
   /** The open card stays when something else is clicked. */
   pinned: boolean;
-  /** The chat shown in the Discord section (its app key). */
-  chat: string;
   music: MusicView;
-  /** The app inside Ash that the Apps section shows (null: choosing one). */
-  hosted: number | null;
+  /** Saved music on its way: shown until it plays. */
+  starting: { what: string; title: string; by: string; cover: string | null; url: string } | null;
+  /** The app or website the Apps section shows (null: choosing one). */
+  tab: AppTab | null;
   /** The message being answered on the island. */
   reply: NotifItem | null;
   set: (patch: Partial<UiState>) => void;
@@ -91,16 +89,15 @@ export const useUi = create<UiState>((set) => ({
   cursor: null,
   banner: null,
   drag: null,
-  timerDraft: null,
   cardHeights: {},
   full: false,
   moving: false,
   dim: false,
   win: { w: WINDOW_W, h: WINDOW_H },
   pinned: false,
-  chat: "discord",
   music: "now",
-  hosted: null,
+  starting: null,
+  tab: null,
   reply: null,
   set: (patch) => set(patch),
 }));

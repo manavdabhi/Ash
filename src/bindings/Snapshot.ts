@@ -7,13 +7,12 @@ import type { MediaState } from "./MediaState";
 import type { Mood } from "./Mood";
 import type { Settings } from "./Settings";
 import type { SystemState } from "./SystemState";
-import type { TimerState } from "./TimerState";
 import type { VolumeState } from "./VolumeState";
 
 /**
  * Everything the overlay needs to render immediately after it loads.
  */
-export type Snapshot = { settings: Settings, mood: Mood, media: MediaState, activity: ActivityNow, system: SystemState, claude: ClaudeState, apps: AppsState, volume: VolumeState, bluetooth: Array<BtDevice>, timer: TimerState, 
+export type Snapshot = { settings: Settings, mood: Mood, media: MediaState, activity: ActivityNow, system: SystemState, claude: ClaudeState, apps: AppsState, volume: VolumeState, bluetooth: Array<BtDevice>, 
 /**
  * Unread messages in the inbox.
  */

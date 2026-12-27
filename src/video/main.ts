@@ -1,20 +1,24 @@
-// The video wall (its own window, see chats.rs): all videos keep playing; the
-// one you watch takes the mouse, a click on any other switches to it.
+// The video wall (its own window, see services/pages.rs): all videos keep
+// playing; the one you watch takes the mouse, a click on any other switches to
+// it. A video that only plays on its own page is a window Ash lays over its
+// place here. With #play= this page is a single file in one of its own frames.
 
 import type { Library } from "@/bindings/Library";
 import type { Video } from "@/bindings/Video";
 import { api, EV, isTauri, on } from "@/lib/backend";
 import "@/styles/tokens.css";
 import "./video.css";
-import { player, type Player } from "./players";
-import { arrange } from "./wall";
+import { address, Player, type Said } from "./players";
+import { arrange, BAR } from "./wall";
 
 interface Tile {
   el: HTMLElement;
   title: HTMLElement;
   ear: HTMLButtonElement;
-  cover: HTMLButtonElement;
-  player: Player;
+  box: HTMLElement;
+  kind: Video["kind"];
+  /** Null: it has a window of its own. */
+  player: Player | null;
 }
 
 const wall = document.getElementById("wall")!;
@@ -48,19 +52,34 @@ function make(v: Video): Tile {
   bar.addEventListener("dblclick", () => api.videoFocus(v.id).catch(() => {}));
   const box = document.createElement("div");
   box.className = "box";
-  const p = player(v, !!lib?.heard.includes(v.id), fileUrl);
-  const cover = button("cover", "Watch this one", "", () => api.videoFocus(v.id).catch(() => {}));
-  box.append(p.el, cover);
+  box.style.setProperty("--c", v.color || "#8b5cf6");
+  const heard = (what: Said, on: boolean) => {
+    if (what === "staged" || what === "stuck") box.classList.add("is-ready");
+    if (what === "stuck") api.videoOnPage(v.id).catch(() => {});
+    if (what === "focus") api.videoFocus(v.id).catch(() => {});
+    if (what === "hear") api.videoHear(v.id, on).catch(() => {});
+    if (what === "full") api.videoFull().catch(() => {});
+  };
+  const src = address(v, fileUrl);
+  const p = src === null ? null : new Player(src, heard);
+  if (p) {
+    box.append(p.el);
+    // Sites Ash's script can't help with show themselves.
+    window.setTimeout(() => box.classList.add("is-ready"), 9000);
+  }
+  const wait = document.createElement("i");
+  wait.className = "wait";
+  box.append(wait);
   el.append(bar, box);
-  return { el, title, ear, cover, player: p };
+  return { el, title, ear, box, player: p, kind: v.kind };
 }
 
 function draw() {
   if (!lib) return;
   const { videos, main, layout, heard } = lib;
   for (const [id, t] of tiles) {
-    if (videos.some((v) => v.id === id)) continue;
-    t.player.gone();
+    if (videos.some((v) => v.id === id && v.kind === t.kind)) continue;
+    t.player?.gone();
     t.el.remove();
     tiles.delete(id);
   }
@@ -70,7 +89,7 @@ function draw() {
     if (!t) {
       t = make(v);
       tiles.set(v.id, t);
-      if (!seen) t.player.rest(true);
+      t.player?.order({ rest: !seen });
       // Never moved in the page afterwards: a frame that is starts over.
       wall.append(t.el);
     }
@@ -80,15 +99,29 @@ function draw() {
     t.title.textContent = v.title;
     t.title.title = v.title;
     t.el.classList.toggle("is-main", first && videos.length > 1);
-    t.cover.hidden = first;
     if (t.ear.dataset.on !== String(hears)) {
       t.ear.dataset.on = String(hears);
       t.ear.innerHTML = hears ? ICON.on : ICON.off;
       t.ear.title = hears ? "Mute" : "Hear this one too";
-      t.player.sound(hears);
     }
+    t.player?.order({ sound: hears, large: first });
     Object.assign(t.el.style, { left: `${p.x}px`, top: `${p.y}px`, width: `${p.w}px`, height: `${p.h}px` });
   });
+  // Where the windows go: under the title, a little inside the round corners.
+  const rects = videos.flatMap((v, i) => (v.kind === "page" ? [{ id: v.id, rect: { x: places[i].x + 1, y: places[i].y + BAR, w: places[i].w - 2, h: places[i].h - BAR - 1 } }] : []));
+  api.videoPlaces(rects).catch(() => {});
+}
+
+/** One file, in a frame of the wall. */
+function playFile(src: string) {
+  const v = document.createElement("video");
+  v.autoplay = true;
+  v.src = src;
+  v.addEventListener("error", () => {
+    wall.className = "sorry";
+    wall.textContent = "Ash can't play this: it's gone, or in a format Windows' web view doesn't know.";
+  });
+  wall.append(v);
 }
 
 async function start() {
@@ -103,18 +136,22 @@ async function start() {
   on<boolean>(EV.seen, (s) => {
     seen = s;
     // Out of sight: they wait where they are.
-    for (const t of tiles.values()) t.player.rest(!s);
+    for (const t of tiles.values()) t.player?.order({ rest: !s });
   });
   lib = await api.library();
   draw();
 }
 
-window.addEventListener("resize", draw);
 window.addEventListener("contextmenu", (e) => e.preventDefault());
-window.addEventListener("keydown", (e) => {
-  const v = lib?.videos[Number(e.key) - 1];
-  if (/^[1-9]$/.test(e.key) && v) api.videoFocus(v.id).catch(() => {});
-});
-start().catch((e) => {
-  wall.textContent = String(e);
-});
+const file = location.hash.match(/^#play=(.+)$/);
+if (file) playFile(decodeURIComponent(file[1]));
+else {
+  window.addEventListener("resize", draw);
+  window.addEventListener("keydown", (e) => {
+    const v = lib?.videos[Number(e.key) - 1];
+    if (/^[1-9]$/.test(e.key) && v) api.videoFocus(v.id).catch(() => {});
+  });
+  start().catch((e) => {
+    wall.textContent = String(e);
+  });
+}

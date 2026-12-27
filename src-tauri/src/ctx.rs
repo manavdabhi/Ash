@@ -7,14 +7,14 @@ use std::sync::{Arc, OnceLock};
 
 use ash_core::db::Db;
 use ash_core::mood::Mood;
-use ash_core::types::{ActivityNow, BtDevice, MediaState, Snapshot, SystemState, TimerState, VolumeState};
+use ash_core::types::{ActivityNow, BtDevice, MediaState, Snapshot, SystemState, VolumeState};
 use ash_core::Settings;
 use parking_lot::{Mutex, RwLock};
 use tauri::AppHandle;
 
 use crate::overlay::OverlayState;
 use crate::services::{
-    activity, apps, ask, bluetooth, claude, clipboard, lyrics, media, mood, notifications, phone, reminders, shelf, system, timer, volume,
+    activity, apps, ask, bluetooth, claude, clipboard, lyrics, media, mood, notifications, phone, reminders, shelf, system, volume,
 };
 
 /// Where Ash keeps its files: `%APPDATA%\Ash\…`.
@@ -72,7 +72,6 @@ pub struct Live {
     pub apps: ash_core::approvals::AppsState,
     pub volume: VolumeState,
     pub bluetooth: Vec<BtDevice>,
-    pub timer: TimerState,
 }
 
 pub struct AppCtx {
@@ -95,7 +94,6 @@ pub struct AppCtx {
     pub volume: volume::VolumeHandle,
     pub ask: ask::AskService,
     pub bluetooth: bluetooth::BluetoothHandle,
-    pub timer: timer::TimerHandle,
     pub reminders: reminders::RemindersHandle,
     pub notifications: notifications::NotifService,
 }
@@ -129,7 +127,6 @@ impl AppCtx {
             apps: live.apps,
             volume: live.volume,
             bluetooth: live.bluetooth,
-            timer: live.timer,
             unread: crate::services::notifications::unread(self),
             visible: self.overlay.is_visible(),
             version: env!("CARGO_PKG_VERSION").to_string(),

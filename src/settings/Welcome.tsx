@@ -1,16 +1,16 @@
 // The very first start: hello, a name, and the four things worth knowing.
 
-import { ArrowUpToLine, MousePointerClick, ShieldCheck, Timer } from "lucide-react";
+import { ArrowUpToLine, MousePointerClick, ShieldCheck, UserRound } from "lucide-react";
 import { motion } from "motion/react";
 import { useState, type FormEvent } from "react";
 import { api } from "@/lib/backend";
 import { useSettings } from "./useSettings";
 
 const TIPS = [
-  { icon: MousePointerClick, title: "Point at Ash, click, or press F3", text: "Pointing shows what's going on. A click opens the cards: music, messages, focus, notes and more." },
+  { icon: MousePointerClick, title: "Point at Ash, click, or press F3", text: "Pointing shows what's going on. A click opens the cards: music, messages, apps, websites, videos and more." },
   { icon: ArrowUpToLine, title: "In the way? Slide it up", text: "Hold it and slide. A little makes it a notch, all the way tucks it away. Rest the mouse at the top edge to get it back." },
-  { icon: Timer, title: "Scroll on it for a focus timer", text: "Right-click opens the settings: messages, tracking, clipboard and more can be switched off there." },
-  { icon: ShieldCheck, title: "It stays on this PC", text: "App times, clipboard and notes are kept here only. Song titles are looked up online to find lyrics." },
+  { icon: UserRound, title: "Add your accounts once", text: "Right-click opens the settings. Under Web & accounts, sign in to Google and Spotify for everything you open in Ash." },
+  { icon: ShieldCheck, title: "It stays on this PC", text: "App times, clipboard and what you write are kept here only. Song titles are looked up online to find lyrics." },
 ];
 
 export function Welcome({ onDone, onSettings }: { onDone: () => void; onSettings: () => void }) {

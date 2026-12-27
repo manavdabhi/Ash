@@ -10,6 +10,7 @@ use ash_core::db::ClearScope;
 use ash_core::library::{HostedApp, InstalledApp, Library, OpenWindow, WallLayout};
 use ash_core::lyrics::{Lyrics, LyricsHit};
 use ash_core::notifications::{NotifApp, NotifItem, NotifStatus};
+use ash_core::sites::{Accounts, PageState, Shield};
 use ash_core::types::{
     ActivityStats, AskStatus, AskTurn, ClipItem, MediaAction, NewReminder, Note, PhoneShare, Rect, Reminder, ShelfItem, Snapshot,
     VolumeState,
@@ -19,7 +20,6 @@ use serde::Serialize;
 use tauri::AppHandle;
 
 use crate::ctx::{self, AppCtx};
-use crate::services::timer::TimerCmd;
 use crate::services::{activity, clipboard, notifications, reminders, shelf, system};
 use crate::{events, hotkey, overlay, services, settings_window, tray};
 
@@ -393,39 +393,6 @@ pub async fn open_data_folder() -> Res<()> {
     Ok(())
 }
 
-// ───────────── focus timer ─────────────
-
-#[tauri::command]
-pub async fn timer_start(minutes: u32, label: Option<String>) -> Res<()> {
-    ctx()?.timer.send(TimerCmd::Start { minutes, label: label.unwrap_or_default() });
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn timer_pause() -> Res<()> {
-    ctx()?.timer.send(TimerCmd::Pause);
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn timer_resume() -> Res<()> {
-    ctx()?.timer.send(TimerCmd::Resume);
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn timer_stop() -> Res<()> {
-    ctx()?.timer.send(TimerCmd::Stop);
-    Ok(())
-}
-
-/// Add (or with a negative number, remove) minutes from the running session.
-#[tauri::command]
-pub async fn timer_add(minutes: i32) -> Res<()> {
-    ctx()?.timer.send(TimerCmd::Add(minutes.clamp(-180, 180)));
-    Ok(())
-}
-
 // ───────────── reminders & countdowns ─────────────
 
 #[tauri::command]
@@ -558,45 +525,109 @@ pub async fn set_pinned(on: bool) -> Res<()> {
     Ok(())
 }
 
-/// Put a chat's web app on the open card.
+// ───────────── web pages inside Ash ─────────────
+
+/// Put a page (a website's tab, or the video wall) on the open card.
 #[tauri::command]
-pub async fn chat_show(site: String, rect: Rect, zoom: f64, focus: bool) -> Res<()> {
-    services::chats::show(ctx()?, &site, rect, zoom, focus)
+pub async fn page_show(key: String, rect: Rect, zoom: f64, focus: bool) -> Res<()> {
+    services::pages::show(ctx()?, &key, rect, zoom, focus)
 }
 
 #[tauri::command]
-pub async fn chat_hide() -> Res<()> {
-    services::chats::put_away(ctx()?);
+pub async fn page_hide() -> Res<()> {
+    services::pages::put_away(ctx()?);
     Ok(())
 }
 
 #[tauri::command]
-pub async fn chat_reload(site: String) -> Res<()> {
-    services::chats::reload(ctx()?, &site)
-}
-
-#[tauri::command]
-pub async fn chat_close(site: String) -> Res<()> {
-    services::chats::close(ctx()?, &site);
+pub async fn page_back(key: String) -> Res<()> {
+    services::pages::back(ctx()?, &key);
     Ok(())
 }
 
-/// Open the chat in your browser instead.
 #[tauri::command]
-pub async fn chat_outside(site: String) -> Res<()> {
-    services::chats::outside(ctx()?, &site);
+pub async fn page_reload(key: String) -> Res<()> {
+    services::pages::reload(ctx()?, &key)
+}
+
+#[tauri::command]
+pub async fn page_close(key: String) -> Res<()> {
+    services::pages::close(ctx()?, &key);
     Ok(())
 }
 
-/// Sign out of every chat inside Ash.
+/// Open it in your browser instead.
 #[tauri::command]
-pub async fn chat_forget() -> Res<()> {
-    services::chats::forget(ctx()?)
+pub async fn page_outside(key: String) -> Res<()> {
+    services::pages::outside(ctx()?, &key);
+    Ok(())
 }
 
 #[tauri::command]
-pub async fn chats() -> Res<Vec<ash_core::chats::ChatState>> {
-    Ok(services::chats::list())
+pub async fn page_popup_seen(key: String) -> Res<()> {
+    services::pages::popup_seen(ctx()?, &key);
+    Ok(())
+}
+
+/// Sign out of every page inside Ash.
+#[tauri::command]
+pub async fn pages_forget() -> Res<()> {
+    services::pages::forget(ctx()?)
+}
+
+#[tauri::command]
+pub async fn pages() -> Res<Vec<PageState>> {
+    Ok(services::pages::list())
+}
+
+/// A tab for a saved website, a chat app's website, or a link.
+#[tauri::command]
+pub async fn site_open(what: String) -> Res<PageState> {
+    let c = ctx()?;
+    let link = ash_core::sites::chat(&what).map(|(_, url)| url.to_string()).unwrap_or(what);
+    services::pages::site_open(c, &link)
+}
+
+#[tauri::command]
+pub async fn site_add(link: String) -> Res<Library> {
+    services::library::site_add(ctx()?, &link)
+}
+
+#[tauri::command]
+pub async fn site_keep(key: String) -> Res<Library> {
+    services::library::site_keep(ctx()?, &key)
+}
+
+#[tauri::command]
+pub async fn site_remove(id: String) -> Res<Library> {
+    Ok(services::library::site_remove(ctx()?, &id))
+}
+
+#[tauri::command]
+pub async fn site_plain(key: String, plain: bool) -> Res<Library> {
+    services::library::site_plain(ctx()?, &key, plain)
+}
+
+#[tauri::command]
+pub async fn accounts() -> Res<Accounts> {
+    Ok(services::accounts::get(ctx()?))
+}
+
+/// The window to sign in to Google or Spotify, or out of it.
+#[tauri::command]
+pub async fn account_open(which: String, out: bool) -> Res<()> {
+    services::accounts::open(ctx()?, &which, out)
+}
+
+#[tauri::command]
+pub async fn shield() -> Res<Shield> {
+    Ok(services::guard::state(ctx()?))
+}
+
+#[tauri::command]
+pub async fn shield_update() -> Res<()> {
+    services::guard::update(ctx()?);
+    Ok(())
 }
 
 // ───────────── saved music, videos ─────────────
@@ -606,16 +637,10 @@ pub async fn library() -> Res<Library> {
     Ok(services::library::get(ctx()?))
 }
 
-/// Keep a YouTube or Spotify link.
+/// Keep a link to music.
 #[tauri::command]
 pub async fn music_add(link: String) -> Res<Library> {
     services::library::music_add(ctx()?, &link)
-}
-
-/// Keep what's open on a page.
-#[tauri::command]
-pub async fn music_save_open(site: String) -> Res<Library> {
-    services::library::music_save_open(ctx()?, &site)
 }
 
 #[tauri::command]
@@ -623,9 +648,9 @@ pub async fn music_remove(id: String) -> Res<Library> {
     Ok(services::library::music_remove(ctx()?, &id))
 }
 
-/// Play something saved, or a link. Returns the page it plays on.
+/// Play something saved, or a link, out of sight.
 #[tauri::command]
-pub async fn music_play(what: String) -> Res<String> {
+pub async fn music_play(what: String) -> Res<()> {
     services::library::music_play(ctx()?, &what)
 }
 
@@ -665,6 +690,31 @@ pub async fn video_focus(id: String) -> Res<Library> {
 #[tauri::command]
 pub async fn video_hear(id: String, on: bool) -> Res<Library> {
     Ok(services::library::video_hear(ctx()?, &id, on))
+}
+
+#[tauri::command]
+pub async fn video_on_page(id: String) -> Res<Library> {
+    Ok(services::library::video_on_page(ctx()?, &id))
+}
+
+#[derive(serde::Deserialize)]
+pub struct Place {
+    id: String,
+    rect: Rect,
+}
+
+/// Where the wall has the videos with a window of their own.
+#[tauri::command]
+pub async fn video_places(places: Vec<Place>) -> Res<()> {
+    services::pages::place_tiles(ctx()?, places.into_iter().map(|p| (p.id, p.rect)).collect());
+    Ok(())
+}
+
+/// Full size, or back.
+#[tauri::command]
+pub async fn video_full() -> Res<()> {
+    events::emit_overlay(&ctx()?.app, events::VIDEO_FULL, ());
+    Ok(())
 }
 
 #[tauri::command]

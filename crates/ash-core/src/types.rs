@@ -151,7 +151,6 @@ pub enum BannerKind {
     Greeting,
     Reminder,
     Countdown,
-    Focus,
     Info,
     /// A message from another app (WhatsApp, Discord, …).
     Message,
@@ -672,29 +671,7 @@ pub struct BtDevice {
     pub connected_at: Option<i64>,
 }
 
-// ──────────────────────── focus timer / reminders ───────────────────
-
-/// The focus timer, pushed whenever it changes.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct TimerState {
-    /// A session exists (running or paused).
-    pub active: bool,
-    pub paused: bool,
-    pub label: String,
-    #[ts(type = "number")]
-    pub started_at: i64,
-    /// When it ends if it keeps running (Unix ms).
-    #[ts(type = "number")]
-    pub ends_at: i64,
-    pub total_ms: u32,
-    /// Remaining time when sampled (exact while paused).
-    pub remaining_ms: u32,
-    /// Focus time recorded today, in seconds (finished and stopped sessions).
-    pub focus_today_secs: u32,
-    pub sessions_today: u32,
-}
+// ──────────────────────── reminders ───────────────────
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
@@ -795,7 +772,6 @@ pub struct Snapshot {
     pub apps: crate::approvals::AppsState,
     pub volume: VolumeState,
     pub bluetooth: Vec<BtDevice>,
-    pub timer: TimerState,
     /// Unread messages in the inbox.
     pub unread: u32,
     pub visible: bool,

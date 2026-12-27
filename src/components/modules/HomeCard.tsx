@@ -1,7 +1,7 @@
 // Home: your day in one look. Four looks to choose from (clock, dials,
 // colours, all apps); the chooser shows each one live, scaled down.
 
-import { Bell, ChevronLeft, ChevronRight, MessageCircle, Pause, Play, Timer } from "lucide-react";
+import { Bell, CalendarDays, ChevronLeft, ChevronRight, MessageCircle, Pause, Play } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, type ReactNode } from "react";
 import type { HomeLook } from "@/bindings/HomeLook";
@@ -16,7 +16,6 @@ import { daysUntil } from "@/today/parse";
 import { MODULE_META } from "../card/Tabs";
 import { ClaudeMark } from "../ui/ClaudeMark";
 import { useList, useNow } from "../ui/hooks";
-import { fmtRemaining, TimerRing, useTimerRemaining } from "../ui/timer";
 
 function useNext(now: number): Reminder | null {
   const items = useList(api.remindersList, useData((s) => s.remindersVersion));
@@ -55,35 +54,11 @@ function PlayBtn({ size = 30 }: { size?: number }) {
   );
 }
 
-function FocusBtn({ size = 30 }: { size?: number }) {
-  const t = useData((s) => s.timer);
-  const mins = useData((s) => s.settings?.focus.defaultMinutes ?? 25);
-  const on = t.active && !t.paused;
-  return (
-    <motion.button
-      className="round"
-      style={{ width: size, height: size }}
-      whileHover={{ scale: 1.1 }}
-      whileTap={{ scale: 0.88 }}
-      transition={touch}
-      onClick={(e) => {
-        e.stopPropagation();
-        if (!t.active) api.timerStart(mins);
-        else if (t.paused) api.timerResume();
-        else api.timerPause();
-      }}
-      title={on ? "Pause" : "Start focusing"}
-    >
-      {on ? <Pause size={size * 0.44} fill="currentColor" /> : <Play size={size * 0.44} fill="currentColor" />}
-    </motion.button>
-  );
-}
-
-function useFocusText() {
-  const t = useData((s) => s.timer);
-  const mins = useData((s) => s.settings?.focus.defaultMinutes ?? 25);
-  const left = useTimerRemaining(1000);
-  return { big: t.active ? fmtRemaining(left) : `${mins}:00`, small: t.active ? (t.paused ? "Paused" : `Until ${timeOfDay(t.endsAt)}`) : t.focusTodaySecs ? `${duration(t.focusTodaySecs)} today` : "Focus", progress: t.active && t.totalMs ? 1 - left / t.totalMs : 0 };
+/** Time on screen today, next to a long day of eight hours. */
+function useDay() {
+  const secs = useData((s) => s.activity.todaySecs);
+  const app = useData((s) => s.activity.app?.name);
+  return { big: duration(secs), small: app ? `In ${app}` : "On screen today", progress: secs / (8 * 3600) };
 }
 
 // ───────────── clock ─────────────
@@ -93,20 +68,17 @@ function ClockLook() {
   const d = new Date(now);
   const media = useData((s) => s.media);
   const claude = useClaudeLine();
-  const focus = useFocusText();
-  const active = useData((s) => s.timer.active);
+  const day = useDay();
   const unread = useData((s) => s.unread);
   const next = useNext(now);
   const rows: { id: ModuleId; icon: ReactNode; title: string; sub: string }[] = [
     { id: "media", icon: media.art ? <img src={media.art} alt="" /> : <MODULE_META.media.icon size={14} />, title: media.active && media.title ? media.title : "Nothing playing", sub: media.active ? [media.playing ? null : "Paused", media.artist].filter(Boolean).join(" · ") : "Music" },
     { id: "claude", icon: <ClaudeMark size={14} spin={claude.s?.phase === "working"} />, title: claude.big, sub: claude.small },
-    active
-      ? { id: "focus", icon: <TimerRing progress={focus.progress} size={16} stroke={3} />, title: focus.big, sub: focus.small }
-      : unread > 0
-        ? { id: "inbox", icon: <MessageCircle size={14} />, title: `${unread} unread`, sub: "Inbox" }
-        : next
-          ? { id: "calendar", icon: <Bell size={14} />, title: next.title, sub: nextWhen(next, now) }
-          : { id: "focus", icon: <Timer size={14} />, title: "Focus", sub: focus.small === "Focus" ? "Scroll on the pill to start" : focus.small },
+    unread > 0
+      ? { id: "inbox", icon: <MessageCircle size={14} />, title: `${unread} unread`, sub: "Inbox" }
+      : next
+        ? { id: "calendar", icon: <Bell size={14} />, title: next.title, sub: nextWhen(next, now) }
+        : { id: "activity", icon: <MODULE_META.activity.icon size={14} />, title: day.big, sub: "On screen today" },
   ];
   const [time, ap] = fmtDate(d, { hour: "numeric", minute: "2-digit" }, "en-US").split(" ");
   return (
@@ -165,7 +137,7 @@ function Dial({ id, ring, progress, children }: { id: ModuleId; ring: string; pr
 function DialsLook() {
   const media = useData((s) => s.media);
   const claude = useClaudeLine();
-  const focus = useFocusText();
+  const day = useDay();
   const steps = claude.s ? [claude.s.didRead, claude.s.didEdit, claude.s.didRun, claude.s.phase === "done"].filter(Boolean).length : 0;
   return (
     <div className="dials">
@@ -179,10 +151,10 @@ function DialsLook() {
         <b>{claude.big}</b>
         <small>{claude.s ? claude.s.project : claude.small}</small>
       </Dial>
-      <Dial id="focus" ring="#a78bfa" progress={focus.progress}>
-        <small>{focus.small}</small>
-        <strong>{focus.big}</strong>
-        <FocusBtn size={26} />
+      <Dial id="activity" ring="#a78bfa" progress={day.progress}>
+        <small>Today</small>
+        <strong>{day.big}</strong>
+        <small>{day.small}</small>
       </Dial>
     </div>
   );
@@ -211,14 +183,15 @@ function Tile({ id, from, to, label, big, small, corner, action }: { id: ModuleI
 function ColoursLook() {
   const media = useData((s) => s.media);
   const claude = useClaudeLine();
-  const focus = useFocusText();
+  const now = useNow(30_000);
+  const next = useNext(now);
   const c = media.accent ?? "#7c3aed";
   const done = claude.s?.phase === "done";
   return (
     <div className="ctiles">
       <Tile id="claude" from="#120d0c" to={done ? "#0f766e" : "#b45a34"} label="Claude Code" big={claude.big} small={claude.small} corner={<span className="ctile__ring"><ClaudeMark size={15} color="#fff" spin={claude.s?.phase === "working"} /></span>} />
       <Tile id="media" from="#0d0b14" to={mixHex(c, "#0a0a0f", 0.15)} label="Music" big={media.active && media.title ? media.title : "Nothing yet"} small={media.active ? media.artist : "Play something"} corner={media.art ? <img src={media.art} alt="" style={{ boxShadow: `0 6px 18px ${rgba(c, 0.6)}` }} /> : <span />} action={<PlayBtn />} />
-      <Tile id="focus" from="#0d0a18" to="#7c3aed" label="Focus" big={focus.big} small={focus.small} corner={<TimerRing progress={focus.progress} size={30} stroke={4.5} />} action={<FocusBtn />} />
+      <Tile id="calendar" from="#0d0a18" to="#7c3aed" label="Next up" big={next ? next.title : "All clear"} small={next ? nextWhen(next, now) : "Nothing coming up"} corner={<CalendarDays size={20} />} />
     </div>
   );
 }
@@ -229,21 +202,21 @@ function AppsLook() {
   const now = useNow(1000);
   const media = useData((s) => s.media);
   const claude = useClaudeLine();
-  const focus = useFocusText();
   const unread = useData((s) => s.unread);
   const battery = useData((s) => s.system.battery);
   const today = useData((s) => s.activity.todaySecs);
+  const inside = useData((s) => s.hosted.length + Object.values(s.pages).filter((p) => p.kind === "site").length);
   const shelf = useList(api.shelfList, useData((s) => s.shelfVersion));
   const clips = useList(api.clipboardList, useData((s) => s.clipVersion));
   const next = useNext(now);
   const cells: [ModuleId, string, string][] = [
     ["claude", claude.big, claude.small],
     ["media", media.active && media.title ? media.title : "Quiet", media.artist || "Music"],
-    ["focus", focus.big, focus.small],
     ["inbox", unread ? `${unread} new` : "All read", "Inbox"],
     ["calendar", next ? next.title : "Free", next ? nextWhen(next, now) : "Calendar"],
     ["shelf", `${shelf?.length ?? 0} kept`, "Tray"],
     ["clips", clips?.[0]?.preview ?? "Empty", "Last copied"],
+    ["apps", inside ? `${inside} open` : "Open one", "Apps & websites"],
     ["activity", duration(today), battery ? `Battery ${battery.percent}%` : "On screen"],
   ];
   return (

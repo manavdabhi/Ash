@@ -5,12 +5,13 @@
 
 import type { Banner } from "@/bindings/Banner";
 import type { AppsState } from "@/bindings/AppsState";
-import type { ChatState } from "@/bindings/ChatState";
+import type { Accounts } from "@/bindings/Accounts";
 import type { ClaudeState } from "@/bindings/ClaudeState";
 import type { CursorEvent } from "@/bindings/CursorEvent";
 import type { HostedApp } from "@/bindings/HostedApp";
 import type { Library } from "@/bindings/Library";
 import type { DropEvent } from "@/bindings/DropEvent";
+import type { PageState } from "@/bindings/PageState";
 import type { NotifItem } from "@/bindings/NotifItem";
 import type { Settings } from "@/bindings/Settings";
 import type { VolumeState } from "@/bindings/VolumeState";
@@ -22,7 +23,7 @@ import { usePersonality } from "@/personality/store";
 import { useData } from "@/store/data";
 import { MODULES, useUi, type Mode, type ModuleId, type MusicView } from "@/store/ui";
 import { pendingAsk, putAside, type Ask } from "./asks";
-import { breaksFocus, dequeue, enqueue, makeBanner, type Queued } from "./banners";
+import { dequeue, enqueue, makeBanner, type Queued } from "./banners";
 import { applyZone, DRAG_START, zoneFor, type DockState } from "./dock";
 import { BUBBLE, BUBBLE_GAP, CAN_FILL, cardSize, catchRect, edgeRect, hitRect, isRichBanner, sizeFor, withDock } from "./layout";
 import { DONE_MS, liveKinds, liveSession } from "./live";
@@ -38,8 +39,6 @@ const HUD_MS = 1500;
 const DOZE_MS = 5000;
 
 let queue: Queued[] = [];
-/** Quiet banners held back during a focus session (latest per key). */
-let held: Queued[] = [];
 let hoverTimer: number | undefined;
 let leaveTimer: number | undefined;
 let bannerTimer: number | undefined;
@@ -132,9 +131,9 @@ async function resizeWindow(on: boolean) {
   await frames();
 }
 
-/** Can this card fill the screen right now? */
-export function fills(module: ModuleId, music = ui().music) {
-  return CAN_FILL.has(module) && (module !== "media" || (music !== "now" && music !== "saved"));
+/** Can this card fill the screen? */
+export function fills(module: ModuleId) {
+  return CAN_FILL.has(module);
 }
 
 /** Let the card fill the screen, or bring it back. */
@@ -173,17 +172,19 @@ export function setPinned(on: boolean) {
 
 // ───────────── answering messages ─────────────
 
-/** Open one of the chat apps in the Discord section. */
-export function openChat(site: string) {
-  setUi({ chat: site });
-  if (ui().mode === "expanded") showModule("discord");
-  else expand("discord");
+/** Open a website in a tab of Apps: a chat app's (by its key), a saved one, or a link. */
+export async function openSite(what: string) {
+  const p = await api.siteOpen(what);
+  onPage(p);
+  setUi({ tab: { page: p.key } });
+  if (ui().mode === "expanded") showModule("apps");
+  else expand("apps");
 }
 
 /** Answer a message: on the island, or in its chat inside Ash. */
 export function startReply(item: NotifItem) {
   if (!item.reply) {
-    if (item.chat) openChat(item.app);
+    if (item.chat) openSite(item.app).catch(() => {});
     else api.notificationOpen(item.id).catch(() => {});
     return;
   }
@@ -226,12 +227,8 @@ export function stepModule(delta: 1 | -1) {
 
 /** Click on the island opens the card for whatever it was showing. */
 export function onPillClick() {
-  const { mode, banner, timerDraft } = ui();
+  const { mode, banner } = ui();
   if (mode === "expanded" || mode === "catch" || mode === "permit" || mode === "hud" || mode === "reply") return;
-  if (timerDraft !== null) {
-    commitDraft();
-    return;
-  }
   if (mode === "banner" && banner) {
     // Ashley's confirm only answers to its buttons.
     if (banner.kind === "ashleyConfirm") return;
@@ -247,13 +244,13 @@ export function onPillClick() {
   const data = useData.getState();
   const live = liveKinds(data)[0];
   if (live === "claude") expand("claude");
-  else expand(data.unread > 0 ? "inbox" : live === "timer" ? "focus" : live === "media" ? "media" : undefined);
+  else expand(data.unread > 0 ? "inbox" : live === "media" ? "media" : undefined);
 }
 
 /** The small bubble beside the island. */
 export function onBubbleClick() {
   const second = liveKinds(useData.getState())[1];
-  if (second) expand(second === "timer" ? "focus" : second);
+  if (second) expand(second);
 }
 
 /** A button on the current banner was clicked. */
@@ -320,52 +317,19 @@ export function localBanner(b: Parameters<typeof makeBanner>[0]) {
   onBanner(makeBanner(b));
 }
 
-// ───────────── focus timer: scroll on the pill to set minutes ─────────────
+// ───────────── scrolling on the volume bar ─────────────
 
-const STEP_MIN = 5;
-let draftTimer: number | undefined;
 let wheelAcc = 0;
-let lastAdjust = 0;
 
-function commitDraft() {
-  window.clearTimeout(draftTimer);
-  const minutes = ui().timerDraft;
-  setUi({ timerDraft: null });
-  if (minutes !== null) api.timerStart(minutes).catch(() => {});
-}
-
-/** Wheel over the compact pill: choose minutes, or adjust a running session. */
 export function onPillWheel(deltaY: number) {
-  const mode = ui().mode;
-  if (mode === "permit" || mode === "reply") return;
+  if (ui().mode !== "hud") return;
   // Touchpads send many small deltas; a mouse notch is ~100.
   wheelAcc += deltaY;
   if (Math.abs(wheelAcc) < 40) return;
   const dir = wheelAcc < 0 ? 1 : -1; // scroll up = more
   wheelAcc = 0;
-  if (mode === "hud") {
-    const v = useData.getState().volume;
-    changeVolume({ level: Math.max(0, Math.min(100, v.level + dir * 4)), muted: false });
-    return;
-  }
-  if (useData.getState().timer.active) {
-    const now = Date.now();
-    if (now - lastAdjust < 90) return;
-    lastAdjust = now;
-    api.timerAdd(dir * STEP_MIN).catch(() => {});
-    return;
-  }
-  const base = useData.getState().settings?.focus.defaultMinutes ?? 25;
-  const cur = ui().timerDraft;
-  const next = cur === null ? base : cur + dir * STEP_MIN;
-  window.clearTimeout(draftTimer);
-  if (next < STEP_MIN) {
-    setUi({ timerDraft: null });
-    return;
-  }
-  setUi({ timerDraft: Math.min(180, next) });
-  // Stop scrolling for a moment and it starts.
-  draftTimer = window.setTimeout(commitDraft, 1800);
+  const v = useData.getState().volume;
+  changeVolume({ level: Math.max(0, Math.min(100, v.level + dir * 4)), muted: false });
 }
 
 function moduleForBanner(b: Banner): ModuleId | undefined {
@@ -376,8 +340,6 @@ function moduleForBanner(b: Banner): ModuleId | undefined {
       return "claude";
     case "nudge":
       return "activity";
-    case "focus":
-      return "focus";
     case "reminder":
     case "countdown":
       return "calendar";
@@ -507,8 +469,8 @@ export function changeVolume(v: VolumeState) {
 function onVolume(v: VolumeState) {
   const { settings, visible } = useData.getState();
   useData.setState({ volume: v });
-  const { mode, timerDraft, slide } = ui();
-  if (!visible || slide || timerDraft !== null || !(settings?.system.volumeHud ?? true) || dockState().tucked) return;
+  const { mode, slide } = ui();
+  if (!visible || slide || !(settings?.system.volumeHud ?? true) || dockState().tucked) return;
   if (mode !== "collapsed" && mode !== "hover" && mode !== "hud") return;
   clear(hudTimer);
   setUi({ mode: "hud" });
@@ -608,28 +570,13 @@ function schedulePump(delay: number) {
   pumpTimer = window.setTimeout(pump, delay);
 }
 
-function holdingBanners() {
-  const { timer, settings } = useData.getState();
-  return timer.active && !timer.paused && (settings?.focus.holdBanners ?? true);
-}
-
 function pump() {
-  const { mode, inside, timerDraft, slide } = ui();
-  if (timerDraft !== null || slide || !useData.getState().visible) return;
+  const { mode, inside, slide } = ui();
+  if (slide || !useData.getState().visible) return;
   // Urgent banners show even while the cursor rests on the pill (and wait for it).
   const first = queue[0]?.banner;
   const canInterrupt = !!first && urgent(first) && mode === "hover";
   if ((mode !== "collapsed" || inside) && !canInterrupt) return;
-  // During focus, quiet banners wait until the session is over.
-  if (holdingBanners()) {
-    for (const q of queue.filter((q) => !breaksFocus(q.banner))) {
-      held = held
-        .filter((h) => h.banner.key !== q.banner.key)
-        .concat(q)
-        .slice(-5);
-    }
-    queue = queue.filter((q) => breaksFocus(q.banner));
-  }
   const [next, rest] = dequeue(queue, Date.now());
   queue = rest;
   if (!next) return;
@@ -675,8 +622,8 @@ function endBanner() {
 
 function onDrop(e: DropEvent) {
   const mode = ui().mode;
-  // A chat takes its own files; ours would only flicker on the way there.
-  if (mode === "expanded" && ["discord", "apps", "video"].includes(ui().module) && (e.phase === "enter" || e.phase === "leave")) {
+  // A page takes its own files; ours would only flicker on the way there.
+  if (mode === "expanded" && ["apps", "video"].includes(ui().module) && (e.phase === "enter" || e.phase === "leave")) {
     modeBeforeCatch = "expanded";
     return;
   }
@@ -727,24 +674,59 @@ function onDrop(e: DropEvent) {
 
 // ───────────── pages and apps inside Ash ─────────────
 
-/** Show the song, what you saved, or one of the pages in Music. */
 export function setMusic(view: MusicView) {
-  if (ui().full && ui().module === "media" && !fills("media", view)) setFull(false);
   setUi({ music: view });
 }
+
+/** Play something from Saved. Its page stays out of sight. */
+export async function playSaved(m: NonNullable<ReturnType<typeof ui>["starting"]>) {
+  setUi({ starting: m, music: "now" });
+  try {
+    await api.musicPlay(m.what);
+  } catch (e) {
+    const p = useData.getState().pages.music;
+    useData.setState((s) => ({ pages: { ...s.pages, music: { ...(p ?? NO_PAGE), key: "music", kind: "music", error: String(e) } } }));
+  }
+}
+
+const NO_PAGE: PageState = { key: "", kind: "site", site: null, open: false, loading: false, ready: false, error: null, unread: 0, title: "", back: false, popup: null, signin: false };
 
 function onHosted(all: HostedApp[]) {
   const before = new Set(useData.getState().hosted.map((a) => a.id));
   useData.setState({ hosted: all });
-  const at = ui().hosted;
+  const { tab } = ui();
   // One that opened by itself (an app's second window) comes forward.
   const fresh = all.filter((a) => !before.has(a.id)).at(-1);
-  if (fresh && at !== null) setUi({ hosted: fresh.id });
-  else if (at !== null && !all.some((a) => a.id === at)) setUi({ hosted: all.at(-1)?.id ?? null });
+  if (fresh && tab) setUi({ tab: { app: fresh.id } });
+  else if (tab && "app" in tab && !all.some((a) => a.id === tab.app)) setUi({ tab: lastTab() });
 }
 
-function onChat(c: ChatState) {
-  useData.setState((s) => ({ chats: { ...s.chats, [c.site]: c } }));
+/** Where to go when the tab on the card is gone. */
+function lastTab() {
+  const { hosted, pages } = useData.getState();
+  const app = hosted.at(-1);
+  const page = Object.values(pages).filter((p) => p.kind === "site").at(-1);
+  return app ? { app: app.id } : page ? { page: page.key } : null;
+}
+
+let startedTimer: number | undefined;
+
+function onPage(p: PageState) {
+  useData.setState((s) => ({ pages: { ...s.pages, [p.key]: p } }));
+  if (p.key === "music" && p.ready && ui().starting) {
+    // Windows hears of the song a moment after it starts.
+    clear(startedTimer);
+    startedTimer = window.setTimeout(() => useData.getState().pages.music?.ready && setUi({ starting: null }), 1600);
+  }
+}
+
+function onPageClosed(key: string) {
+  useData.setState((s) => {
+    const { [key]: _gone, ...pages } = s.pages;
+    return { pages };
+  });
+  const { tab } = ui();
+  if (tab && "page" in tab && tab.page === key) setUi({ tab: lastTab() });
 }
 
 /** A longer message needs a second line above the box. */
@@ -780,10 +762,10 @@ let dozing = false;
 
 /** Tucked, nobody near, nothing to say and nothing running. */
 function canDoze() {
-  const { cursor, inside, timerDraft, mode, peek, slide } = ui();
+  const { cursor, inside, mode, peek, slide } = ui();
   const data = useData.getState();
   const tucked = isHidden(mode, peek, dockState().tucked, !!slide);
-  return tucked && data.visible && !cursor && !inside && timerDraft === null && queue.length === 0 && !liveSession(data);
+  return tucked && data.visible && !cursor && !inside && queue.length === 0 && !liveSession(data);
 }
 
 /** The light Windows keeps showing for us while we sleep. */
@@ -829,8 +811,12 @@ export function startOverlay() {
   readWindow();
   window.addEventListener("resize", readWindow);
   api
-    .chats()
-    .then((all) => all.forEach(onChat))
+    .pages()
+    .then((all) => all?.forEach(onPage))
+    .catch(() => {});
+  api
+    .accounts()
+    .then((accounts) => accounts && useData.setState({ accounts }))
     .catch(() => {});
   api
     .library()
@@ -884,7 +870,11 @@ export function startOverlay() {
   on<ClaudeState>(EV.claude, onClaude);
   on<AppsState>(EV.apps, onApps);
   on<VolumeState>(EV.volume, onVolume);
-  on<ChatState>(EV.chat, onChat);
+  on<PageState>(EV.page, onPage);
+  on<string>(EV.pageClosed, onPageClosed);
+  on<string>(EV.pageOpen, (key) => ui().mode === "expanded" && ui().module === "apps" && setUi({ tab: { page: key } }));
+  on<Accounts>(EV.accounts, (accounts) => useData.setState({ accounts }));
+  on(EV.videoFull, () => ui().module === "video" && setFull(!ui().full));
   on<HostedApp[]>(EV.hosted, onHosted);
   on<Library>(EV.library, (library) => useData.setState({ library }));
   on(EV.phone, (phone) => useData.setState({ phone: phone as never }));
@@ -896,7 +886,6 @@ export function startOverlay() {
   on(EV.system, (system) => useData.setState({ system: system as never }));
   on(EV.resources, (resources) => useData.setState({ resources: resources as never }));
   on<Settings>(EV.settings, (settings) => useData.setState({ settings }));
-  on(EV.timer, (timer) => useData.setState({ timer: timer as never }));
   on(EV.reminders, () => useData.setState((s) => ({ remindersVersion: s.remindersVersion + 1 })));
   on<number>(EV.inbox, (unread) => useData.setState((s) => ({ unread, inboxVersion: s.inboxVersion + 1 })));
   on(EV.clipboard, () => useData.setState((s) => ({ clipVersion: s.clipVersion + 1 })));
@@ -909,16 +898,7 @@ export function startOverlay() {
       reportHitRect();
     }
   });
-  useData.subscribe((s, prev) => {
-    reportHitRect();
-    // Focus over: let the held banners through (song changes are stale by now).
-    if (prev.timer.active && !s.timer.active && held.length) {
-      const now = Date.now();
-      for (const h of held.filter((h) => h.banner.priority !== "low")) queue = enqueue(queue, h.banner, now);
-      held = [];
-      schedulePump(1200);
-    }
-  });
+  useData.subscribe(reportHitRect);
 
   window.addEventListener("keydown", (e) => {
     if (ui().mode !== "expanded") return;
@@ -935,7 +915,7 @@ export function startOverlay() {
       e.preventDefault();
       setUi({ askDraft: (ui().askDraft ?? "") + e.key });
     } else if (/^[1-9]$/.test(e.key)) showModule(MODULES[Number(e.key) - 1]);
-    else if (["discord", "apps", "video"].includes(ui().module) || (ui().module === "media" && fills("media"))) {
+    else if (["apps", "video"].includes(ui().module)) {
       // Meant for the page or app on the card, not for Ask.
     } else if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.altKey && !e.metaKey) {
       // Just start typing: it lands in the Ask bar.

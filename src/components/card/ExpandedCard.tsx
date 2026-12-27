@@ -14,15 +14,12 @@ import { ActivityCard } from "../modules/ActivityCard";
 import { AppsCard } from "../modules/AppsCard";
 import { AskCard } from "../modules/AskCard";
 import { CalendarCard } from "../modules/CalendarCard";
-import { ChatCard } from "../modules/ChatCard";
 import { ClaudeCard } from "../modules/ClaudeCard";
 import { ClipsCard } from "../modules/ClipsCard";
 import { DevicesCard } from "../modules/DevicesCard";
-import { FocusCard } from "../modules/FocusCard";
 import { HomeCard } from "../modules/HomeCard";
 import { InboxCard } from "../modules/InboxCard";
 import { MediaCard } from "../modules/MediaCard";
-import { NotesCard } from "../modules/NotesCard";
 import { ShelfCard } from "../modules/ShelfCard";
 import { SystemCard } from "../modules/SystemCard";
 import { TypeCard } from "../modules/TypeCard";
@@ -33,14 +30,11 @@ const VIEWS: Record<ModuleId, () => React.ReactElement | null> = {
   claude: ClaudeCard,
   media: MediaCard,
   ask: AskCard,
-  focus: FocusCard,
   inbox: InboxCard,
   calendar: CalendarCard,
   shelf: ShelfCard,
   clips: ClipsCard,
-  notes: NotesCard,
   type: TypeCard,
-  discord: ChatCard,
   apps: AppsCard,
   video: VideoCard,
   activity: ActivityCard,

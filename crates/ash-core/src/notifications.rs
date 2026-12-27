@@ -946,7 +946,7 @@ pub struct NotifItem {
     pub unread: bool,
     /// You can answer right here: the app's notification has a reply box.
     pub reply: bool,
-    /// The chat can open inside Ash (see `chats.rs`).
+    /// The chat can open inside Ash (see `sites.rs`).
     pub chat: bool,
     #[serde(skip)]
     #[ts(skip)]
@@ -1029,7 +1029,7 @@ impl Inbox {
                 at,
                 unread: true,
                 reply: reply_to.is_some(),
-                chat: c.kind == NotifKind::Message && crate::chats::site(&app.key).is_some(),
+                chat: c.kind == NotifKind::Message && crate::sites::chat(&app.key).is_some(),
                 target,
                 reply_to,
             }
