@@ -347,9 +347,11 @@ Click ($mid - 383) 35; Start-Sleep -Seconds 2; Shot 'first-tab'
 Check 'its tab shows it again' ((Pad) -match 'seen tool front')
 Click 6 600; Start-Sleep -Seconds 2
 Check 'and goes with it' ((Pad) -match 'hidden')
+$from = LogCount
 Click $mid 24; Start-Sleep -Seconds 3; Shot 'app-again'
 "      opened again: $(Pad)"
 Check 'and comes back' ((Pad) -match ' seen tool')
+if ((Pad) -notmatch ' seen tool') { LogSince $from | ForEach-Object { "      $_" } }
 Click 6 600; Start-Sleep -Seconds 1
 Stop-Process -Name ash -Force; Start-Sleep -Seconds 2
 Check 'if Ash crashes it stays hidden' ((Pad) -match 'hidden')
