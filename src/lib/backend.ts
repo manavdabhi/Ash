@@ -41,6 +41,8 @@ type Unlisten = () => void;
 interface Backend {
   call<T>(cmd: string, args?: Record<string, unknown>): Promise<T>;
   on<T>(event: string, cb: (payload: T) => void): Unlisten;
+  /** Bytes as they are, with a few words about them. */
+  send<T>(cmd: string, bytes: Uint8Array, about: Record<string, string>): Promise<T>;
 }
 
 let backend: Backend | null = null;
@@ -52,6 +54,7 @@ async function load(): Promise<Backend> {
     const ev = await import("@tauri-apps/api/event");
     backend = {
       call: (cmd, args) => core.invoke(cmd, args),
+      send: (cmd, bytes, about) => core.invoke(cmd, bytes, { headers: Object.fromEntries(Object.entries(about).map(([k, v]) => [k, encodeURIComponent(v)])) }),
       on: (event, cb) => {
         let off: Unlisten | null = null;
         let cancelled = false;
@@ -79,6 +82,10 @@ const ready = load();
 
 export async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   return (await ready).call<T>(cmd, args);
+}
+
+async function send<T>(cmd: string, bytes: Uint8Array, about: Record<string, string>): Promise<T> {
+  return (await ready).send<T>(cmd, bytes, about);
 }
 
 /** Subscribe to a Rust event; returns an unsubscribe function. */
@@ -214,6 +221,12 @@ export const api = {
   notificationReply: (id: number, text: string) => call<void>("notification_reply", { id, text }),
   setFull: (on: boolean) => call<void>("set_full", { on }),
   setPinned: (on: boolean) => call<void>("set_pinned", { on }),
+  /** `null`: cancelled; otherwise the name it was saved under. */
+  saveFile: (name: string, bytes: Uint8Array) => send<string | null>("save_file", bytes, { name }),
+  boardsList: () => call<string[]>("boards_list"),
+  boardSave: (id: string, text: string) => call<void>("board_save", { id, text }),
+  boardDelete: (id: string) => call<void>("board_delete", { id }),
+  boardsOrder: (ids: string[]) => call<void>("boards_order", { ids }),
   saveText: (name: string, text: string) => call<boolean>("save_text", { name, text }),
   pages: () => call<PageState[]>("pages"),
   pageShow: (key: string, rect: Rect, zoom: number, focus: boolean) => call<void>("page_show", { key, rect, zoom, focus }),

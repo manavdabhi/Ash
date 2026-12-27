@@ -18,12 +18,14 @@ export type ModuleId =
   | "shelf"
   | "clips"
   | "type"
+  | "board"
   | "apps"
+  | "files"
   | "video"
   | "activity"
   | "devices"
   | "system";
-export const MODULES: ModuleId[] = ["home", "claude", "media", "ask", "inbox", "calendar", "shelf", "clips", "type", "apps", "video", "activity", "devices", "system"];
+export const MODULES: ModuleId[] = ["home", "claude", "media", "ask", "inbox", "calendar", "shelf", "clips", "type", "board", "apps", "files", "video", "activity", "devices", "system"];
 
 /** What Music shows: the song, or what you saved. */
 export type MusicView = "now" | "saved";

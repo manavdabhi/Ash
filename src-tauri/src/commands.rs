@@ -801,3 +801,56 @@ pub async fn save_text(app: AppHandle, name: String, text: String) -> Res<bool> 
     std::fs::write(&path, text.replace('\n', "\r\n")).map_err(|e| format!("Couldn't save it: {e}"))?;
     Ok(true)
 }
+
+/// A file name without what Windows doesn't allow in one.
+fn clean_name(name: &str) -> String {
+    let c: String = name.chars().filter(|c| !c.is_control() && !r#"<>:"/\|?*"#.contains(*c)).take(120).collect();
+    let c = c.trim().trim_end_matches('.').to_string();
+    if c.is_empty() { "Ash".into() } else { c }
+}
+
+/// Save something Ash made (a board, a page) where the user says. The bytes are
+/// the message itself, the suggested name is in its `name` header.
+/// `None`: cancelled; otherwise the file's name.
+#[tauri::command]
+pub async fn save_file(app: AppHandle, request: tauri::ipc::Request<'_>) -> Res<Option<String>> {
+    use tauri_plugin_dialog::DialogExt;
+    let name = clean_name(&header(&request, "name"));
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("Nothing to save".into()) };
+    let kind = name.rsplit_once('.').map(|(_, x)| x.to_ascii_lowercase()).unwrap_or_default();
+    let mut dialog = app.dialog().file().set_title("Save").set_file_name(&name);
+    if !kind.is_empty() {
+        dialog = dialog.add_filter(kind.to_ascii_uppercase(), &[&kind]);
+    }
+    let Some(path) = dialog.blocking_save_file().and_then(|f| f.into_path().ok()) else { return Ok(None) };
+    std::fs::write(&path, bytes).map_err(|e| format!("Couldn't save it: {e}"))?;
+    Ok(path.file_name().map(|n| n.to_string_lossy().into_owned()))
+}
+
+/// Text in a header is written like in an address (`%20`).
+fn header(request: &tauri::ipc::Request<'_>, name: &str) -> String {
+    let raw = request.headers().get(name).and_then(|v| v.to_str().ok()).unwrap_or_default();
+    ash_core::sites::percent_decoded(raw)
+}
+
+// ───────────── the Artboard ─────────────
+
+#[tauri::command]
+pub async fn boards_list() -> Res<Vec<String>> {
+    Ok(services::boards::list(ctx()?))
+}
+
+#[tauri::command]
+pub async fn board_save(id: String, text: String) -> Res<()> {
+    services::boards::save(ctx()?, &id, &text)
+}
+
+#[tauri::command]
+pub async fn board_delete(id: String) -> Res<()> {
+    services::boards::delete(ctx()?, &id)
+}
+
+#[tauri::command]
+pub async fn boards_order(ids: Vec<String>) -> Res<()> {
+    services::boards::order(ctx()?, &ids)
+}

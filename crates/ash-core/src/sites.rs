@@ -457,8 +457,35 @@ pub fn site_name(f: &PageFacts, host: &str) -> String {
     known
 }
 
+/// "a%20b" → "a b".
+pub fn percent_decoded(text: &str) -> String {
+    let b = text.as_bytes();
+    let hex = |i: usize| b.get(i).and_then(|c| (*c as char).to_digit(16));
+    let (mut out, mut i) = (Vec::with_capacity(b.len()), 0);
+    while i < b.len() {
+        match (b[i], hex(i + 1), hex(i + 2)) {
+            (b'%', Some(x), Some(y)) => {
+                out.push((x * 16 + y) as u8);
+                i += 3;
+            }
+            (c, ..) => {
+                out.push(c);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn names_in_headers() {
+        assert_eq!(super::percent_decoded("B%C3%BCcher%20100%25.pdf"), "Bücher 100%.pdf");
+        assert_eq!(super::percent_decoded("50%"), "50%");
+        assert_eq!(super::percent_decoded("%zz%4"), "%zz%4");
+    }
+
     use super::*;
 
     fn u(s: &str) -> Url {

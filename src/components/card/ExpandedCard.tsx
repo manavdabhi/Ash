@@ -3,7 +3,7 @@
 // card fades out, the island resizes, the new one fades in.
 
 import { AnimatePresence, motion } from "motion/react";
-import { useRef, type WheelEvent } from "react";
+import { lazy, Suspense, useRef, type WheelEvent } from "react";
 import { blurIn, content, fadeIn, fadeOut } from "@/lib/springs";
 import { stepModule } from "@/overlay/controller";
 import { cardSize, PAD } from "@/overlay/layout";
@@ -25,7 +25,11 @@ import { SystemCard } from "../modules/SystemCard";
 import { TypeCard } from "../modules/TypeCard";
 import { VideoCard } from "../modules/VideoCard";
 
-const VIEWS: Record<ModuleId, () => React.ReactElement | null> = {
+// Large, and not used every day: loaded the first time you open them.
+const BoardCard = lazy(() => import("../modules/BoardCard").then((m) => ({ default: m.BoardCard })));
+const FilesCard = lazy(() => import("../modules/FilesCard").then((m) => ({ default: m.FilesCard })));
+
+const VIEWS: Record<ModuleId, React.ComponentType> = {
   home: HomeCard,
   claude: ClaudeCard,
   media: MediaCard,
@@ -35,7 +39,9 @@ const VIEWS: Record<ModuleId, () => React.ReactElement | null> = {
   shelf: ShelfCard,
   clips: ClipsCard,
   type: TypeCard,
+  board: BoardCard,
   apps: AppsCard,
+  files: FilesCard,
   video: VideoCard,
   activity: ActivityCard,
   devices: DevicesCard,
@@ -100,7 +106,9 @@ export function ExpandedCard({ box }: { box: Box }) {
             animate="center"
             exit="exit"
           >
-            <View />
+            <Suspense fallback={null}>
+              <View />
+            </Suspense>
           </motion.div>
         </AnimatePresence>
       </div>

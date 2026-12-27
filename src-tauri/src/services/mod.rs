@@ -10,6 +10,7 @@ pub mod apps;
 pub mod ashley;
 pub mod ask;
 pub mod bluetooth;
+pub mod boards;
 pub mod claude;
 pub mod clipboard;
 pub mod guard;

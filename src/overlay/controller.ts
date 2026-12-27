@@ -921,7 +921,7 @@ export function startOverlay() {
       e.preventDefault();
       setUi({ askDraft: (ui().askDraft ?? "") + e.key });
     } else if (/^[1-9]$/.test(e.key)) showModule(MODULES[Number(e.key) - 1]);
-    else if (["apps", "video"].includes(ui().module)) {
+    else if (["apps", "board", "files", "video"].includes(ui().module)) {
       // Meant for the page or app on the card, not for Ask.
     } else if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.altKey && !e.metaKey) {
       // Just start typing: it lands in the Ask bar.

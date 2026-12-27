@@ -34,6 +34,8 @@ pub struct Paths {
     pub hosted: PathBuf,
     /// Cached app icons (PNG).
     pub icons: PathBuf,
+    /// The Artboard's boards.
+    pub boards: PathBuf,
 }
 
 impl Paths {
@@ -49,11 +51,12 @@ impl Paths {
             clips: root.join("clips"),
             shelf: root.join("shelf"),
             icons: root.join("icons"),
+            boards: root.join("boards"),
             library: root.join("library.json"),
             hosted: root.join("hosted.json"),
             root,
         };
-        for dir in [&p.root, &p.logs, &p.clips, &p.shelf, &p.icons] {
+        for dir in [&p.root, &p.logs, &p.clips, &p.shelf, &p.icons, &p.boards] {
             let _ = std::fs::create_dir_all(dir);
         }
         p

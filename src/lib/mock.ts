@@ -28,6 +28,7 @@ import type { Snapshot } from "@/bindings/Snapshot";
 import { makeBanner } from "@/overlay/banners";
 import { createMockBluetooth } from "./mockBluetooth";
 import { createMockClaude } from "./mockClaude";
+import { createMockFiles } from "./mockFiles";
 import { createMockRooms } from "./mockRooms";
 import { createMockMessages } from "./mockMessages";
 
@@ -172,6 +173,8 @@ export function createMockBackend() {
 
   const rooms = createMockRooms(emit, (l) => claude.log.push(l), (mode) => emit("ash://media", { ...Object.assign(media, mode) }));
 
+  const files = createMockFiles(emit, (l) => claude.log.push(l));
+
   const snapshot = (): Snapshot => ({
     settings,
     mood: "calm",
@@ -265,6 +268,7 @@ export function createMockBackend() {
   };
 
   return {
+    send: async <T>(cmd: string, bytes: Uint8Array, about: Record<string, string>): Promise<T> => files.send(cmd, bytes, about) as T,
     call: async <T>(cmd: string, args?: Record<string, unknown>): Promise<T> => {
       const a = (args ?? {}) as Record<string, never>;
       const m = messages.call(cmd, a);
@@ -276,6 +280,8 @@ export function createMockBackend() {
         if (r.error) throw r.error;
         return r.value as T;
       }
+      const f = await files.call(cmd, a);
+      if (f.handled) return f.value as T;
       const b = bluetooth.call(cmd, a);
       if (b.handled) return b.value as T;
       switch (cmd) {

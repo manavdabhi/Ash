@@ -21,7 +21,7 @@ export interface Size {
 export const PAD = 14;
 
 /** The bar with the tabs, floating under an open card. */
-export const DOCK = { w: 566, h: 42, gap: 9 };
+export const DOCK = { w: 626, h: 42, gap: 9 };
 
 /** Each card's own size; the island resizes to fit as you switch. */
 export const CARD: Record<ModuleId, { w: number; h: number }> = {
@@ -34,7 +34,9 @@ export const CARD: Record<ModuleId, { w: number; h: number }> = {
   shelf: { w: 672, h: 226 },
   clips: { w: 672, h: 196 },
   type: { w: 720, h: 336 },
+  board: { w: 964, h: 572 },
   apps: { w: 964, h: 572 },
+  files: { w: 964, h: 572 },
   video: { w: 964, h: 572 },
   activity: { w: 672, h: 210 },
   devices: { w: 672, h: 232 },
@@ -42,7 +44,7 @@ export const CARD: Record<ModuleId, { w: number; h: number }> = {
 };
 
 /** Cards that can fill the screen. */
-export const CAN_FILL: ReadonlySet<ModuleId> = new Set<ModuleId>(["type", "apps", "video"]);
+export const CAN_FILL: ReadonlySet<ModuleId> = new Set<ModuleId>(["type", "board", "apps", "files", "video"]);
 
 /** Music's own views. */
 export const MUSIC_SIZE: Record<MusicView, { w: number; h: number }> = { now: CARD.media, saved: { w: 672, h: 390 } };
