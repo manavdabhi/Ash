@@ -423,6 +423,18 @@ pub fn clean(s: &str) -> String {
     line.chars().take(200).collect()
 }
 
+/// An icon's colour as a light on black: no greys, and dark ones brighter.
+pub fn glow(hex: &str) -> Option<String> {
+    let v = u32::from_str_radix(hex.strip_prefix('#').filter(|h| h.len() == 6)?, 16).ok()?;
+    let c = [v >> 16, v >> 8 & 255, v & 255];
+    let (max, min) = (*c.iter().max()?, *c.iter().min()?);
+    if max < 20 || (max - min) * 100 < max * 30 {
+        return None;
+    }
+    let [r, g, b] = c.map(|x| if max < 200 { x * 200 / max } else { x });
+    Some(format!("#{r:02x}{g:02x}{b:02x}"))
+}
+
 /// A short name for a site: its own, or the end or start of its title
 /// ("Inbox - Gmail" → "Gmail"), or its address.
 pub fn site_name(f: &PageFacts, host: &str) -> String {
@@ -537,6 +549,15 @@ mod tests {
             page_facts(bad, &u("https://example.com/"));
         }
         assert_eq!(clean("a &nope; & b &amp;amp;"), "a &nope; & b &amp;");
+    }
+
+    #[test]
+    fn icons_colours() {
+        assert_eq!(glow("#f2f2f2"), None);
+        assert_eq!(glow("#101010"), None);
+        assert_eq!(glow("#ff4500").as_deref(), Some("#ff4500"));
+        assert_eq!(glow("#052962").as_deref(), Some("#0a53c8"));
+        assert_eq!(glow("nonsense"), None);
     }
 
     #[test]

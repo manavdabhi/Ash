@@ -177,7 +177,10 @@ if (watching) {
       return;
     }
     if (main) return;
-    if ((ticks === 5 || ticks === 11) && presses++ < 2) playButton()?.click();
+    if ((ticks === 5 || ticks === 11) && presses++ < 2) {
+      const b = playButton();
+      if (b) push(b);
+    }
     const refuses = at("youtube.com") && document.querySelector(".ytp-error, yt-playability-error-supported-renderers");
     if (root && !stuck && (ticks > 24 || (refuses && ticks > 3))) {
       stuck = true;

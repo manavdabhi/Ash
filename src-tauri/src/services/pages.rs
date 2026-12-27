@@ -621,6 +621,7 @@ fn on_new_window(app: &AppHandle, key: &str, kind: PageKind, u: &Url) -> NewWind
 /// messages itself, so none of them may do more than a page is due.
 fn heard(app: &AppHandle, key: &str, kind: PageKind, m: Value, from: &str) {
     let on = m["on"].as_bool().unwrap_or(false);
+    log::debug!("pages: {} says {}", shown_name(key), sites::clean(m["ash"].as_str().unwrap_or("?")));
     let words = |v: &Value| -> Vec<String> { v.as_array().map(|a| a.iter().filter_map(|x| x.as_str()).filter(|s| s.len() < 200).take(4000).map(String::from).collect()).unwrap_or_default() };
     match (m["ash"].as_str().unwrap_or_default(), kind) {
         ("looks", _) => {
@@ -638,6 +639,11 @@ fn heard(app: &AppHandle, key: &str, kind: PageKind, m: Value, from: &str) {
             };
             if let (false, Some(w)) = (hide.is_empty(), window(app, key)) {
                 let _ = w.eval(format!("window.__ash?.('hide', {})", json!(hide)));
+            }
+        }
+        ("head", PageKind::Site) => {
+            if let (Some(ctx), Some(head)) = (ctx::get(), m["head"].as_str()) {
+                super::library::site_head(ctx, key, head);
             }
         }
         ("open", PageKind::Site) => {
@@ -714,10 +720,11 @@ fn on_fate(app: &AppHandle, key: &str, fate: Fate) {
     update(app, key, |c| match fate {
         Fate::Loaded => {
             c.loaded = Some(Instant::now());
-            c.failed = false;
-            if c.state.kind != PageKind::Music {
+            // Music keeps what its page said, unless that was only a first try that broke off.
+            if c.state.kind != PageKind::Music || c.failed {
                 c.state.error = None;
             }
+            c.failed = false;
         }
         Fate::Failed(why) => {
             c.failed = true;

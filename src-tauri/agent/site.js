@@ -20,6 +20,12 @@ if (ASH.mode === "site" && top_) {
     });
   }
 
+  // What the site says about itself, for its tile: some don't answer anyone but a browser.
+  whenReady(() => {
+    const head = [...document.querySelectorAll("head > title, head > meta[content], head > link[rel*='icon']")].map((e) => (e.localName === "title" ? `<title>${document.title}</title>` : e.outerHTML)).filter((t) => t.length < 1000);
+    tell("head", { head: head.join("\n").slice(0, 60000) });
+  });
+
   document.addEventListener(
     "click",
     (e) => {

@@ -37,9 +37,22 @@ const playButton = () => {
   const says = (e) => `${e.getAttribute("aria-label") ?? ""} ${e.title ?? ""} ${(e.textContent ?? "").trim().slice(0, 24)}`.trim();
   const named = (e) => /^(play|listen|watch now|▶)/i.test(says(e)) || (!says(e) && /play/i.test(e.getAttribute("class") ?? ""));
   const size = (e) => Math.min(e.getBoundingClientRect().width, 120) * Math.min(e.getBoundingClientRect().height, 120);
-  return [...document.querySelectorAll("button, [role='button'], a[class*='play' i], [class*='play-button' i], [class*='playbutton' i]")]
-    .filter((e) => seen(e) && named(e) && !/playlist/i.test(says(e)))
+  const all = [];
+  const look = (root, deep) => {
+    all.push(...root.querySelectorAll("button, [role='button'], a[class*='play' i], [class*='play-button' i], [class*='playbutton' i]"));
+    if (deep < 6) for (const e of root.querySelectorAll("*")) if (e.shadowRoot) look(e.shadowRoot, deep + 1);
+  };
+  look(document, 0);
+  return all
+    .filter((e) => seen(e) && named(e) && !/^play(list|er|s\b)/i.test(says(e)) && !/google/i.test(e.getAttribute("class") ?? ""))
     .sort((a, b) => size(b) - size(a))[0];
+};
+
+/** On some the part drawn as a button listens, on others what's around it: a
+ *  click on the inner one reaches both. */
+const push = (b) => {
+  const inner = [...b.querySelectorAll("[class*='play' i]")].find((e) => e instanceof HTMLElement);
+  (inner ?? b).click();
 };
 
 // What Ash asks of a page. A page could call it too, on itself; it gains

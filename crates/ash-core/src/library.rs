@@ -388,7 +388,9 @@ pub fn details_url(m: &MusicLink) -> Option<String> {
 /// its first one is in the address of the playlist's picture.
 pub fn play_url(m: &SavedMusic) -> String {
     if m.service == Service::Web {
-        return m.url.clone();
+        // SoundCloud's own site often wants an account first; its player for other sites doesn't.
+        let sc = sites::parse_link(&m.url).filter(|u| u.host_str().is_some_and(|h| matches!(h.trim_start_matches("www.").trim_start_matches("m."), "soundcloud.com" | "on.soundcloud.com")));
+        return sc.map_or_else(|| m.url.clone(), |u| format!("https://w.soundcloud.com/player/?url={}&auto_play=true&visual=false", encoded(u.as_str())));
     }
     let Some(list) = m.url.split_once("list=").map(|(_, l)| l) else { return m.url.clone() };
     match (m.service, m.first.as_deref().and_then(id)) {
@@ -531,6 +533,13 @@ mod tests {
 
     fn m(t: &str) -> Option<(String, String)> {
         music_link(t).map(|m| (m.url, m.kind))
+    }
+
+    #[test]
+    fn soundcloud_plays_in_its_player() {
+        let m = |url: &str| SavedMusic { id: String::new(), service: Service::Web, kind: String::new(), title: String::new(), by: String::new(), cover: None, url: url.into(), first: None };
+        assert_eq!(play_url(&m("https://soundcloud.com/a/b")), "https://w.soundcloud.com/player/?url=https%3A%2F%2Fsoundcloud%2Ecom%2Fa%2Fb&auto_play=true&visual=false");
+        assert_eq!(play_url(&m("https://x.bandcamp.com/track/y")), "https://x.bandcamp.com/track/y");
     }
 
     #[test]

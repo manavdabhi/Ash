@@ -5,12 +5,24 @@ if (ASH.mode === "music" && top_) {
   let tries = 0;
   let pressed = 0;
   let playing = false;
-  const sound = () => [...document.querySelectorAll("video, audio")].find((m) => !m.paused && !m.ended && m.currentTime > 0.1);
-  const on = () => !!sound() || (at("spotify.com") && navigator.mediaSession?.playbackState === "playing");
+  let patience = 0;
+  // Many players never put their sound into the page: remember what they play.
+  const players = new Set();
+  const { play } = HTMLMediaElement.prototype;
+  HTMLMediaElement.prototype.play = function (...a) {
+    players.add(this);
+    return play.apply(this, a);
+  };
+  const all = () => new Set([...document.querySelectorAll("video, audio"), ...players]);
+  const sound = () => [...all()].find((m) => !m.paused && !m.ended && m.currentTime > 0.1);
+  // YouTube says "playing" even when it only shows a question.
+  const on = () => !!sound() || (!at("youtube.com") && navigator.mediaSession?.playbackState === "playing");
+  /** Mostly the same button pauses again: give it time before a second try. */
   const press = (b) => {
-    if (!b || pressed >= 5) return;
+    if (!b || pressed >= 4) return;
     pressed++;
-    b.click();
+    patience = 4;
+    push(b);
   };
   /** Why it doesn't play, if the page says so. */
   const reason = () => {
@@ -23,12 +35,13 @@ if (ASH.mode === "music" && top_) {
     return null;
   };
   const start = () => {
+    if (patience-- > 0) return;
     if (at("spotify.com")) return press(document.querySelector('[data-testid="action-bar-row"] [data-testid="play-button"], main [data-testid="play-button"]'));
     if (at("youtube.com")) {
       const list = document.querySelector('ytd-browse a[href*="/watch"][href*="list="], ytmusic-responsive-header-renderer ytmusic-play-button-renderer');
       if (list) return press(list);
     }
-    const m = [...document.querySelectorAll("video, audio")].find((x) => x.currentSrc || x.src || x.querySelector("source"));
+    const m = [...all()].find((x) => x.currentSrc || x.src || x.querySelector("source"));
     if (m) {
       m.muted = false;
       m.play().catch(() => press(playButton()));

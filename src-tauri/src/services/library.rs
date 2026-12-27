@@ -164,29 +164,41 @@ fn keep_site(ctx: &Arc<AppCtx>, s: SavedSite) -> Library {
     let (now, _) = change(ctx, |l| l.add_site(s.clone()));
     if now.sites.iter().any(|x| x.id == s.id && x.icon.is_none()) {
         let c = ctx.clone();
-        ctx::spawn("site-looks", move || {
-            let Ok(u) = s.url.parse::<tauri::Url>() else { return };
-            let host = u.host_str().unwrap_or_default().to_string();
-            let f = facts(&s.url).unwrap_or_default();
-            let last = u.join("/favicon.ico").map(String::from).ok();
-            let icon = f.icons.iter().take(3).chain(last.iter()).find_map(|i| imaging::decode(&fetch(i, 6 << 20)?));
-            // A site Ash doesn't know glows in its icon's colour.
-            let color = sites::color_of(&host).map(String::from).or_else(|| imaging::dominant_color(icon.as_ref()?));
-            let icon = icon.and_then(|i| imaging::thumbnail_data_url(&i, 64));
-            let name = sites::site_name(&f, &host);
-            if icon.is_none() && name == s.name {
-                return;
-            }
-            site_edit(&c, &s.id, |x| {
-                x.icon = icon;
-                x.name = name;
-                if let Some(c) = color {
-                    x.color = c;
-                }
-            });
-        });
+        ctx::spawn("site-looks", move || dress(&c, &s, &facts(&s.url).unwrap_or_default()));
     }
     now
+}
+
+/// Some sites only talk to browsers: then the open page tells what `head` has.
+pub fn site_head(ctx: &Arc<AppCtx>, key: &str, head: &str) {
+    let Some(s) = pages::site_of(key) else { return };
+    let Ok(at) = s.url.parse() else { return };
+    if with(ctx, |l| l.sites.iter().any(|x| x.id == s.id && x.icon.is_none())) {
+        let (c, f) = (ctx.clone(), sites::page_facts(head, &at));
+        ctx::spawn("site-looks", move || dress(&c, &s, &f));
+    }
+}
+
+/// Give a kept website its name, icon and colour.
+fn dress(ctx: &Arc<AppCtx>, s: &SavedSite, f: &PageFacts) {
+    let Ok(u) = s.url.parse::<tauri::Url>() else { return };
+    let host = u.host_str().unwrap_or_default().to_string();
+    let last = u.join("/favicon.ico").map(String::from).ok();
+    let icon = f.icons.iter().take(3).chain(last.iter()).find_map(|i| imaging::decode(&fetch(i, 6 << 20)?));
+    // A site Ash doesn't know glows in its icon's colour.
+    let color = sites::color_of(&host).map(String::from).or_else(|| sites::glow(&imaging::dominant_color(icon.as_ref()?)?));
+    let icon = icon.and_then(|i| imaging::thumbnail_data_url(&i, 64));
+    let name = sites::site_name(f, &host);
+    if icon.is_none() && name == s.name {
+        return;
+    }
+    site_edit(ctx, &s.id, |x| {
+        x.icon = icon.or(x.icon.take());
+        x.name = name;
+        if let Some(c) = color {
+            x.color = c;
+        }
+    });
 }
 
 fn site_edit(ctx: &Arc<AppCtx>, id: &str, f: impl FnOnce(&mut SavedSite)) -> Library {
