@@ -77,6 +77,12 @@ pub fn data_url(mime: &str, bytes: &[u8]) -> String {
     format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))
 }
 
+/// The picture in a data URL.
+pub fn from_data_url(url: &str) -> Option<DynamicImage> {
+    let (_, b64) = url.strip_prefix("data:image/")?.split_once(";base64,")?;
+    decode(&base64::engine::general_purpose::STANDARD.decode(b64).ok()?)
+}
+
 /// A vivid representative colour of an image (for tinting the purple glow).
 /// Picks the most common saturated hue bucket; falls back to the average.
 pub fn dominant_color(img: &DynamicImage) -> Option<String> {
@@ -153,6 +159,8 @@ mod tests {
         let img = DynamicImage::ImageRgb8(image::RgbImage::from_pixel(400, 200, image::Rgb([10, 20, 30])));
         let url = thumbnail_data_url(&img, 64).unwrap();
         assert!(url.starts_with("data:image/jpeg;base64,"));
+        assert!(from_data_url(&url).is_some());
+        assert!(from_data_url("https://x.y/a.png").is_none());
     }
 
     #[test]

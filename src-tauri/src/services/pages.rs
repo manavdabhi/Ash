@@ -318,6 +318,11 @@ pub fn popup_seen(ctx: &AppCtx, key: &str) {
 
 // ───────────── music ─────────────
 
+/// Is there a page for music at all?
+pub fn music_open() -> bool {
+    with(|m| m.get(MUSIC).is_some_and(|p| p.state.open))
+}
+
 /// Play an address where nobody sees it.
 pub fn play(ctx: &Arc<AppCtx>, url: &str) -> Result<(), String> {
     let url: Url = url.parse().map_err(|_| "That's not an address")?;

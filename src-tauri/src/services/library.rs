@@ -8,6 +8,7 @@ use std::time::Duration;
 use ash_core::imaging;
 use ash_core::library::{self, Library, MusicLink, SavedMusic, Service, Video, VideoKind, WallLayout};
 use ash_core::sites::{self, PageFacts, SavedSite};
+use ash_core::types::MediaState;
 use parking_lot::Mutex;
 use serde_json::Value;
 use tauri::{Emitter, Manager};
@@ -131,6 +132,30 @@ pub fn music_remove(ctx: &AppCtx, id: &str) -> Library {
     change(ctx, |l| l.music.retain(|m| m.id != id)).0
 }
 
+/// What was started from Saved last, and its cover's colour.
+static STARTED: Mutex<Option<(SavedMusic, Option<String>)>> = Mutex::new(None);
+
+/// Small sites tell Windows little about a song. If it's the saved one, Ash
+/// knows its name, its artist and its cover.
+pub fn dress_media(s: &mut MediaState) {
+    if !s.active || !(s.artist.is_empty() || s.art.is_none()) || !pages::music_open() {
+        return;
+    }
+    let started = STARTED.lock();
+    let Some((m, accent)) = started.as_ref().filter(|(m, _)| library::same_song(&s.title, m)) else { return };
+    if s.artist.is_empty() {
+        s.title = m.title.clone();
+        s.artist = m.by.clone();
+        if m.service == Service::Web {
+            s.source = m.kind.clone();
+        }
+    }
+    if s.art.is_none() {
+        s.art = m.cover.clone();
+        s.accent = accent.clone();
+    }
+}
+
 /// Start something saved, or a link, out of sight.
 pub fn music_play(ctx: &Arc<AppCtx>, what: &str) -> Result<(), String> {
     let saved = with(ctx, |l| l.music.iter().find(|m| m.id == what).cloned());
@@ -142,6 +167,8 @@ pub fn music_play(ctx: &Arc<AppCtx>, what: &str) -> Result<(), String> {
         }
     };
     pages::play(ctx, &library::play_url(&m))?;
+    let accent = m.cover.as_deref().and_then(imaging::from_data_url).as_ref().and_then(imaging::dominant_color);
+    *STARTED.lock() = Some((m.clone(), accent));
     log::info!("library: playing something from {:?}", m.service);
     Ok(())
 }

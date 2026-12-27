@@ -374,8 +374,8 @@ Check 'it saves a playlist' ($kept -match 'PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf')
 "      titles: $((($kept | ConvertFrom-Json).music | ForEach-Object title) -join ' | ')"
 Click ($mid - 267) 163
 Check 'and plays it out of sight' (Until 40 { (LogSince $from) -match 'pages: music plays' })
-Start-Sleep -Seconds 8; Shot 'saved-playing'
-"      heard: $((LogSince $from) -match 'media: playing' | Select-Object -Last 2)"
+Check 'and the card has it' (Until 10 { (LogSince $from) -match 'media: playing' })
+Start-Sleep -Seconds 4; Shot 'saved-playing'
 Click 6 600; Start-Sleep -Seconds 1
 
 '── several videos'

@@ -15,8 +15,16 @@ if (ASH.mode === "music" && top_) {
   };
   const all = () => new Set([...document.querySelectorAll("video, audio"), ...players]);
   const sound = () => [...all()].find((m) => !m.paused && !m.ended && m.currentTime > 0.1);
-  // YouTube says "playing" even when it only shows a question.
-  const on = () => !!sound() || (!at("youtube.com") && navigator.mediaSession?.playbackState === "playing");
+  // What a page says about itself comes too early: some say "playing" before there's
+  // a sound, or while they only ask a question. Ash puts the page out of sight once
+  // it plays, and one that has made no sound by then never will. So: only believed
+  // when no player is to be found, and after a while.
+  let claims = 0;
+  const on = () => {
+    if (sound()) return true;
+    claims = !at("youtube.com") && navigator.mediaSession?.playbackState === "playing" ? claims + 1 : 0;
+    return claims > 6 || (playing && claims > 0);
+  };
   /** Mostly the same button pauses again: give it time before a second try. */
   const press = (b) => {
     if (!b || pressed >= 4) return;

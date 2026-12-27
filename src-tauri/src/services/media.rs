@@ -98,7 +98,7 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Wake>) {
                 _sub = session.as_ref().map(|s| smtc::subscribe_session(s, tx.clone()));
             }
 
-            let state = match &session {
+            let mut state = match &session {
                 None => MediaState::default(),
                 Some(s) => {
                     if props_changed {
@@ -147,6 +147,7 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<Wake>) {
                 }
             };
 
+            super::library::dress_media(&mut state);
             if state != last {
                 let track_changed = state.title != last.title || state.artist != last.artist;
                 if state.playing != last.playing {

@@ -400,6 +400,15 @@ pub fn play_url(m: &SavedMusic) -> String {
     }
 }
 
+/// Is what a player calls its song the saved one? "▶ Sweden | C418" is "Sweden, by C418".
+pub fn same_song(playing: &str, m: &SavedMusic) -> bool {
+    let words = |s: &str| -> std::collections::HashSet<String> {
+        s.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty() && *w != "by").map(String::from).collect()
+    };
+    let (a, b) = (words(playing), words(&m.title));
+    !a.is_empty() && !b.is_empty() && (a.is_subset(&b) || b.is_subset(&a))
+}
+
 /// "https://i.ytimg.com/vi/<id>/hqdefault.jpg" → the video's id.
 pub fn video_in_picture(url: &str) -> Option<&str> {
     let (_, rest) = url.split_once("ytimg.com/vi/")?;
@@ -533,6 +542,16 @@ mod tests {
 
     fn m(t: &str) -> Option<(String, String)> {
         music_link(t).map(|m| (m.url, m.kind))
+    }
+
+    #[test]
+    fn knows_the_saved_song_again() {
+        let m = |title: &str| SavedMusic { id: String::new(), service: Service::Web, kind: String::new(), title: title.into(), by: String::new(), cover: None, url: String::new(), first: None };
+        assert!(same_song("▶︎ Sweden | C418", &m("Sweden, by C418")));
+        assert!(same_song("Flickermood", &m("Flickermood by Forss")));
+        assert!(!same_song("City Ports", &m("Soulhack by Forss")), "a song of a saved album has its own name");
+        assert!(!same_song("", &m("Sweden")));
+        assert!(!same_song("Sweden", &m("")));
     }
 
     #[test]
