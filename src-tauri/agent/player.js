@@ -53,7 +53,8 @@ if (watching) {
     const all = videos().map((e) => ({ e, area: areaOf(e), playing: !e.paused }));
     for (const f of document.querySelectorAll("iframe")) {
       const b = below.get(f.contentWindow);
-      if (b && Date.now() - b.at < 4000) all.push({ e: f, area: Math.min(areaOf(f), b.area || Infinity), playing: b.playing });
+      // One without a video says 0.
+      if (b && Date.now() - b.at < 4000 && (b.area > 0 || f === main)) all.push({ e: f, area: Math.min(areaOf(f), b.area), playing: b.playing });
     }
     return all.filter((x) => x.area >= enough || x.e === main).sort((a, b) => b.area * (b.playing ? 3 : 1) - a.area * (a.playing ? 3 : 1))[0];
   };
@@ -152,6 +153,20 @@ if (watching) {
   // Nothing is heard that Ash didn't say should be.
   document.addEventListener("play", (e) => (e.target === main ? hear() : (e.target.muted = true)), true);
   document.addEventListener("volumechange", (e) => e.target === main && hear(), true);
+
+  // A small place that shows the site itself (it asks for a sign-in, or there's nothing
+  // on): a click makes it the large one, like any other. Only then is it for the site.
+  for (const what of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "auxclick", "dblclick"])
+    window.addEventListener(
+      what,
+      (e) => {
+        if (!chosen || large || !e.isTrusted || e.composedPath().some((n) => n.localName === "ash-player")) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (what === "click") say("focus");
+      },
+      true,
+    );
 
   // ───────────── looking, now and then ─────────────
 
