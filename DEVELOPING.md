@@ -32,9 +32,9 @@ The first build compiles the Rust side and takes a few minutes; after that it's 
 ```powershell
 cd C:\Ash
 npm run tauri build
-# → target\release\bundle\nsis\Ash_1.2.0_x64-setup.exe   (per-user install, no admin)
-# → target\release\bundle\msi\Ash_1.2.0_x64_en-US.msi
-$env:ASH_INSTALLER = (Resolve-Path target\release\bundle\nsis\Ash_1.2.0_x64-setup.exe)
+# → target\release\bundle\nsis\Ash_1.3.0_x64-setup.exe   (per-user install, no admin)
+# → target\release\bundle\msi\Ash_1.3.0_x64_en-US.msi
+$env:ASH_INSTALLER = (Resolve-Path target\release\bundle\nsis\Ash_1.3.0_x64-setup.exe)
 cargo build --release -p ash-setup
 # → target\release\ash-setup.exe   (one double-click: installs the one above and starts Ash)
 ```
@@ -65,7 +65,7 @@ Run `npm run tauri dev`, then go through these. Logs are in `%APPDATA%\Ash\logs\
 
 **3. Media.** Play something in Spotify, YouTube (any browser) or VLC. Equaliser beside the eyes, glow tinted by the album art, a banner on each track change. Card → Music: art, progress, lyrics, play/pause/next/prev, 10 seconds back and on. Change the volume with the keyboard: the bar appears.
 
-**4. Activity.** Use a few apps for a while. Card → Activity: today's screen time, top apps with icons, focus time, the 7-day chart. "Pause tracking" stops recording. After 90 min without a 5-minute break: "Take a short break".
+**4. Activity.** Use a few apps for a while. Card → Activity: today's screen time, top apps with icons, the 7-day chart. "Pause tracking" stops recording. After 90 min without a 5-minute break: "Take a short break".
 
 **5. Shelf and clipboard**
 - Drag a file from Explorer onto the pill: it opens wide ("Let go, I'll take it"), catches it and the eyes look happy. Also try a link, selected text and an image from a browser.
@@ -75,11 +75,11 @@ Run `npm run tauri dev`, then go through these. Logs are in `%APPDATA%\Ash\logs\
 
 **6. System pulse.** Card → System: battery ring (an orbiting dot while charging), network, live CPU/RAM, disk. Turn Wi-Fi off: "Wi-Fi dropped" banner; back on: "Back online". Save a file into Downloads: "Download finished". Banners at 20 %/10 % battery and "Fully charged" at 100 %.
 
-**7. AI apps.** Card → Claude → Connect the Claude app and ask it for something that needs permission: the island asks, and your answer goes to the app. For Claude Code, press *Connect it too*, then start `claude` in any project and ask for a small change. The island shows the steps; when it asks to run something, answer on the island. 
+**7. AI apps.** Card → Connect → Connect the Claude app and ask it for something that needs permission: the island asks, and your answer goes to the app. For Claude Code, press *Connect it too*, then start `claude` in any project and ask for a small change. The island shows the steps; when it asks to run something, answer on the island. 
 
 **8. Ask and Bluetooth.** With Ollama installed: Card → Ask, ask something. Connect your earbuds: the island shows their charge within a few seconds; click it for the Devices card.
 
-**9. Messages.** Have someone message you on WhatsApp / Discord / Telegram (desktop app or web). A taller banner shows the sender, their picture and the text; the eyes glance at it. Click it to open the chat. Card → Inbox (key 6) lists recent conversations. Send yourself an OTP by SMS through Phone Link: "551 204 · Copy". Settings → Messages has per-app choices. If Settings → Messages says it can't read Windows notifications, the reason is in the log.
+**9. Messages.** Have someone message you on WhatsApp / Discord / Telegram (desktop app or web). A taller banner shows the sender, their picture and the text; the eyes glance at it. Click it to open the chat. Card → Inbox (key 5) lists recent conversations. Send yourself an OTP by SMS through Phone Link: "551 204 · Copy". Settings → Messages has per-app choices. If Settings → Messages says it can't read Windows notifications, the reason is in the log.
 
 **10. Ashley confirm.** `powershell -ExecutionPolicy Bypass -File scripts\ashley-confirm.ps1` → "To Family · Sending in 6s" with Cancel / Send now. Hovering the pill holds the countdown. The script prints your decision and then shows "Sent ✓".
 
@@ -159,7 +159,6 @@ crates/ash-core/     Everything that doesn't need Windows; unit-tested on any OS
   db/                SQLite: migrations + one file per feature
   mood.rs            rule-based mood engine (priorities, pulses, Ashley states)
   activity.rs        screen-time sessions, focus, idle, break nudge
-  focus.rs           focus-timer state machine
   reminders.rs       reminder/countdown scheduling (repeats, missed, "Today: …")
   claude.rs          Claude Code events → sessions, permission replies, hooks in settings.json
   ollama.rs          the local model: chat, model list, download
@@ -170,20 +169,23 @@ crates/ash-core/     Everything that doesn't need Windows; unit-tested on any OS
   lyrics.rs  qr.rs   finding and reading lyrics, QR codes
   notifications.rs   toast XML parsing, app recognition, codes/meetings/calls, inbox threads
   rest.rs            when Ash may sleep, and what waits for it
-  chats.rs           the web apps Ash may host, and where their links may go
+  sites.rs           websites: names, colours, chat apps' addresses, what a page may load
+  library.rs         saved music, videos and websites; which player a link gets
+  adblock.rs         the filter lists and the engine that reads them
   wpn.rs             read-only reader for Windows' notification store
   clipboard.rs  imaging.rs  ashley.rs  types.rs (IPC types → src/bindings/*.ts)
 src-tauri/src/
   lib.rs             startup: plugins, services, windows
   overlay.rs         the overlay window, DPI placement, click-through cursor watch
   rest.rs            puts the UI to sleep when it can't be seen, turns down when left alone
-  services/          one per feature: mood, activity, media, clipboard, shelf, system, volume, ask, bluetooth, claude, apps, sound, lyrics, phone, timer, reminders, notifications, chats, ashley
+  services/          one per feature: mood, activity, media, clipboard, shelf, system, volume, ask, bluetooth, claude, apps, sound, lyrics, phone, reminders, notifications, pages, guard (ads), accounts, library, hosted, ashley
   win/               Win32/WinRT wrappers: msgloop (event thread), foreground, smtc,
                      clipboard, drop (OLE drop target), icons, power, network, resources, sound, shell,
                      webview (sleep, efficient cores), glint (the tucked light),
                      loopback (what the speakers play), uia (the AI apps' questions),
                      reply (answers a toast through its app)
   commands.rs  events.rs  hotkey.rs  tray.rs  settings_window.rs
+src-tauri/agent/     what runs inside the pages Ash hosts: base, ads, site (looks), music, player
 src/
   overlay/           controller (hover, banners, catch, hit area), dock (notch/float/tuck), live (what shows at rest), layout
   components/        Pill, PillFx (body language + particles), eyes/ (engine, renderer, reactions, moods), card/, modules/
@@ -197,11 +199,15 @@ src/
 
 **Click-through.** The overlay is a fixed 1040×680 transparent window, so it never resizes mid-animation. Only a full-size card makes it cover the screen: the UI fades out for a moment, the window changes, the card springs open. A cursor-watch thread switches mouse capture on only inside the area the UI reports. It reads the cursor while the mouse moves (~120 Hz near the pill, ~16 Hz far away) and sleeps while it rests.
 
-**Pages inside Ash.** Each chat or music page is a WebView2 window of its own, owned by the overlay and laid over the card's pane once the card has stopped moving. It uses a separate browser profile, may only navigate within its own service's domains (`chats.rs`), and can't call Ash's commands. The overlay loses focus to it without closing; hiding it lowers its memory target, and 15 silent minutes close it. It stays DWM-cloaked until the page reports its first paint, so Ash's own "Opening…" shows instead of an empty window; a failed load, a crash and a slow one all end up as text on the card. `scripts/try.ps1` waits for that first paint.
+**Pages inside Ash.** Each website is a WebView2 window of its own (`services/pages.rs`), owned by the overlay and laid over the card's pane once the card has stopped moving. It uses a separate browser profile and can't call Ash's commands. The overlay loses focus to it without closing; hiding it lowers its memory target, and 15 silent minutes close it (the tab stays). It stays DWM-cloaked until the page reports its first paint, so Ash's own "Opening…" shows instead of an empty window; a failed load, a crash and a slow one all end up as text on the card. `scripts/try.ps1` waits for that first paint. Saved music plays in the same kind of window, which is never shown.
+
+**The agent.** `src-tauri/agent/*.js` is put into every frame of these pages before the page's own scripts. It hides what the lists say to hide, answers YouTube's ad requests, gives sites Ash's looks, presses play for saved music, and puts Ash's player over the main video. It reports back only by `chrome.webview.postMessage`, and `pages.rs` treats all it says as untrusted. Requests are checked in `WebResourceRequested` (`win/webview.rs`) against Brave's `adblock` engine (`services/guard.rs`), which is unloaded when no page is open.
+
+**Accounts.** `services/accounts.rs` opens Google's or Spotify's sign-in in the pages' profile, then asks Google's own `ListAccounts` which addresses are signed in. Nothing else is read.
 
 **Apps inside Ash.** `services/hosted.rs` starts an app from the shell's AppsFolder, waits for its new window and lays it over the card (`win/host.rs`). The window stays a top-level window of its own process: no reparenting, no injection. Ash changes its frame, taskbar style, place and owner-less z-order, and notes the originals in `hosted.json`, so they're put back on release, on quit, or at the next start after a crash.
 
-**The video wall.** `video.html` is a page of its own window, with the players' official embeds in frames. They're steered by `postMessage` (`src/video/players.ts`); their scripts don't run in Ash's page, and Tauri refuses commands from their origins, so a player can't reach Ash. Tiles are never moved in the DOM, as that restarts a frame.
+**The video wall.** `video.html` is a page of its own window, with one frame per video: the site's own small player, or `video.html#play=…` for a file. A video on any other page gets a page window of its own, laid over its tile (`place_tiles`). The controls are the agent's (`player.js`) everywhere; the wall only tells each frame to be loud, large or to wait (`src/video/players.ts`). Scripts in the frames don't run in Ash's page, and Tauri refuses commands from their origins. Tiles are never moved in the DOM, as that restarts a frame.
 
 **Replies.** A toast with a text box names the arguments to send back. `win/reply.rs` finds the class the app registered for its toasts (registry, Start menu entry, package manifest or shortcut) and calls `INotificationActivationCallback::Activate`, as Windows does. `scripts/fake-chat.ps1` is a stand-in app that `scripts/try.ps1` answers on the build machine.
 
@@ -220,7 +226,7 @@ npm run typecheck
 npm run dev                 # UI in a normal browser with a demo backend: http://127.0.0.1:1420
 ```
 
-In the browser preview, the console has `__ash.claude("run" | "ask" | "second" | "off")`, `__ash.bluetooth("buds" | "one" | "low" | "off" | "none")`, `__ash.ask("ok" | "nomodel" | "noollama")`, `__ash.volume(0–100)`, `__ash.timer(25)`, `__ash.banner("media" | "battery" | "network" | "download" | "nudge")`, `__ash.mood("happy" | "sleepy" | "focused" | "alert" | "thinking" | …)`, `__ash.drop("enter" | "drop")`, `__ash.media(true | false)` and `__ash.message("whatsapp" | "discord" | "group" | "long" | "private" | "code" | "meeting" | "call" | "missed" | "away" | "confirm" | "sent")`.
+In the browser preview, the console has `__ash.claude("run" | "ask" | "second" | "off")`, `__ash.bluetooth("buds" | "one" | "low" | "off" | "none")`, `__ash.ask("ok" | "nomodel" | "noollama")`, `__ash.volume(0–100)`, `__ash.banner("media" | "battery" | "network" | "download" | "nudge")`, `__ash.mood("happy" | "sleepy" | "focused" | "alert" | "thinking" | …)`, `__ash.drop("enter" | "drop")`, `__ash.media(true | false)` and `__ash.message("whatsapp" | "discord" | "group" | "long" | "private" | "code" | "meeting" | "call" | "missed" | "away" | "confirm" | "sent")`.
 
 Helpers: `cargo run -p ash-core --example hooks -- settings <path to ash.exe>` (prints what Connect adds), `scripts/make-chime.py` (the chime), `design/icon.svg` (app icon; `npx tauri icon design/icon.png -o src-tauri/icons`).
 
