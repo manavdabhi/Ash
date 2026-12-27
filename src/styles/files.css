@@ -11,6 +11,17 @@
   opacity: 0.4;
   cursor: default;
 }
+/* Windows' own bars are thick and white. */
+:where(.viewer, .viewer *) {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(167, 139, 250, 0.34) transparent;
+}
+.viewer .chat__tabs {
+  flex: 0 1 auto;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
 .viewer .chat__tab {
   gap: 2px;
   padding: 0 4px 0 9px;

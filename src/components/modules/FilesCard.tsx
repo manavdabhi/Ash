@@ -28,6 +28,15 @@ export function FilesCard() {
   useEffect(() => {
     if (!doc) lately();
   }, [doc]);
+  const tabs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The open one is always in sight.
+    const on = tabs.current?.querySelector<HTMLElement>(".is-on");
+    if (!on || !tabs.current) return;
+    const [a, b] = [on.getBoundingClientRect(), tabs.current.getBoundingClientRect()];
+    if (a.left < b.left) tabs.current.scrollLeft -= b.left - a.left + 20;
+    else if (a.right > b.right) tabs.current.scrollLeft += a.right - b.right + 20;
+  }, [at, docs.length, doc?.room, doc?.dirty]);
   useEffect(() => {
     api.filesHere(true).catch(() => {});
     return () => {
@@ -53,7 +62,7 @@ export function FilesCard() {
         <button className={`icon-btn${doc ? "" : " is-on"}`} title="What you opened lately" onClick={() => useFiles.setState({ at: 0 })}>
           <Library size={15} />
         </button>
-        <div className="chat__tabs hscroll">
+        <div className="chat__tabs hscroll" ref={tabs} onWheel={(e) => (e.currentTarget.scrollLeft += e.deltaY || e.deltaX)}>
           {docs.map((d) => {
             const Icon = ICON[d.kind];
             return (
