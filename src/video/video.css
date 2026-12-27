@@ -88,10 +88,13 @@ iframe,
 /* A site's own player isn't seen until Ash's is over it. */
 .box iframe {
   opacity: 0;
+  /* Until it shows something, a click is for the tile. */
+  pointer-events: none;
   transition: opacity 0.35s;
 }
 .box.is-ready iframe {
   opacity: 1;
+  pointer-events: auto;
 }
 .wait {
   position: absolute;
