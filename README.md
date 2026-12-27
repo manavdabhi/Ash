@@ -1,12 +1,12 @@
 # Ash
 
-A quiet, alive island at the top of your Windows screen. Two glowing eyes that blink, follow your cursor, move with your music and keep you posted: songs, messages, reminders, your earbuds, and the questions your AI apps ask. Apps, websites, videos and saved music open right inside it.
+A quiet, alive island at the top of your Windows screen. Two glowing eyes that blink, follow your cursor, move with your music and keep you posted: songs, messages, reminders, your earbuds, and the questions your AI apps ask. Apps, websites, videos, saved music and every kind of file open right inside it, and there is a board to draw on.
 
-**[Download Ash Setup.exe](https://github.com/zainshaikh4105-sketch/ash/releases/latest)** · Windows 11, 64-bit · about 5 MB · version 1.3.0
+**[Download Ash Setup.exe](https://github.com/zainshaikh4105-sketch/ash/releases/latest)** · Windows 11, 64-bit · about 7 MB · version 1.4.0
 
 ![Ash: the island and its cards (demo data)](design/preview.png)
 
-**In this guide:** [Install](#install) · [First five minutes](#first-five-minutes) · [Move it](#floating-notch-tucked-away) · [Cards](#the-cards) · [Music](#music) · [Typewriter](#typewriter) · [Messages and replies](#messages-from-other-apps) · [Apps and websites](#apps-and-websites-inside-ash) · [Ad blocker](#ad-blocker) · [Video](#videos-from-any-link) · [Accounts](#your-accounts-once) · [Reminders](#reminders-and-countdowns) · [AI apps](#ai-apps-on-the-island) · [Ask](#ask-a-model-on-this-pc) · [Bluetooth](#bluetooth-devices) · [Personality](#personality) · [Privacy](#privacy) · [Troubleshooting](#troubleshooting) · [Update or remove](#update-or-remove-it)
+**In this guide:** [Install](#install) · [First five minutes](#first-five-minutes) · [Move it](#floating-notch-tucked-away) · [Cards](#the-cards) · [Music](#music) · [Typewriter](#typewriter) · [Artboard](#artboard) · [Viewer](#viewer-any-file-in-ash) · [Messages and replies](#messages-from-other-apps) · [Apps and websites](#apps-and-websites-inside-ash) · [Ad blocker](#ad-blocker) · [Video](#videos-from-any-link) · [Accounts](#your-accounts-once) · [Reminders](#reminders-and-countdowns) · [AI apps](#ai-apps-on-the-island) · [Ask](#ask-a-model-on-this-pc) · [Bluetooth](#bluetooth-devices) · [Personality](#personality) · [Privacy](#privacy) · [Troubleshooting](#troubleshooting) · [Update or remove](#update-or-remove-it)
 
 ---
 
@@ -32,7 +32,7 @@ Ash starts with Windows from then on (Settings → General → *Start with Windo
 2. **Click it, or press F3.** The cards open. Keys **1–9** switch between them, **Esc** closes.
 3. **Play a song.** Its edge turns liquid in the colour of the cover and moves with the beat.
 4. **Paste a link.** A song in Music → Saved, a film in Video, any website in Apps.
-5. **Drop a file on it.** It goes into the tray, and from there to your phone if you like.
+5. **Drop a file on it.** It goes into the tray, and from there to your phone if you like. With the Viewer open, the file opens there.
 6. **In the way? Hold it and slide it up.** It tucks itself away; rest the mouse at the top edge to get it back.
 7. **Right-click it** for the settings. The icon beside the clock has *Open*, *Settings*, *Pause tracking* and *Quit*.
 
@@ -40,7 +40,7 @@ Ash starts with Windows from then on (Settings → General → *Start with Windo
 |---|---|
 | Resting | The eyes, with what's going on beside them: the song, or what Claude is doing. A second thing gets its own bubble. |
 | Hover | Springs wider, eyes follow the cursor, a live line shows the details. |
-| Click / **F3** | Opens the card: **Home · Connect · Music · Ask · Inbox · Calendar · Tray · Clips · Typewriter** (keys 1–9), then Apps · Video · Activity · Devices · System. The bar under the card switches between them: click, or turn the wheel on it. Start typing to ask. Esc or a click outside closes it. |
+| Click / **F3** | Opens the card: **Home · Connect · Music · Ask · Inbox · Calendar · Tray · Clips · Typewriter** (keys 1–9), then Artboard · Apps · Viewer · Video · Activity · Devices · System. The bar under the card switches between them: click, or turn the wheel on it. Start typing to ask. Esc or a click outside closes it. |
 | Hold and slide | Moves it: floating, a notch at the edge, or tucked away (below). |
 | Live Activities | Claude finished, song change, Bluetooth device connected, battery, Wi-Fi, downloads, files copied, break nudge: one at a time. The volume bar shows when the volume changes. |
 | Messages | WhatsApp, Discord, Telegram, Teams, Phone Link…: sender, preview, a **Reply** button, codes to copy, meetings to join, calls. |
@@ -68,6 +68,8 @@ While it's tucked, rest the cursor at the very top of the screen, at its place, 
 - **Tray** keeps what you drop. **Send to phone** shows a QR code: the phone downloads straight from this PC over your Wi-Fi. The link has a random address and closes after an hour or when you press Stop. It's plain HTTP, so use it on a network you trust. Windows Firewall may ask the first time: allow *private networks*.
 - **Clips** is your clipboard history as cards: click to copy, pin, or send to the tray.
 - **Typewriter** is for longer writing, with sound; [more below](#typewriter).
+- **Artboard** is a whiteboard, greenboard or blackboard; [more below](#artboard).
+- **Viewer** opens your files, and changes them; [more below](#viewer-any-file-in-ash).
 - **Apps** runs any app or website inside Ash; [more below](#apps-and-websites-inside-ash).
 - **Video** plays any video link, several at once; [more below](#videos-from-any-link).
 
@@ -78,7 +80,8 @@ While it's tucked, rest the cursor at the very top of the screen, at its place, 
 Play something in Spotify, YouTube in any browser, VLC or any other player Windows knows.
 
 - **The edge** takes the colour of the cover. Every beat sends a wave around it: a soft beat barely stirs it, a hard one makes a real wave. It follows what your speakers really play, so in silence it lies still. A song without a cover is purple.
-- **The buttons**, from the left: previous, 10 seconds back, play/pause, 10 seconds on, next. Quick presses add up: three times is 30 seconds. A grey button means the player doesn't offer it.
+- **The buttons**, from the left: shuffle, previous, 10 seconds back, play/pause, 10 seconds on, next, repeat. Quick presses add up: three times is 30 seconds. A grey button means the player doesn't offer it.
+- **Repeat** has three steps: off, everything, this song only. Both modes work in Ash's own music and in any player that offers them to Windows (Spotify does, a browser often doesn't).
 - **Lyrics** follow the song by themselves. None, or the wrong ones? Point at them, press the magnifier and pick them yourself; Ash remembers. They come from `.lrc` files in `%APPDATA%\Ash\lyrics`, or from lrclib.net.
 
 ### Saved music
@@ -89,6 +92,7 @@ Play something in Spotify, YouTube in any browser, VLC or any other player Windo
 
 - **Add**: copy a link to a song, album or playlist (YouTube, YouTube Music, Spotify, SoundCloud or any other site) and press Ctrl+V there. It stays as a tile with its cover and title.
 - **Play**: tap the tile. No website shows up; the song starts under **Now**, with its cover, lyrics, buttons and the liquid edge. It goes on when the card closes.
+- **One after the other**: **Play all** starts your saved music from the top, and the next one follows by itself, in the order of the tiles. With repeat on *everything* it starts over at the end; with shuffle it plays them mixed, each once before any comes again. An album or playlist plays through before the next tile.
 - **Your likes**: *Liked songs*, *Liked music* and *Liked videos* appear by themselves once you've [added your account](#your-accounts-once).
 - **Spotify** needs you signed in, and plays whole songs with Premium. With a free account, Spotify decides what you may play.
 - If something won't play, Ash says why and offers to open its page in Apps.
@@ -104,6 +108,79 @@ Open the cards and pick the keyboard icon. Ash hops onto a rail under your line,
 - **Paper**: night, violet or white.
 - **Sheets**: the button at the top left. Everything saves itself, up to 20,000 characters a sheet.
 - **Out of Ash**: the share icon copies everything or saves a text file (or **Ctrl+S**).
+
+## Artboard
+
+![A greenboard with chalk and a whiteboard with markers](design/artboard.png)
+
+The brush in the bar opens a board to draw on: a **whiteboard** with markers, or a **greenboard** or **blackboard** with chalk that has its grain and leaves dust. Change your mind at any time: the drawing stays, and turns from chalk into ink.
+
+| Tool | Key | |
+|---|---|---|
+| Marker / Chalk | P | Hold still at the end of a stroke and it becomes a clean line, box or circle. |
+| Fine pen / Sharp chalk | F | for small writing |
+| Highlighter / Side of the chalk | H | broad and see-through |
+| Eraser | E | rubs out exactly where you go |
+| Duster | D | wipes wide; on green and black it leaves a little dust, like the real one |
+| Shapes | S | line, arrow, box, circle, triangle, star; empty or filled |
+| Text | T | click and type |
+| Move and resize | V | also turns the colour and size of what's there; Ctrl+D copies it |
+| Laser pointer | L | glows and fades, draws nothing |
+
+- **Colours and sizes** are on the ledge under the board, with a wheel for any other colour; **1–4** change the size.
+- **Paper**: plain, squares, lines or dots printed on the board. The wheel with Ctrl zooms.
+- **Pictures**: paste one with Ctrl+V, or use the picture button.
+- **Several boards** stand at the right: add, name, copy and sort them, one for each step of a task. The play button draws a board again before your eyes, from the first stroke.
+- **Save one as an image**: **Image**, or Ctrl+S.
+- **Save several as one PDF**: press **PDF**, tick the boards you want, and save. One page each, in the order shown.
+
+Everything saves itself.
+
+## Viewer: any file in Ash
+
+![A comic, a table with a chart, a Word file being written in, and a PDF with notes](design/viewer.png)
+
+The open book in the bar is Ash's own viewer. Press **Open**, drop a file on the card, or open a file from an app or website running inside Ash. Each file gets a tab, and the shelf (the books at the left) shows what you had open lately, with how far you've read.
+
+### Comics and books
+
+- **Every page fits itself.** Chapters often mix page sizes. As a page of another size scrolls in, it grows or shrinks to the card by itself, wide double pages use the full width, and the next one goes back. You never have to zoom.
+- **Reading by itself**: Space scrolls slowly on and stops again.
+- **The next chapter** is offered at the end: press **N**. Ash finds it in the same folder by its number (Chapter 9 → Chapter 10).
+- Ash remembers the page you were on, for every file.
+- *How it's shown* also has the whole page at once, two pages side by side, as large as on paper, and right to left for manga.
+- Opens PDF, CBZ, CBR, CB7, CBT and EPUB. Books have their own letters, width, and night, warm or white paper.
+
+### What you can do with each kind
+
+| File | Look | Change |
+|---|---|---|
+| **PDF** | search, copy, links, chapters, read aloud, night colours | highlight, draw, write on it, fill in forms; turn, move, remove pages, add pages of other PDFs and pictures, save some as a new PDF |
+| **Excel, CSV** | sheets, formulas, filter, sort, sum and average of what you select, bars and lines of it | type in cells, formulas (they're worked out on the spot), copy and paste; save as Excel or CSV |
+| **Word** | as on paper, search, read aloud | write in it, bold, italic, underlined, find and replace. Pictures, tables and styles stay as they are |
+| **PowerPoint** | slides, notes, full-screen presenting (F5) | the words on the slides |
+| **Text, code, Markdown** | colours for the language, Markdown and web pages beside their text, tidy up JSON | everything |
+| **Pictures** | zoom, the next in the folder | crop, turn, mirror, light and colour, draw on it in the Artboard |
+| **Sound and film** | speed, small window, over and over | take a frame to the Artboard |
+| **ZIP, RAR, 7z** | open files right out of it | take them out |
+| Older ones (XLS, ODS, RTF…) and fonts | yes | save tables as Excel |
+
+**Ask** on any of them hands the file's words, or what you've selected, to the [Ask](#ask-a-model-on-this-pc) card.
+
+**Your file is safe.** Nothing is saved until you press **Save** (Ctrl+S). Ash keeps the version from before; *More → Back to before I saved* brings it back. If another program changed the file meanwhile, Ash asks first.
+
+### Make Ash the app that opens your files
+
+Files you open on **websites** inside Ash come to the Viewer by themselves. When you open a file in an **app** (inside Ash or not), Windows decides who gets it, and only you can tell Windows to choose Ash:
+
+1. Viewer → the shelf → **Choose in Windows**. Windows' settings open at Ash.
+2. Pick the kinds you want, for example `.pdf`, and choose **Ash**.
+
+After that, a switch appears on the shelf. *Also from apps outside Ash* **on**: double-clicking such a file anywhere opens it in Ash. **Off**: only files opened from an app running inside Ash come to the Viewer; all others go to the app they used to go to.
+
+For a single file: right-click it → **Open with** → **Ash**.
+
+**Limits.** Of very old formats (`.doc`, `.ppt`) the Viewer only shows the preview Windows has, if any, and a button that opens their own app. In Word and PowerPoint files you can change words, not the layout; charts in Excel files are kept, but not drawn. Films play if Windows' Edge could play them. PDFs whose owner has forbidden changes can be read, but not saved over.
 
 ## Messages from other apps
 
@@ -279,7 +356,8 @@ Numbers and how they were measured: [DEVELOPING.md](DEVELOPING.md#light-on-the-p
 | Activity | app name, exe, time spent, window title (can be turned off) | keystrokes, screenshots, window contents |
 | Clipboard | last N entries, pins | anything a password manager marks private, copies from excluded apps |
 | Shelf | file *references*; copies of dropped text/images | — |
-| Typewriter pages, reminders | what you type | — |
+| Typewriter pages, reminders, boards | what you type and draw | — |
+| Viewer | which files you opened, the page you were on and a small cover; the version before the last save. *Forget them* on the shelf deletes both | anything else of what's in them; files never leave this PC |
 | Claude Code | nothing (sessions are in memory only) | code, commands, output |
 | AI desktop apps you connect | nothing (the open question is in memory only) | questions, answers, anything else in the window |
 | Saved music, videos and websites | the links, titles, covers and icons you saved, in `library.json` | what you listen to, watch or read |
@@ -292,7 +370,7 @@ Numbers and how they were measured: [DEVELOPING.md](DEVELOPING.md#light-on-the-p
 | Accounts | the e-mail addresses signed in, in `accounts.json`, to show them in Settings | passwords |
 | Messages | nothing (the inbox is in memory only); your per-app choices in `settings.json` | message text, senders, codes |
 
-Everything lives in `%APPDATA%\Ash` (`ash.db`, `settings.json`, `clips\`, `shelf\`, `icons\`, `lyrics\`, `logs\`).
+Everything lives in `%APPDATA%\Ash` (`ash.db`, `settings.json`, `clips\`, `shelf\`, `icons\`, `lyrics\`, `boards\`, `logs\`).
 
 **What goes online.** Only this:
 - **Lyrics**: with the Music card open, the song's title and artist go to lrclib.net. Turn it off in Settings → System → Music.
@@ -316,6 +394,9 @@ Everything lives in `%APPDATA%\Ash` (`ash.db`, `settings.json`, `clips\`, `shelf
 - **A website looks wrong.** Press the sparkles button above it for its own looks. If something is missing, switch the ad blocker off (Settings → Web & accounts) and reload.
 - **A saved song doesn't start.** Ash says why under *Now*. Most often the site wants you signed in: Settings → Web & accounts.
 - **An app doesn't come into Ash.** It may run as administrator, or have opened in a window you already had. Look under *Open on your desktop* in the Apps section.
+- **A file opens in another app, not in Ash.** Windows still has another app for that kind: see [Make Ash the app that opens your files](#make-ash-the-app-that-opens-your-files).
+- **A file looks different than in Word, Excel or PowerPoint.** The Viewer draws them itself. *More → Open in another app* opens the real program.
+- **Repeat or shuffle is grey.** The player that's running doesn't offer it to other apps. In Ash's own music it always works.
 - **Google won't let you sign in.** See [Your accounts, once](#your-accounts-once). YouTube still plays, and saved links work without an account.
 - **A desktop app asks, but the island doesn't.** Is it connected in the Connect card? Ash needs a yes button, a no button and readable text. With `ASH_LOG=debug` the log says when a question was noticed.
 - **The bars don't match the music.** They follow the *default* speakers. Wireless headphones play a little late, so the bars wait 180 ms; change `media.wirelessDelay` in `settings.json` if yours differ. If nothing can be heard, they move to a made-up rhythm and the edge stays still.
@@ -328,12 +409,12 @@ Everything lives in `%APPDATA%\Ash` (`ash.db`, `settings.json`, `clips\`, `shelf
 
 ## Update or remove it
 
-**Update:** download the newer *Ash Setup.exe* and double-click it. It closes the running Ash, keeps your settings, saved links, typewriter pages and reminders, and starts the new one.
+**Update:** download the newer *Ash Setup.exe* and double-click it. It closes the running Ash, keeps your settings, saved links, typewriter pages, boards and reminders, and starts the new one.
 
 **Remove:**
 1. If you connected Claude Code: Settings → AI apps → **Disconnect**, so nothing is left in its settings.
 2. Right-click the icon beside the clock → **Quit Ash**.
-3. Windows Settings → Apps → Installed apps → **Ash** → Uninstall.
+3. Windows Settings → Apps → Installed apps → **Ash** → Uninstall. Files go back to the apps that opened them before.
 4. Your data stays in `%APPDATA%\Ash`, and websites' sign-ins in `%LOCALAPPDATA%\dev.zainshaikh.ash`. Delete those folders too if you want everything gone.
 
 ## For developers
@@ -342,4 +423,4 @@ How to build it, how it works inside, and the hook for the Ashley voice agent: [
 
 ## Credits
 
-Lyrics: [LRCLIB](https://lrclib.net). Icons: [Lucide](https://lucide.dev) (ISC). Typewriter font: [Courier Prime](https://github.com/quoteunquoteapps/CourierPrime) (SIL OFL 1.1). Ad blocking: [adblock-rust](https://github.com/brave/adblock-rust) by Brave (MPL 2.0), with the lists of [EasyList](https://easylist.to) and [uBlock Origin](https://github.com/uBlockOrigin/uAssets). Discord, WhatsApp and the other names belong to their owners; Ash isn't connected with them.
+Lyrics: [LRCLIB](https://lrclib.net). Icons: [Lucide](https://lucide.dev) (ISC). File viewing: [PDF.js](https://github.com/mozilla/pdf.js) (Apache 2.0), [pdf-lib](https://github.com/cantoo-scribe/pdf-lib) (MIT), [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) (Apache 2.0), [CodeMirror](https://codemirror.net) (MIT). Typewriter font: [Courier Prime](https://github.com/quoteunquoteapps/CourierPrime) (SIL OFL 1.1). Ad blocking: [adblock-rust](https://github.com/brave/adblock-rust) by Brave (MPL 2.0), with the lists of [EasyList](https://easylist.to) and [uBlock Origin](https://github.com/uBlockOrigin/uAssets). Discord, WhatsApp and the other names belong to their owners; Ash isn't connected with them.

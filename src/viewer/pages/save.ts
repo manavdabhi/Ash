@@ -6,6 +6,7 @@ import { getStroke } from "perfect-freehand";
 import type { FileInfo } from "@/bindings/FileInfo";
 import { api } from "@/lib/backend";
 import { bytesOf, docOf } from "../store";
+import { PermissionFlag } from "pdfjs-dist";
 import { beside, type Leaf, type Note, type PagesRoom } from "./room";
 import { PdfSource, PictureSource } from "./source";
 
@@ -89,6 +90,12 @@ async function embed(out: PDFDocument, src: PictureSource, page: number): Promis
   return out.embedJpg(await blob.arrayBuffer());
 }
 
+/** Its owner may have locked it, even if anyone can read it. */
+async function mayChange(src: PdfSource) {
+  const may = await src.pdf.getPermissions();
+  if (may && !may.has(PermissionFlag.MODIFY_CONTENTS)) throw new Error("Whoever made this PDF locked it against changes.");
+}
+
 /** These pages on `out`: its own ones as they are, the others added. */
 async function lay(room: PagesRoom, out: PDFDocument, leaves: Leaf[], own: PDFPage[] | null): Promise<PDFPage[]> {
   const all: PDFPage[] = [];
@@ -103,7 +110,8 @@ async function lay(room: PagesRoom, out: PDFDocument, leaves: Leaf[], own: PDFPa
       else {
         let from = others.get(l.from);
         if (!from) {
-          from = await PDFDocument.load(await src.pdf.getData(), { ignoreEncryption: true, password: src.password });
+          await mayChange(src);
+          from = await PDFDocument.load(await src.pdf.getData(), { password: src.password ?? "" });
           others.set(l.from, from);
         }
         page = out.addPage((await out.copyPages(from, [l.page]))[0]);
@@ -145,11 +153,12 @@ export async function savePdf(room: PagesRoom): Promise<Uint8Array> {
   const src = room.sources[0] as PdfSource;
   const info = docOf(room.key)!.info;
   const { leaves, notes } = room.get();
+  await mayChange(src);
   const forms = src.pdf.annotationStorage.size > 0;
   let bytes = forms ? await src.pdf.saveDocument() : await bytesOf(info);
   const same = leaves.length === src.count && leaves.every((l, i) => l.from === 0 && l.page === i && !l.rot);
   if (same && !Object.values(notes).some((n) => n.length)) return bytes;
-  const out = await PDFDocument.load(bytes, { updateMetadata: false, password: src.password, ignoreEncryption: false });
+  const out = await PDFDocument.load(bytes, { updateMetadata: false, password: src.password ?? "" });
   order(out, await lay(room, out, leaves, out.getPages()));
   // It had a password: it keeps it.
   if (src.password) out.encrypt({ userPassword: src.password, ownerPassword: src.password });
