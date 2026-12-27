@@ -3,9 +3,10 @@
 // Beside it, Saved: the links to music you keep. A tap plays one; the page it
 // comes from stays out of sight.
 
-import { Bookmark, ExternalLink, Heart, Music2, Pause, Play, Plus, RotateCcw, RotateCw, SkipBack, SkipForward, UserRound, X } from "lucide-react";
+import { Bookmark, ExternalLink, Heart, Music2, Pause, Play, Plus, Repeat, Repeat1, RotateCcw, RotateCw, Shuffle, SkipBack, SkipForward, UserRound, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { memo, useState, type ReactNode } from "react";
+import type { LoopMode } from "@/bindings/LoopMode";
 import type { MediaAction } from "@/bindings/MediaAction";
 import type { MediaState } from "@/bindings/MediaState";
 import type { SavedMusic } from "@/bindings/SavedMusic";
@@ -34,7 +35,31 @@ function Progress() {
   );
 }
 
-const Controls = memo(function Controls({ playing, canPrev, canNext, canToggle, canSeek }: Pick<MediaState, "playing" | "canPrev" | "canNext" | "canToggle" | "canSeek">) {
+const LOOPS: Record<LoopMode, [next: LoopMode, says: string]> = {
+  off: ["all", "Repeat: off"],
+  all: ["one", "Repeat: everything"],
+  one: ["off", "Repeat: this song"],
+};
+
+function LoopButton({ repeat }: { repeat: LoopMode | null }) {
+  const [next, says] = LOOPS[repeat ?? "off"];
+  return (
+    <button type="button" className={`ctl ctl--mode${repeat && repeat !== "off" ? " is-on" : ""}`} disabled={!repeat} title={repeat ? says : "Repeat: not offered by this player"} aria-label={says} onClick={() => api.musicMode({ repeat: next }).catch(() => {})}>
+      {repeat === "one" ? <Repeat1 size={16} /> : <Repeat size={16} />}
+    </button>
+  );
+}
+
+function ShuffleButton({ shuffle }: { shuffle: boolean | null }) {
+  const says = shuffle === null ? "Shuffle: not offered by this player" : `Shuffle: ${shuffle ? "on" : "off"}`;
+  return (
+    <button type="button" className={`ctl ctl--mode${shuffle ? " is-on" : ""}`} disabled={shuffle === null} title={says} aria-pressed={!!shuffle} onClick={() => api.musicMode({ shuffle: !shuffle }).catch(() => {})}>
+      <Shuffle size={16} />
+    </button>
+  );
+}
+
+const Controls = memo(function Controls({ playing, canPrev, canNext, canToggle, canSeek, repeat, shuffle }: Pick<MediaState, "playing" | "canPrev" | "canNext" | "canToggle" | "canSeek" | "repeat" | "shuffle">) {
   const button = (action: MediaAction, title: string, able: boolean, icon: ReactNode, kind = "") => (
     <button type="button" className={`ctl ${kind}`} disabled={!able} title={able ? title : `${title}: not offered by this player`} onClick={() => api.media(action).catch(() => {})}>
       {icon}
@@ -42,11 +67,13 @@ const Controls = memo(function Controls({ playing, canPrev, canNext, canToggle, 
   );
   return (
     <div className="media__ctls">
+      <ShuffleButton shuffle={shuffle} />
       {button("prev", canPrev ? "Previous" : "From the start", canPrev || canSeek, <SkipBack size={18} fill="currentColor" />)}
       {button("back", "10 seconds back", canSeek, <><RotateCcw size={23} strokeWidth={1.8} /><b>10</b></>, "ctl--skip")}
       {button("toggle", playing ? "Pause" : "Play", canToggle, playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />, "ctl--main")}
       {button("forward", "10 seconds on", canSeek, <><RotateCw size={23} strokeWidth={1.8} /><b>10</b></>, "ctl--skip")}
       {button("next", "Next", canNext, <SkipForward size={18} fill="currentColor" />)}
+      <LoopButton repeat={repeat} />
     </div>
   );
 });
@@ -69,8 +96,29 @@ export function MediaCard() {
             </button>
           ))}
         </div>
+        {view === "saved" ? <PlayAll /> : null}
       </header>
       <div className="music__body">{view === "saved" ? <Saved /> : starting ? <Starting key={starting.what} /> : <Now />}</div>
+    </div>
+  );
+}
+
+/** The saved songs, one after the other. */
+function PlayAll() {
+  const songs = useData((s) => s.library.music).filter((m) => !["playlist", "album", "artist", "podcast", "favourites"].includes(m.kind));
+  const { repeat, shuffle } = useData((s) => s.library);
+  if (songs.length < 2) return null;
+  const play = () => {
+    const m = songs[shuffle ? Math.floor(Math.random() * songs.length) : 0];
+    playSaved({ what: m.id, title: m.title, by: m.by, cover: m.cover, url: m.url });
+  };
+  return (
+    <div className="playall">
+      <button className="chip" title="Your saved songs, one after the other" onClick={play}>
+        <Play size={11} fill="currentColor" /> Play all
+      </button>
+      <ShuffleButton shuffle={shuffle} />
+      <LoopButton repeat={repeat} />
     </div>
   );
 }
@@ -163,11 +211,18 @@ function Saved() {
 
 function Song({ m }: { m: SavedMusic }) {
   const from = FROM[m.service] || m.kind;
+  const on = useData((s) => s.library.playing === m.id && !!s.pages.music?.open);
+  const playing = useData((s) => s.media.playing);
   return (
-    <div className="song">
+    <div className={`song${on ? " is-on" : ""}`}>
       <button title={`Play ${m.title}`} onClick={() => playSaved({ what: m.id, title: m.title, by: m.by || from, cover: m.cover, url: m.url })}>
         <span className="song__cover">
           {m.cover ? <img src={m.cover} alt="" draggable={false} /> : <Music2 size={24} />}
+          {on ? (
+            <span className="song__bars">
+              <Bars n={4} on={playing} />
+            </span>
+          ) : null}
           <Play className="song__play" size={20} fill="currentColor" />
         </span>
         <b>{m.title}</b>
@@ -263,14 +318,14 @@ function Now() {
               {media.title || "Unknown title"}
             </div>
             <div className="media__artist">{media.artist}</div>
-            <div className="media__source">{media.source}</div>
+            <div className="media__source" title={media.upNext ? `Next: ${media.upNext}` : undefined}>{media.upNext ? `Next: ${media.upNext}` : media.source}</div>
             <div className="spectrum">
               <Bars n={16} on={moving} />
             </div>
           </div>
         </div>
         <Progress />
-        <Controls playing={media.playing} canPrev={media.canPrev} canNext={media.canNext} canToggle={media.canToggle} canSeek={media.canSeek} />
+        <Controls playing={media.playing} canPrev={media.canPrev} canNext={media.canNext} canToggle={media.canToggle} canSeek={media.canSeek} repeat={media.repeat} shuffle={media.shuffle} />
       </div>
       <Lyrics />
     </div>

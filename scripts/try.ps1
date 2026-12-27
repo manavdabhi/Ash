@@ -271,7 +271,7 @@ Check 'and closes' (Closed $from)
 Check 'the ad lists are fetched' (Until 60 { (LogSince 0) -match 'ad blocker: [1-9]\d* of' })
 $from = LogCount
 Click $mid 24; Start-Sleep -Seconds 1
-# It opens where it was closed: on the typewriter. Apps is the next one in the bar.
+# It opens where it was closed: on the typewriter. Apps is the second after it in the bar.
 Click ($mid + 104) 374; Start-Sleep -Seconds 2
 Set-Clipboard 'https://en.wikipedia.org/wiki/Moon'; Keys '^v'
 Check 'a website opens' (Until 20 { (LogSince $from) -match 'pages: site opened' })
@@ -383,7 +383,7 @@ Click 6 600; Start-Sleep -Seconds 1
 '── several videos'
 $from = LogCount
 Click $mid 24; Start-Sleep -Seconds 1
-Click ($mid + 141) 300; Start-Sleep -Seconds 2; Shot 'video-empty'
+Click ($mid + 171) 300; Start-Sleep -Seconds 2; Shot 'video-empty'
 foreach ($u in 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'https://vimeo.com/22439234', 'https://www.twitch.tv/monstercat') {
   Set-Clipboard $u; Keys '^v'; Start-Sleep -Seconds 3
 }
@@ -419,6 +419,40 @@ if (Until 40 { (LogSince $from) -match 'notification #\d+ from WhatsApp' }) {
 Get-Content $chatLog, "$chatLog.err" -ErrorAction SilentlyContinue | ForEach-Object { "      chat: $_" }
 LogSince 0 | Where-Object { $_ -match 'notifications:|reply|pages:' } | Select-Object -Last 20
 Stop-Process -Id $chat.Id -Force -ErrorAction SilentlyContinue
+
+'── a file'
+$known = (Get-ItemProperty 'HKCU:\Software\Classes\Ash.File\shell\open\command' -ErrorAction SilentlyContinue).'(default)'
+Check 'Windows knows how Ash opens files' ($known -match 'ash\.exe" "%1"$')
+Check 'and lists it for tables' ($null -ne (Get-ItemProperty 'HKCU:\Software\Classes\.xlsx\OpenWithProgids' -ErrorAction SilentlyContinue).'Ash.File')
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+// "Open with Ash", as Explorer does it.
+public static class OpenWith {
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct I { public int cb; public uint mask; public IntPtr hwnd; public string verb, file, args, dir; public int show; public IntPtr inst, list; public string cls; public IntPtr key; public uint hot; public IntPtr icon, proc; }
+  [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern bool ShellExecuteExW(ref I i);
+  public static bool Ash(string f) { var i = new I(); i.cb = Marshal.SizeOf(typeof(I)); i.mask = 1; i.verb = "open"; i.file = f; i.cls = "Ash.File"; i.show = 1; return ShellExecuteExW(ref i); }
+}
+'@
+$file = Join-Path $env:TEMP 'My budget.xlsx'
+Copy-Item (Join-Path $PSScriptRoot 'fixtures/Budget.xlsx') $file -Force
+$was = (Get-Item $file).LastWriteTime; $from = LogCount
+[void][OpenWith]::Ash($file); Start-Sleep -Seconds 5; Shot 'file'
+Check 'one Ash opens it' (@(Get-Process ash).Count -eq 1)
+Check 'without stumbling' (-not ((LogSince $from) -match '\[(ERROR|WARN)\].*files'))
+Keys '4242'; Keys '{ENTER}'; Keys '^s'; Shot 'file-saved'
+Check 'and saves what was typed' (Until 8 { (Get-Item $file).LastWriteTime -gt $was })
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zip = [IO.Compression.ZipFile]::OpenRead($file)
+$sheet = [IO.StreamReader]::new(($zip.Entries | Where-Object FullName -EQ 'xl/worksheets/sheet1.xml').Open()).ReadToEnd(); $zip.Dispose()
+Check 'where it was typed' ($sheet -match '4242')
+
+'── and gone'
+$dir = Split-Path $exe
+Stop-Process -Name ash -Force; Start-Sleep -Seconds 1
+$p = Start-Process (Join-Path $dir 'uninstall.exe') -ArgumentList '/S' -PassThru
+[void]$p.WaitForExit(60000)
+Check 'it can be uninstalled' (Until 30 { -not (Test-Path $exe) })
+Check 'and Windows forgets it opened files' (-not (Test-Path 'HKCU:\Software\Classes\Ash.File') -and $null -eq (Get-ItemProperty 'HKCU:\Software\Classes\.xlsx\OpenWithProgids' -ErrorAction SilentlyContinue).'Ash.File' -and $null -eq (Get-ItemProperty 'HKCU:\Software\RegisteredApplications' -ErrorAction SilentlyContinue).Ash)
 
 '── log'
 LogSince 0 | Where-Object { $_ -notmatch 'apps: (looked|\d+ buttons)' } | Select-Object -Last 60

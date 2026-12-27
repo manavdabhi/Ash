@@ -32,9 +32,9 @@ The first build compiles the Rust side and takes a few minutes; after that it's 
 ```powershell
 cd C:\Ash
 npm run tauri build
-# → target\release\bundle\nsis\Ash_1.3.0_x64-setup.exe   (per-user install, no admin)
-# → target\release\bundle\msi\Ash_1.3.0_x64_en-US.msi
-$env:ASH_INSTALLER = (Resolve-Path target\release\bundle\nsis\Ash_1.3.0_x64-setup.exe)
+# → target\release\bundle\nsis\Ash_1.4.0_x64-setup.exe   (per-user install, no admin)
+# → target\release\bundle\msi\Ash_1.4.0_x64_en-US.msi
+$env:ASH_INSTALLER = (Resolve-Path target\release\bundle\nsis\Ash_1.4.0_x64-setup.exe)
 cargo build --release -p ash-setup
 # → target\release\ash-setup.exe   (one double-click: installs the one above and starts Ash)
 ```
@@ -171,6 +171,8 @@ crates/ash-core/     Everything that doesn't need Windows; unit-tested on any OS
   rest.rs            when Ash may sleep, and what waits for it
   sites.rs           websites: names, colours, chat apps' addresses, what a page may load
   library.rs         saved music, videos and websites; which player a link gets
+  queue.rs           what saved music plays next: in order, mixed, repeated
+  files.rs           kinds of files, the next chapter, which are offered to Windows
   adblock.rs         the filter lists and the engine that reads them
   wpn.rs             read-only reader for Windows' notification store
   clipboard.rs  imaging.rs  ashley.rs  types.rs (IPC types → src/bindings/*.ts)
@@ -178,18 +180,20 @@ src-tauri/src/
   lib.rs             startup: plugins, services, windows
   overlay.rs         the overlay window, DPI placement, click-through cursor watch
   rest.rs            puts the UI to sleep when it can't be seen, turns down when left alone
-  services/          one per feature: mood, activity, media, clipboard, shelf, system, volume, ask, bluetooth, claude, apps, sound, lyrics, phone, reminders, notifications, pages, guard (ads), accounts, library, hosted, ashley
+  services/          one per feature: mood, activity, media, clipboard, shelf, system, volume, ask, bluetooth, claude, apps, sound, lyrics, phone, reminders, notifications, pages, guard (ads), accounts, library, hosted, files (Viewer), boards (Artboard), ashley
   win/               Win32/WinRT wrappers: msgloop (event thread), foreground, smtc,
                      clipboard, drop (OLE drop target), icons, power, network, resources, sound, shell,
                      webview (sleep, efficient cores), glint (the tucked light),
                      loopback (what the speakers play), uia (the AI apps' questions),
-                     reply (answers a toast through its app)
+                     reply (answers a toast through its app), assoc (which app opens which file)
   commands.rs  events.rs  hotkey.rs  tray.rs  settings_window.rs
 src-tauri/agent/     what runs inside the pages Ash hosts: base, ads, site (looks), music, player
 src/
   overlay/           controller (hover, banners, catch, hit area), dock (notch/float/tuck), live (what shows at rest), layout
   components/        Pill, PillFx (body language + particles), eyes/ (engine, renderer, reactions, moods), card/, modules/
   personality/       gesture recognizer, time-of-day ambient, the director that picks reactions
+  board/             the Artboard: strokes, chalk and ink, shapes, PDF of several boards
+  viewer/            the Viewer: one "room" per kind of file; each loads only when needed
   today/             reminder phrase parser, calendar
   settings/          settings window
   lib/               typed backend bridge (+ demo backend for browser previews)
@@ -209,6 +213,12 @@ src/
 
 **The video wall.** `video.html` is a page of its own window, with one frame per video: the site's own small player, or `video.html#play=…` for a file. A video on any other page gets a page window of its own, laid over its tile (`place_tiles`). The controls are the agent's (`player.js`) everywhere; the wall only tells each frame to be loud, large or to wait (`src/video/players.ts`). Scripts in the frames don't run in Ash's page, and Tauri refuses commands from their origins. Tiles are never moved in the DOM, as that restarts a frame.
 
+**The Viewer.** `services/files.rs` hands out numbers for files the user opened; the page can only read and save those. A second start of `ash.exe` with a path sends it to the running one. `win/assoc.rs` registers the ProgID `Ash.File` and the capabilities under `HKCU` at start; `ash.exe --unregister` (run by the uninstaller through `installer.nsh`) removes them. Saving writes a file beside the old one and swaps them, after keeping the old one in `backups\`. PDFs are drawn by PDF.js and changed with pdf-lib; Word, Excel and PowerPoint files are changed in their own XML, so everything Ash doesn't know stays. Pages keep their place while their sizes are found out: `pages/room.ts` holds the reading spot as page + part of it, not as pixels. Files' own scripts never run: Markdown is cleaned, web pages sit in a sandboxed frame.
+
+**The Artboard.** A board is a list of strokes in a 1920×1080 space, so it can be redrawn as chalk or ink, at any size, and played back. Ink sits on a canvas of its own above the board, which is why the eraser never takes the board with it.
+
+**Music in order.** Ash's queue (`ash-core/src/queue.rs`) decides; the agent in the page (`agent/music.js`) only says "ended", "next" or "prev", and is told whether to loop the song. For other players the buttons go to Windows' media session.
+
 **Replies.** A toast with a text box names the arguments to send back. `win/reply.rs` finds the class the app registered for its toasts (registry, Start menu entry, package manifest or shortcut) and calls `INotificationActivationCallback::Activate`, as Windows does. `scripts/fake-chat.ps1` is a stand-in app that `scripts/try.ps1` answers on the build machine.
 
 **The typewriter.** `lib/paper.ts` breaks the text into lines and finds the caret; a hidden text field keeps Windows' own typing, undo and input methods. `lib/typesound.ts` makes the sounds from noise and tones. The eyes on the carriage are the island's one pair, following `lib/typer.ts`.
@@ -221,7 +231,7 @@ The eyes are a small canvas drawn from spring-driven parameters (openness, lid s
 
 ```powershell
 cargo test -p ash-core      # core unit tests
-npm test                    # UI logic (banner queue, the typewriter's lines, card sizes, gestures, slide zones, calculator, calendar, reminder phrases)
+npm test                    # UI logic (banner queue, the typewriter's lines, card sizes, the board, tables and formulas, Word and slides, gestures, slide zones, calculator, calendar, reminder phrases)
 npm run typecheck
 npm run dev                 # UI in a normal browser with a demo backend: http://127.0.0.1:1420
 ```

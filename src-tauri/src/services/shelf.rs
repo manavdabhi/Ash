@@ -63,6 +63,12 @@ fn handle(ctx: &Arc<AppCtx>, msg: DropMsg) -> bool {
         }
         DropMsg::Leave => emit(ctx, DropPhase::Leave, 0, 0, vec![], 0),
         DropMsg::Drop { x, y, items } => {
+            if let [Dropped::Files(paths)] = items.as_slice() {
+                if super::files::dropped(ctx, paths.clone()) {
+                    emit(ctx, DropPhase::Drop, x, y, vec![], 0);
+                    return true;
+                }
+            }
             let count: u32 = items
                 .iter()
                 .map(|i| match i {

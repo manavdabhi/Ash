@@ -72,9 +72,12 @@ export const emptyMedia: MediaState = {
   canNext: false,
   canToggle: false,
   canSeek: false,
+  repeat: null,
+  shuffle: null,
+  upNext: null,
 };
 
-export const emptyLibrary: Library = { music: [], videos: [], layout: "stage", main: "", heard: [], recentApps: [], sites: [] };
+export const emptyLibrary: Library = { music: [], videos: [], layout: "stage", main: "", heard: [], recentApps: [], sites: [], repeat: "off", shuffle: false, playing: "" };
 
 export const emptyActivity: ActivityNow = {
   tracking: true,

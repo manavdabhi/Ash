@@ -8,6 +8,7 @@ import type { AppsState } from "@/bindings/AppsState";
 import type { Accounts } from "@/bindings/Accounts";
 import type { ClaudeState } from "@/bindings/ClaudeState";
 import type { CursorEvent } from "@/bindings/CursorEvent";
+import type { FileInfo } from "@/bindings/FileInfo";
 import type { HostedApp } from "@/bindings/HostedApp";
 import type { Library } from "@/bindings/Library";
 import type { DropEvent } from "@/bindings/DropEvent";
@@ -21,6 +22,7 @@ import { PHASES } from "@/personality/ambient";
 import { startPersonality } from "@/personality/director";
 import { usePersonality } from "@/personality/store";
 import { useData } from "@/store/data";
+import { openAll } from "@/viewer/store";
 import { MODULES, useUi, type Mode, type ModuleId, type MusicView } from "@/store/ui";
 import { pendingAsk, putAside, type Ask } from "./asks";
 import { dequeue, enqueue, makeBanner, type Queued } from "./banners";
@@ -627,6 +629,12 @@ function onDrop(e: DropEvent) {
     modeBeforeCatch = "expanded";
     return;
   }
+  // The Viewer opens what's dropped on it.
+  if (mode === "expanded" && ui().module === "files" && (e.kinds.includes("files") || ui().over)) {
+    if (e.phase === "enter") setUi({ over: true });
+    else if (e.phase !== "over") setUi({ over: false });
+    return;
+  }
   switch (e.phase) {
     case "enter":
       clear(catchTimer);
@@ -873,10 +881,25 @@ export function startOverlay() {
   on<PageState>(EV.page, onPage);
   on<string>(EV.pageClosed, onPageClosed);
   on<string>(EV.pageOpen, (key) => ui().mode === "expanded" && ui().module === "apps" && setUi({ tab: { page: key } }));
+  const opened = async (files: FileInfo[]) => {
+    if (!files.length) return;
+    // The kinds are read (a little) before the card moves, so it opens on them.
+    await openAll(files);
+    if (ui().mode === "expanded") showModule("files");
+    else expand("files");
+  };
+  on<FileInfo[]>(EV.files, opened);
+  api.filesWaiting().then(opened).catch(() => {});
   on<Accounts>(EV.accounts, (accounts) => useData.setState({ accounts }));
   on(EV.videoFull, () => ui().module === "video" && setFull(!ui().full));
   on<HostedApp[]>(EV.hosted, onHosted);
-  on<Library>(EV.library, (library) => useData.setState({ library }));
+  on<Library>(EV.library, (library) => {
+    const before = data().library.playing;
+    useData.setState({ library });
+    // The next song comes by itself.
+    const m = library.playing !== before && ui().starting?.what !== library.playing && library.music.find((x) => x.id === library.playing);
+    if (m) setUi({ starting: { what: m.id, title: m.title, by: m.by, cover: m.cover, url: m.url } });
+  });
   on(EV.phone, (phone) => useData.setState({ phone: phone as never }));
   on(EV.lyrics, (lyrics) => useData.setState({ lyrics: lyrics as never }));
   on(EV.bluetooth, (bluetooth) => useData.setState({ bluetooth: bluetooth as never }));
@@ -903,7 +926,7 @@ export function startOverlay() {
   window.addEventListener("keydown", (e) => {
     if (ui().mode !== "expanded") return;
     // Typing in a field mustn't switch cards.
-    if ((e.target as HTMLElement | null)?.closest?.("input, textarea")) return;
+    if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable=false])")) return;
     if (e.key === "Escape") {
       if (ui().full) setFull(false);
       else collapse();
@@ -915,7 +938,7 @@ export function startOverlay() {
       e.preventDefault();
       setUi({ askDraft: (ui().askDraft ?? "") + e.key });
     } else if (/^[1-9]$/.test(e.key)) showModule(MODULES[Number(e.key) - 1]);
-    else if (["apps", "video"].includes(ui().module)) {
+    else if (["apps", "board", "files", "video"].includes(ui().module)) {
       // Meant for the page or app on the card, not for Ask.
     } else if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.altKey && !e.metaKey) {
       // Just start typing: it lands in the Ask bar.

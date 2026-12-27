@@ -10,6 +10,9 @@ import "@/styles/tokens.css";
 import "@/styles/overlay.css";
 import "@/styles/island.css";
 import "@/styles/desk.css";
+import "@fontsource/kalam/latin-400.css";
+import "@/styles/board.css";
+import "@/styles/files.css";
 import { startOverlay } from "./controller";
 
 function OverlayApp() {

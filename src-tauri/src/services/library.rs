@@ -2,10 +2,12 @@
 //! and pictures come from, and starting them. Ash asks the site of a link you
 //! add for its title and picture, once, without signing in anywhere.
 
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
 use ash_core::imaging;
+use ash_core::queue::{self, Queue, LoopMode};
 use ash_core::library::{self, Library, MusicLink, SavedMusic, Service, Video, VideoKind, WallLayout};
 use ash_core::sites::{self, PageFacts, SavedSite};
 use ash_core::types::MediaState;
@@ -137,7 +139,15 @@ static STARTED: Mutex<Option<(SavedMusic, Option<String>)>> = Mutex::new(None);
 
 /// Small sites tell Windows little about a song. If it's the saved one, Ash
 /// knows its name, its artist and its cover.
-pub fn dress_media(s: &mut MediaState) {
+pub fn dress_media(ctx: &AppCtx, s: &mut MediaState, page: bool) {
+    if s.active && page && pages::music_open() {
+        let (repeat, shuffle, next) = with(ctx, |l| {
+            let one = l.repeat == LoopMode::One;
+            let next = (!one).then(|| next_of(l, 1, false)).flatten().filter(|id| *id != l.playing);
+            (l.repeat, l.shuffle, next.and_then(|id| l.music.iter().find(|m| m.id == id)).map(|m| m.title.clone()))
+        });
+        (s.repeat, s.shuffle, s.up_next) = (Some(repeat), Some(shuffle), next);
+    }
     if !s.active || !(s.artist.is_empty() || s.art.is_none()) || !pages::music_open() {
         return;
     }
@@ -156,8 +166,114 @@ pub fn dress_media(s: &mut MediaState) {
     }
 }
 
+static QUEUE: Mutex<Queue> = Mutex::new(Queue::new());
+/// How many in a row didn't start by themselves.
+static MISSED: AtomicU32 = AtomicU32::new(0);
+/// Songs that won't start are passed over, but not for ever.
+const PASS_OVER: u32 = 4;
+
+/// The saved song `by` places on, if it's songs that play.
+fn next_of(l: &Library, by: i32, asked: bool) -> Option<String> {
+    let now = l.music.iter().find(|m| m.id == l.playing)?;
+    if !queue::is_song(now) {
+        return None;
+    }
+    let songs: Vec<String> = l.music.iter().filter(|m| queue::is_song(m)).map(|m| m.id.clone()).collect();
+    QUEUE.lock().step(&songs, &now.id, by, l.shuffle, asked || l.repeat == LoopMode::All)
+}
+
+fn mix(l: &Library) {
+    let songs: Vec<String> = l.music.iter().filter(|m| queue::is_song(m)).map(|m| m.id.clone()).collect();
+    QUEUE.lock().mix(&songs, &l.playing, ash_core::time::now_ms() as u64);
+}
+
+/// How the music goes on: for the page that plays it.
+pub fn music_order(ctx: &AppCtx) -> Value {
+    with(ctx, |l| {
+        let now = l.music.iter().find(|m| m.id == l.playing);
+        let single = now.is_some_and(queue::is_song);
+        serde_json::json!({ "repeat": l.repeat, "shuffle": l.shuffle, "single": single, "more": single && l.music.iter().filter(|m| queue::is_song(m)).count() > 1 })
+    })
+}
+
+/// The song's end, or the Next and Previous keys. `ended`: nobody asked.
+pub fn music_step(ctx: &Arc<AppCtx>, by: i32, ended: bool) {
+    let l = get(ctx);
+    let list = l.music.iter().find(|m| m.id == l.playing).is_some_and(|m| !queue::is_song(m));
+    let next = if list || l.repeat == LoopMode::One && ended { (l.repeat != LoopMode::Off).then(|| l.playing.clone()) } else { next_of(&l, by, !ended) };
+    match next.filter(|n| !n.is_empty()) {
+        Some(id) => {
+            if let Err(e) = start_music(ctx, &id) {
+                log::warn!("library: the next song didn't start: {e}");
+            }
+        }
+        // Whatever the site would play next isn't yours.
+        None if ended => {
+            log::info!("library: the music is over");
+            pages::close(ctx, pages::MUSIC);
+            change(ctx, |l| l.playing.clear());
+        }
+        None => {}
+    }
+}
+
+/// A song wouldn't start. One that came by itself is passed over.
+pub fn music_stuck(ctx: &Arc<AppCtx>) -> bool {
+    let missed = MISSED.load(Ordering::Relaxed);
+    if missed == 0 || missed > PASS_OVER {
+        return false;
+    }
+    let l = get(ctx);
+    let next = next_of(&l, 1, false).filter(|n| *n != l.playing);
+    next.is_some_and(|id| start_music(ctx, &id).is_ok())
+}
+
+pub fn music_started() {
+    // The next one will come by itself, and may be passed over.
+    MISSED.store(0, Ordering::Relaxed);
+}
+
+pub fn music_mode(ctx: &Arc<AppCtx>, repeat: Option<LoopMode>, shuffle: Option<bool>) -> Library {
+    // Another app plays: it has its own.
+    if ctx.live.lock().media.active && !pages::music_open() {
+        if let Some(r) = repeat {
+            ctx.media.repeat(r);
+        }
+        if let Some(s) = shuffle {
+            ctx.media.shuffle(s);
+        }
+        return get(ctx);
+    }
+    let (now, _) = change(ctx, |l| {
+        l.repeat = repeat.unwrap_or(l.repeat);
+        if let Some(s) = shuffle {
+            l.shuffle = s;
+            mix(l);
+        }
+    });
+    pages::music_told(ctx);
+    ctx.media.look_again();
+    now
+}
+
 /// Start something saved, or a link, out of sight.
 pub fn music_play(ctx: &Arc<AppCtx>, what: &str) -> Result<(), String> {
+    change(ctx, |l| {
+        l.playing = what.to_string();
+        if l.shuffle {
+            mix(l);
+        }
+    });
+    let r = start_music(ctx, what);
+    MISSED.store(0, Ordering::Relaxed);
+    r
+}
+
+fn start_music(ctx: &Arc<AppCtx>, what: &str) -> Result<(), String> {
+    MISSED.fetch_add(1, Ordering::Relaxed);
+    if get(ctx).playing != what {
+        change(ctx, |l| l.playing = what.to_string());
+    }
     let saved = with(ctx, |l| l.music.iter().find(|m| m.id == what).cloned());
     let m = match saved {
         Some(m) => m,

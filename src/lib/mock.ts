@@ -28,6 +28,7 @@ import type { Snapshot } from "@/bindings/Snapshot";
 import { makeBanner } from "@/overlay/banners";
 import { createMockBluetooth } from "./mockBluetooth";
 import { createMockClaude } from "./mockClaude";
+import { createMockFiles } from "./mockFiles";
 import { createMockRooms } from "./mockRooms";
 import { createMockMessages } from "./mockMessages";
 
@@ -138,6 +139,9 @@ export function createMockBackend() {
     canNext: true,
     canToggle: true,
     canSeek: true,
+    repeat: "off",
+    shuffle: false,
+    upNext: null,
   };
 
   let clips: ClipItem[] = [
@@ -167,7 +171,9 @@ export function createMockBackend() {
     { id: 4, kind: "countdown", title: "Ali's birthday", dueAt: midnight(40), repeat: "yearly", done: false },
   ];
 
-  const rooms = createMockRooms(emit, (l) => claude.log.push(l));
+  const rooms = createMockRooms(emit, (l) => claude.log.push(l), (mode) => emit("ash://media", { ...Object.assign(media, mode) }));
+
+  const files = createMockFiles(emit, (l) => claude.log.push(l));
 
   const snapshot = (): Snapshot => ({
     settings,
@@ -262,6 +268,7 @@ export function createMockBackend() {
   };
 
   return {
+    send: async <T>(cmd: string, bytes: Uint8Array, about: Record<string, string>): Promise<T> => files.send(cmd, bytes, about) as T,
     call: async <T>(cmd: string, args?: Record<string, unknown>): Promise<T> => {
       const a = (args ?? {}) as Record<string, never>;
       const m = messages.call(cmd, a);
@@ -273,6 +280,8 @@ export function createMockBackend() {
         if (r.error) throw r.error;
         return r.value as T;
       }
+      const f = await files.call(cmd, a);
+      if (f.handled) return f.value as T;
       const b = bluetooth.call(cmd, a);
       if (b.handled) return b.value as T;
       switch (cmd) {

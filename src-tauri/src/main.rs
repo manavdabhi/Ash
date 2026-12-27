@@ -8,5 +8,8 @@ fn main() {
         let base = std::env::var_os("APPDATA").map(std::path::PathBuf::from).unwrap_or_default();
         return ash_core::relay::run(&base.join("Ash"));
     }
+    if std::env::args().any(|a| a == "--unregister") {
+        return ash_lib::unregister();
+    }
     ash_lib::run();
 }

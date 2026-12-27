@@ -7,6 +7,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::queue::LoopMode;
 use crate::sites::{self, SavedSite};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -139,6 +140,10 @@ pub struct Library {
     pub recent_apps: Vec<String>,
     /// Websites in the Apps section.
     pub sites: Vec<SavedSite>,
+    pub repeat: LoopMode,
+    pub shuffle: bool,
+    /// The saved music that was started last (its id).
+    pub playing: String,
 }
 
 /// More at once than any PC wants to play.
@@ -153,6 +158,7 @@ impl Library {
         l.music.truncate(MAX_MUSIC);
         l.videos.truncate(MAX_VIDEOS);
         l.sites.truncate(MAX_SITES);
+        l.playing.clear();
         for v in &mut l.videos {
             // Kept by an older Ash.
             if v.color.is_empty() {

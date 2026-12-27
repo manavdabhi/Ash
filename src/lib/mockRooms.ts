@@ -56,7 +56,7 @@ const song = (id: string, service: SavedMusic["service"], kind: string, title: s
 const video = (id: string, title: string): Video => ({ id, kind: "web", src: "", title, url: `https://example.test/${id}`, color: "#8b5cf6" });
 const website = (id: string, name: string, color: string, c2: string): SavedSite => ({ id, name, url: `https://${id}/`, icon: picture(color, c2, name[0], 22), color, plain: false });
 
-export function createMockRooms(emit: (event: string, payload: unknown) => void, log: (line: string) => void) {
+export function createMockRooms(emit: (event: string, payload: unknown) => void, log: (line: string) => void, played: (mode: object) => void) {
   const icon = (id: string) => {
     const a = APPS.find(([n]) => n === id);
     return a ? picture(a[1], a[2], a[0][0], 22) : null;
@@ -69,6 +69,7 @@ export function createMockRooms(emit: (event: string, payload: unknown) => void,
       song("m2", "youtube", "playlist", "Lo-fi to study to", "Quiet Room", "#0ea5e9", "#1e3a8a"),
       song("m3", "spotify", "album", "After Hours", "Nova Lane", "#f59e0b", "#be123c"),
       song("m4", "ytmusic", "song", "Paper Moons", "The Sundays Club", "#10b981", "#134e4a"),
+      song("m5", "youtube", "video", "Tin Rockets", "Harbour Lane", "#ef4444", "#7c2d12"),
     ],
     videos: [],
     layout: "stage",
@@ -76,6 +77,9 @@ export function createMockRooms(emit: (event: string, payload: unknown) => void,
     heard: [],
     recentApps: ["Notepad", "Google Chrome", "Obsidian"],
     sites: [website("mail.example", "Mail", "#f97316", "#be123c"), website("discord.com", "Discord", "#5865f2", "#4048b8"), website("news.example", "The Daily", "#0ea5e9", "#1e3a8a")],
+    repeat: "off",
+    shuffle: false,
+    playing: "",
   };
   const save = (patch: Partial<Library>) => {
     lib = { ...lib, ...patch };
@@ -126,9 +130,16 @@ export function createMockRooms(emit: (event: string, payload: unknown) => void,
         return save({ music: lib.music.filter((m) => m.id !== a.id) });
       case "music_play":
         log(`play:${a.what}`);
+        save({ playing: a.what });
         page("music", { kind: "music" });
         load("music", 500);
         return undefined;
+      case "music_mode": {
+        const mode = Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined));
+        log(`mode:${JSON.stringify(mode)}`);
+        played(mode);
+        return save(mode);
+      }
       case "video_add": {
         const link = a.link as string;
         if (!/\./.test(link)) throw "That doesn't look like a link.";

@@ -42,11 +42,11 @@ pub enum Delivery {
 }
 
 /// These call a tucked island out of its sleep.
-const WAKES: &[&str] = &["banner", "claude", "apps", "inbox", "toggle", "settings", "drop", "cursor"];
+const WAKES: &[&str] = &["banner", "claude", "apps", "inbox", "toggle", "settings", "drop", "cursor", "files"];
 /// Worthless later.
 const TRANSIENT: &[&str] = &["drop", "cursor", "resources", "sound"];
 /// Each one counts; of the others only the newest is kept.
-const EACH: &[&str] = &["banner", "ask", "toggle"];
+const EACH: &[&str] = &["banner", "ask", "toggle", "files"];
 const MAX_HELD: usize = 60;
 
 #[derive(Debug)]
