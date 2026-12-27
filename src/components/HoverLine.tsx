@@ -8,8 +8,6 @@ import { useEffect, useState } from "react";
 import { duration, fmtDate } from "@/lib/format";
 import { blurIn } from "@/lib/springs";
 import { useData } from "@/store/data";
-import { useUi } from "@/store/ui";
-import { fmtRemaining, TimerRing, useTimerRemaining } from "./ui/timer";
 import { liveSession } from "@/overlay/live";
 import { ClaudeMark, Elapsed } from "./ui/ClaudeMark";
 import { useAppIcon } from "./ui/useAppIcon";
@@ -31,23 +29,9 @@ function Clock() {
   );
 }
 
-function TimerLine() {
-  const t = useData((s) => s.timer);
-  const remaining = useTimerRemaining(1000);
-  return (
-    <>
-      <TimerRing progress={t.totalMs ? 1 - remaining / t.totalMs : 0} size={16} paused={t.paused} />
-      <span className="line__main">{t.label}</span>
-      <span className="line__meta">{t.paused ? `Paused · ${fmtRemaining(remaining)}` : `${fmtRemaining(remaining)} left`}</span>
-    </>
-  );
-}
-
 export function HoverLine({ box }: { box: Box }) {
   const media = useData((s) => s.media);
   const activity = useData((s) => s.activity);
-  const timerActive = useData((s) => s.timer.active);
-  const draft = useUi((s) => s.timerDraft);
   const icon = useAppIcon(activity.app?.id ?? null);
   const unread = useData((s) => s.unread);
   const reduce = useData((s) => s.settings?.appearance.reduceMotion ?? false);
@@ -55,15 +39,7 @@ export function HoverLine({ box }: { box: Box }) {
   const session = useData((s) => liveSession(s));
 
   let body: React.ReactNode;
-  if (draft !== null) {
-    body = (
-      <>
-        <TimerRing progress={draft / 180} size={16} />
-        <span className="line__main line__draft">{draft} min focus</span>
-        <span className="line__meta">scroll · click to start</span>
-      </>
-    );
-  } else if (session) {
+  if (session) {
     body = (
       <>
         <ClaudeMark size={15} spin={session.phase === "working"} />
@@ -72,8 +48,6 @@ export function HoverLine({ box }: { box: Box }) {
         <Elapsed session={session} className="line__meta" />
       </>
     );
-  } else if (timerActive) {
-    body = <TimerLine />;
   } else if (media.active && media.title && media.playing) {
     body = (
       <>
@@ -104,7 +78,7 @@ export function HoverLine({ box }: { box: Box }) {
       {...blurIn(reduce, { delay: 0.03, x: -5, scale: 0.98, blur: 4 })}
     >
       {body}
-      {unread > 0 && draft === null ? (
+      {unread > 0 ? (
         <span className="line__unread" title="Click to open the inbox">
           <MessageCircle size={10} /> {unread}
         </span>

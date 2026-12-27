@@ -5,7 +5,7 @@ import { Check, CornerUpLeft, LoaderCircle, SendHorizontal } from "lucide-react"
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { NotifItem } from "@/bindings/NotifItem";
 import { api } from "@/lib/backend";
-import { openChat } from "@/overlay/controller";
+import { openSite } from "@/overlay/controller";
 import { react } from "@/personality/director";
 
 type State = "typing" | "sending" | "sent";
@@ -71,7 +71,7 @@ export function ReplyBox({ item, onDone, onCancel }: { item: NotifItem; onDone: 
       {error ? (
         <div className="replybox__error" role="alert">
           <span>{error}.</span>
-          {item.chat ? <button onClick={() => openChat(item.app)}>Open {item.appName} in Ash</button> : <button onClick={() => api.notificationOpen(item.id)}>Open {item.appName}</button>}
+          {item.chat ? <button onClick={() => openSite(item.app)}>Open {item.appName} in Ash</button> : <button onClick={() => api.notificationOpen(item.id)}>Open {item.appName}</button>}
         </div>
       ) : null}
     </div>

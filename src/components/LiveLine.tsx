@@ -9,7 +9,6 @@ import { useData } from "@/store/data";
 import type { Box } from "./box";
 import { Equalizer } from "./Equalizer";
 import { ClaudeMark, Elapsed } from "./ui/ClaudeMark";
-import { fmtRemaining, TimerRing, useTimerRemaining } from "./ui/timer";
 
 function ClaudeLive() {
   const s = useData((d) => liveSession(d));
@@ -23,17 +22,6 @@ function ClaudeLive() {
         {word}
       </b>
       <Elapsed session={s} className="live__end" />
-    </>
-  );
-}
-
-function TimerLive() {
-  const t = useData((d) => d.timer);
-  const left = useTimerRemaining(1000);
-  return (
-    <>
-      <TimerRing progress={t.totalMs ? 1 - left / t.totalMs : 0} size={17} stroke={3} paused={t.paused} />
-      <span className="live__end live__end--timer">{fmtRemaining(left)}</span>
     </>
   );
 }
@@ -54,7 +42,7 @@ export function LiveLine({ kind, box }: { kind: Exclude<LiveKind, null>; box: Bo
   const reduce = useData((s) => s.settings?.appearance.reduceMotion ?? false);
   return (
     <motion.div className="in live" style={box} {...blurIn(reduce, { delay: 0.04, scale: 0.94, blur: 4 })}>
-      {kind === "claude" ? <ClaudeLive /> : kind === "timer" ? <TimerLive /> : <MediaLive />}
+      {kind === "claude" ? <ClaudeLive /> : <MediaLive />}
     </motion.div>
   );
 }

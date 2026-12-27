@@ -21,8 +21,18 @@ pub const RESOURCES: &str = "ash://resources";
 pub const CLAUDE: &str = "ash://claude";
 /// Questions from the connected AI desktop apps.
 pub const APPS: &str = "ash://apps";
-/// A page inside Ash opened, loaded, closed or has news.
-pub const CHAT: &str = "ash://chat";
+/// A page inside Ash opened, loaded, fell asleep or has news.
+pub const PAGE: &str = "ash://page";
+/// A tab was closed (payload: its key).
+pub const PAGE_CLOSED: &str = "ash://page-closed";
+/// A page opened another one in a tab: show it (payload: its key).
+pub const PAGE_OPEN: &str = "ash://page-open";
+/// Who is signed in on the pages.
+pub const ACCOUNTS: &str = "ash://accounts";
+/// The ad blocker's lists.
+pub const SHIELD: &str = "ash://shield";
+/// The player on the wall asks for full size, or back.
+pub const VIDEO_FULL: &str = "ash://video-full";
 /// Saved music and the video wall.
 pub const LIBRARY: &str = "ash://library";
 /// To the video wall: it came on or went off the screen.
@@ -41,7 +51,6 @@ pub const CLIPBOARD: &str = "ash://clipboard";
 pub const SHELF: &str = "ash://shelf";
 pub const DROP: &str = "ash://drop";
 pub const SETTINGS: &str = "ash://settings";
-pub const TIMER: &str = "ash://timer";
 pub const REMINDERS: &str = "ash://reminders";
 /// Unread count changed (payload: number); the inbox list is fetched on demand.
 pub const INBOX: &str = "ash://inbox";

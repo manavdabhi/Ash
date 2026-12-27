@@ -6,7 +6,6 @@ import type { Box } from "./box";
 import {
   Bell,
   CalendarClock,
-  Target,
   BatteryFull,
   BatteryLow,
   BatteryWarning,
@@ -60,7 +59,6 @@ const ICONS: Record<BannerKind, LucideIcon> = {
   greeting: Sun,
   reminder: Bell,
   countdown: CalendarClock,
-  focus: Target,
   info: Info,
   message: MessageCircle,
   code: KeyRound,

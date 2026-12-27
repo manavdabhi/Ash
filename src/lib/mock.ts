@@ -2,7 +2,7 @@
 // the design can be previewed without Windows. It fakes Rust's events with
 // sample data and exposes `window.__ash` to trigger states by hand:
 //
-//   __ash.claude("run" | "ask" | "second" | "off" | "clear"), __ash.volume(0-100), __ash.timer(25)
+//   __ash.claude("run" | "ask" | "second" | "off" | "clear"), __ash.volume(0-100)
 //   __ash.app("run" | "gmail" | "commit" | "gemini" | "off")   // questions from AI desktop apps
 //   __ash.banner("media" | "battery" | "network" | "download" | "nudge")
 //   __ash.bluetooth("buds" | "low" | "one" | "off" | "none"), __ash.ask("ok" | "nomodel" | "noollama")
@@ -10,13 +10,12 @@
 //   __ash.drop("enter" | "drop" | "leave")
 //   __ash.media(true | false)        // play / stop the demo track
 //   __ash.sound("on" | "off")        // what the speakers play: a beat, or nothing to hear
-//   __ash.pages("ok" | "broken")     // how Discord, YouTube… load inside Ash
+//   __ash.pages("ok" | "broken")     // how websites load inside Ash
 //   __ash.message("whatsapp" | "discord" | "group" | "long" | "private" | "code" | "meeting"
 //                 | "call" | "missed" | "away" | "confirm" | "sent")   // messages from other apps
 //   __ashReact("pet" | "love" | "dizzy" | "startled" | "annoyed" | "shy" | "squeeze" | "release"
 //              | "yawn" | "wakeUp" | "boot" | "gulp" | "bloom" | "charge" | "musicStart" | "greet")
 
-import type { ChatState } from "@/bindings/ChatState";
 import type { Banner } from "@/bindings/Banner";
 import type { ClipItem } from "@/bindings/ClipItem";
 import type { MediaState } from "@/bindings/MediaState";
@@ -26,7 +25,6 @@ import type { Reminder } from "@/bindings/Reminder";
 import type { Settings } from "@/bindings/Settings";
 import type { ShelfItem } from "@/bindings/ShelfItem";
 import type { Snapshot } from "@/bindings/Snapshot";
-import type { TimerState } from "@/bindings/TimerState";
 import { makeBanner } from "@/overlay/banners";
 import { createMockBluetooth } from "./mockBluetooth";
 import { createMockClaude } from "./mockClaude";
@@ -78,13 +76,13 @@ const defaultSettings: Settings = {
   clipboard: { enabled: true, historySize: 50, excludeApps: ["KeePass.exe", "1Password.exe", "Bitwarden.exe"], keepAfterRestart: true },
   claude: { enabled: true, port: 47654, permissions: true, doneBanner: true, askModel: "sonnet" },
   ask: { engine: "local", model: "llama3.2:3b", port: 11434 },
+  web: { blockAds: true, dark: true },
   apps: { claude: false, chatgpt: false, gemini: false, antigravity: false },
   media: { findLyrics: true, wirelessDelay: 180 },
   bluetooth: { enabled: true, buds: true, connectBanner: true, lowBanner: true },
   system: { efficiency: "auto", batteryBanners: true, networkBanners: true, downloadBanners: true, diskWarning: true, mediaBanners: true, clipboardFileBanners: true, volumeHud: true },
   ashley: { enabled: true, port: 47653 },
   personality: { name: "Sam", playful: true, greet: true, ambient: true, vibeToMusic: true, liveliness: 1 },
-  focus: { defaultMinutes: 25, holdBanners: true, chime: true },
   reminders: { chime: true, countdownHour: 9 },
   notifications: { enabled: true, rules: [], codes: true, meetings: true, calls: true, awaySummary: true, shareWithAshley: false },
 };
@@ -156,42 +154,6 @@ export function createMockBackend() {
     { id: 4, kind: "text", name: "Shopping: dates, milk, bread", path: null, text: "Shopping: dates, milk, bread", thumb: null, size: null, exists: true, createdAt: Date.now() - 400_000 },
   ];
 
-  // ── focus timer
-  let timer: TimerState = {
-    active: false,
-    paused: false,
-    label: "",
-    startedAt: 0,
-    endsAt: 0,
-    totalMs: 0,
-    remainingMs: 0,
-    focusTodaySecs: 50 * 60,
-    sessionsToday: 2,
-  };
-  let timerEnd: number | undefined;
-  const pushTimer = () => emit("ash://timer", { ...timer });
-  const armTimer = () => {
-    window.clearTimeout(timerEnd);
-    if (timer.active && !timer.paused) {
-      timerEnd = window.setTimeout(() => {
-        timer = { ...timer, active: false, focusTodaySecs: timer.focusTodaySecs + timer.totalMs / 1000, sessionsToday: timer.sessionsToday + 1 };
-        pushTimer();
-        emit("ash://mood", "happy");
-        emit("ash://banner", { key: "focus", kind: "focus", title: "Focus done", subtitle: `${Math.round(timer.totalMs / 60000)} min of focus — nice work`, image: null, accent: null, priority: "high", durationMs: 5500 });
-        window.setTimeout(() => emit("ash://mood", "calm"), 2600);
-      }, Math.max(0, timer.endsAt - Date.now()));
-    }
-    emit("ash://mood", timer.active && !timer.paused ? "focused" : "calm");
-  };
-
-  const timerStart = (minutes: number, label = "") => {
-    const total = minutes * 60_000;
-    const now = Date.now();
-    timer = { ...timer, active: true, paused: false, label: label || "Focus", startedAt: now, endsAt: now + total, totalMs: total, remainingMs: total };
-    armTimer();
-    pushTimer();
-  };
-
   // ── reminders & countdowns
   const midnight = (days: number) => {
     const d = new Date();
@@ -205,8 +167,6 @@ export function createMockBackend() {
     { id: 4, kind: "countdown", title: "Ali's birthday", dueAt: midnight(40), repeat: "yearly", done: false },
   ];
 
-  const chats: Record<string, ChatState> = {};
-  let pages = "ok";
   const rooms = createMockRooms(emit, (l) => claude.log.push(l));
 
   const snapshot = (): Snapshot => ({
@@ -228,7 +188,6 @@ export function createMockBackend() {
     apps: { open: [], questions: [] },
     volume: claude.volume(),
     bluetooth: bluetooth.list(),
-    timer,
     unread: messages.unread(),
     visible: true,
     version: "0.1.0-preview",
@@ -294,13 +253,12 @@ export function createMockBackend() {
     volume: (level: number) => claude.volume(level),
     bluetooth: (what: string) => bluetooth.demo(what),
     /** "ok" | "broken": how web pages inside Ash load. */
-    pages: (how: string) => void (pages = how),
+    pages: (how: string) => rooms.pages(how),
     rooms,
     ask: (what: string) => claude.askMode(what),
     log: () => claude.log,
     focus: (on: boolean) => emit("ash://focus", on),
     settings: () => settings,
-    timer: (minutes: number) => timerStart(minutes),
   };
 
   return {
@@ -394,35 +352,6 @@ export function createMockBackend() {
           settings = a.settings;
           emit("ash://settings", settings);
           return settings as T;
-        case "timer_start": {
-          timerStart(a.minutes as number, a.label as string);
-          return undefined as T;
-        }
-        case "timer_pause":
-          timer = { ...timer, paused: true, remainingMs: Math.max(0, timer.endsAt - Date.now()) };
-          armTimer();
-          pushTimer();
-          return undefined as T;
-        case "timer_resume":
-          timer = { ...timer, paused: false, endsAt: Date.now() + timer.remainingMs };
-          armTimer();
-          pushTimer();
-          return undefined as T;
-        case "timer_stop":
-          timer = { ...timer, active: false, paused: false };
-          armTimer();
-          pushTimer();
-          return undefined as T;
-        case "timer_add": {
-          const delta = (a.minutes as number) * 60_000;
-          const ref = timer.paused ? timer.endsAt - timer.remainingMs : Date.now();
-          const remaining = Math.max(60_000, timer.endsAt - ref + delta);
-          const change = remaining - (timer.endsAt - ref);
-          timer = { ...timer, endsAt: timer.endsAt + change, totalMs: timer.totalMs + change, remainingMs: timer.paused ? remaining : timer.remainingMs };
-          armTimer();
-          pushTimer();
-          return undefined as T;
-        }
         case "reminders_list":
           return [...reminders].sort((x, y) => x.dueAt - y.dueAt) as T;
         case "reminder_add": {
@@ -436,26 +365,6 @@ export function createMockBackend() {
           reminders = reminders.filter((r) => r.id !== a.id);
           emit("ash://reminders", null);
           return undefined as T;
-        case "chats":
-          return Object.values(chats) as T;
-        case "chat_show": {
-          const site = a.site as string;
-          claude.log.push(`chat:show:${site}:${JSON.stringify(a.rect)}`);
-          if (!chats[site]) {
-            chats[site] = { site, open: true, loading: true, ready: false, error: null, unread: 0 };
-            emit("ash://chat", chats[site]);
-            window.setTimeout(() => emit("ash://chat", (chats[site] = { site, open: true, loading: false, ready: pages === "ok", error: pages === "ok" ? null : "It didn't load. Are you online?", unread: site === "discord" ? 3 : 0 })), 400);
-          }
-          return undefined as T;
-        }
-        case "chat_close":
-          emit("ash://chat", { site: a.site, open: false, loading: false, ready: false, error: null, unread: 0 });
-          delete chats[a.site as string];
-          return undefined as T;
-        case "chat_hide":
-        case "chat_reload":
-        case "chat_outside":
-        case "chat_forget":
         case "set_full":
         case "set_pinned":
           claude.log.push(`${cmd}:${a.on ?? a.site ?? ""}`);

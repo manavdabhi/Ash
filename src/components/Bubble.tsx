@@ -4,16 +4,8 @@
 import { AnimatePresence, motion, type MotionValue } from "motion/react";
 import type { LiveKind } from "@/overlay/layout";
 import { onBubbleClick } from "@/overlay/controller";
-import { useData } from "@/store/data";
 import { Equalizer } from "./Equalizer";
 import { ClaudeMark } from "./ui/ClaudeMark";
-import { TimerRing, useTimerRemaining } from "./ui/timer";
-
-function Ring() {
-  const t = useData((d) => d.timer);
-  const left = useTimerRemaining(5000);
-  return <TimerRing progress={t.totalMs ? 1 - left / t.totalMs : 0} size={17} stroke={3} paused={t.paused} />;
-}
 
 export function Bubble({ kind, x, size, height, notch }: { kind: LiveKind; x: MotionValue<number>; size: number; height: number; notch: boolean }) {
   return (
@@ -31,9 +23,9 @@ export function Bubble({ kind, x, size, height, notch }: { kind: LiveKind; x: Mo
             whileHover={{ scale: 1.12 }}
             whileTap={{ scale: 0.92 }}
             onClick={onBubbleClick}
-            title={kind === "timer" ? "Focus" : kind === "media" ? "Music" : "Claude"}
+            title={kind === "media" ? "Music" : "Claude"}
           >
-            {kind === "timer" ? <Ring /> : kind === "media" ? <Equalizer inline /> : <ClaudeMark size={15} spin />}
+            {kind === "media" ? <Equalizer inline /> : <ClaudeMark size={15} spin />}
           </motion.button>
         ) : null}
       </AnimatePresence>

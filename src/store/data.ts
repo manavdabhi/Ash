@@ -8,10 +8,10 @@ import type { ResourceSample } from "@/bindings/ResourceSample";
 import type { Settings } from "@/bindings/Settings";
 import type { Snapshot } from "@/bindings/Snapshot";
 import type { SystemState } from "@/bindings/SystemState";
-import type { TimerState } from "@/bindings/TimerState";
 import type { BtDevice } from "@/bindings/BtDevice";
 import type { AppsState } from "@/bindings/AppsState";
-import type { ChatState } from "@/bindings/ChatState";
+import type { Accounts } from "@/bindings/Accounts";
+import type { PageState } from "@/bindings/PageState";
 import type { HostedApp } from "@/bindings/HostedApp";
 import type { Library } from "@/bindings/Library";
 import type { ClaudeState } from "@/bindings/ClaudeState";
@@ -34,13 +34,14 @@ export interface DataState {
   hosted: HostedApp[];
   /** Saved music and the video wall. */
   library: Library;
-  /** Pages open inside Ash (chats, music, videos), by key. */
-  chats: Record<string, ChatState>;
+  /** Pages inside Ash (websites, music, videos), by key. */
+  pages: Record<string, PageState>;
+  /** Who is signed in on them. */
+  accounts: Accounts;
   volume: VolumeState;
   bluetooth: BtDevice[];
   lyrics: Lyrics | null;
   phone: PhoneShare | null;
-  timer: TimerState;
   /** False while a fullscreen app hides Ash. */
   visible: boolean;
   /** Bumped when clipboard / shelf contents change (lists refetch). */
@@ -73,7 +74,7 @@ export const emptyMedia: MediaState = {
   canSeek: false,
 };
 
-export const emptyLibrary: Library = { music: [], videos: [], layout: "stage", main: "", heard: [], recentApps: [] };
+export const emptyLibrary: Library = { music: [], videos: [], layout: "stage", main: "", heard: [], recentApps: [], sites: [] };
 
 export const emptyActivity: ActivityNow = {
   tracking: true,
@@ -84,18 +85,6 @@ export const emptyActivity: ActivityNow = {
   continuousSecs: 0,
   todaySecs: 0,
   sampledAt: 0,
-};
-
-export const emptyTimer: TimerState = {
-  active: false,
-  paused: false,
-  label: "",
-  startedAt: 0,
-  endsAt: 0,
-  totalMs: 0,
-  remainingMs: 0,
-  focusTodaySecs: 0,
-  sessionsToday: 0,
 };
 
 export const useData = create<DataState>((set) => ({
@@ -111,12 +100,12 @@ export const useData = create<DataState>((set) => ({
   apps: { open: [], questions: [] },
   hosted: [],
   library: emptyLibrary,
-  chats: {},
+  pages: {},
+  accounts: { google: [], spotify: false, signingIn: false },
   volume: { level: 0, muted: false },
   bluetooth: [],
   lyrics: null,
   phone: null,
-  timer: emptyTimer,
   visible: true,
   clipVersion: 0,
   shelfVersion: 0,
@@ -136,7 +125,6 @@ export const useData = create<DataState>((set) => ({
       apps: s.apps,
       volume: s.volume,
       bluetooth: s.bluetooth,
-      timer: s.timer,
       unread: s.unread,
       visible: s.visible,
     }),

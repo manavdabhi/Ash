@@ -7,7 +7,7 @@ import type { NotifStatus } from "@/bindings/NotifStatus";
 import type { NotifyMode } from "@/bindings/NotifyMode";
 import { AppBadge } from "@/components/ui/AppBadge";
 import { api } from "@/lib/backend";
-import { ConfirmButton, Row, Section, Select, Toggle } from "../controls";
+import { Row, Section, Select, Toggle } from "../controls";
 import { useSettings } from "../useSettings";
 
 const MODES: { value: NotifyMode; label: string }[] = [
@@ -20,7 +20,6 @@ const MODES: { value: NotifyMode; label: string }[] = [
 export function Messages() {
   const s = useSettings((st) => st.settings)!;
   const update = useSettings((st) => st.update);
-  const toast = useSettings((st) => st.showToast);
   const n = s.notifications;
   const [apps, setApps] = useState<NotifApp[] | null>(null);
   const [status, setStatus] = useState<NotifStatus | null>(null);
@@ -57,7 +56,7 @@ export function Messages() {
             n.enabled && status && !status.available && status.message ? (
               <span className="s-warn">Can't read Windows notifications right now: {status.message}.</span>
             ) : n.enabled && status?.available ? (
-              "Working · new messages appear as Ash banners and in the Inbox card (key 6)."
+              "Working · new messages appear as Ash banners and in the Inbox card (key 5)."
             ) : undefined
           }
         >
@@ -106,23 +105,6 @@ export function Messages() {
         </Row>
         <Row label="Let Ashley read recent messages" hint="So you can ask Ashley “what did I miss?”. Only over the local hook on this PC.">
           <Toggle value={n.shareWithAshley} onChange={(v) => update((x) => void (x.notifications.shareWithAshley = v))} />
-        </Row>
-      </Section>
-
-      <Section
-        title="Chats and music inside Ash"
-        hint="Discord, YouTube, Spotify and any chat you open with Reply run inside Ash as their own web pages. You sign in there once; the sign-in stays on this PC, apart from your browser. A page that's been out of sight and silent for 15 minutes is closed to free memory."
-      >
-        <Row label="Sign out everywhere" hint="Closes the pages and deletes their sign-ins and stored files from this PC.">
-          <ConfirmButton
-            label="Sign out"
-            onConfirm={() =>
-              api
-                .chatForget()
-                .then(() => toast("Signed out everywhere"))
-                .catch((e) => toast(String(e)))
-            }
-          />
         </Row>
       </Section>
 

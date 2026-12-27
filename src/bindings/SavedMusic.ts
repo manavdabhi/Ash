@@ -2,7 +2,7 @@
 import type { Service } from "./Service";
 
 /**
- * A saved playlist, song or album.
+ * A saved playlist, song, album or any page that plays music.
  */
 export type SavedMusic = { 
 /**
@@ -10,7 +10,7 @@ export type SavedMusic = {
  */
 id: string, service: Service, 
 /**
- * "playlist", "song", "album", "artist", "podcast"…
+ * "playlist", "song", "album", "artist", "podcast"… or the site's name.
  */
 kind: string, title: string, 
 /**

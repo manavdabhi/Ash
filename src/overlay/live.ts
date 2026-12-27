@@ -1,5 +1,5 @@
-// What's going on right now, most important first: Claude at work, a focus
-// session, music. The first one lives in the island, the second in a small
+// What's going on right now, most important first: Claude at work,
+// then music. The first one lives in the island, the second in a small
 // bubble beside it.
 
 import type { ClaudeSession } from "@/bindings/ClaudeSession";
@@ -22,7 +22,6 @@ export function liveSession(s: Pick<DataState, "claude">, now = Date.now()): Cla
 export function liveKinds(s: DataState): Exclude<LiveKind, null>[] {
   const out: Exclude<LiveKind, null>[] = [];
   if (liveSession(s)) out.push("claude");
-  if (s.timer.active) out.push("timer");
   if (s.media.playing) out.push("media");
   return out;
 }

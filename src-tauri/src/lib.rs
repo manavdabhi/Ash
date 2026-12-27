@@ -8,6 +8,7 @@ mod commands;
 mod ctx;
 mod events;
 mod hotkey;
+mod net;
 mod overlay;
 mod rest;
 mod services;
@@ -26,7 +27,7 @@ use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 use crate::ctx::{AppCtx, Live, Paths};
-use crate::services::{activity, clipboard, media, mood, notifications, reminders, shelf, system, timer, volume};
+use crate::services::{activity, clipboard, media, mood, notifications, reminders, shelf, system, volume};
 
 pub fn run() {
     let paths = Paths::resolve();
@@ -118,11 +119,6 @@ pub fn run() {
             commands::app_info,
             commands::open_data_folder,
             commands::preview_chime,
-            commands::timer_start,
-            commands::timer_pause,
-            commands::timer_resume,
-            commands::timer_stop,
-            commands::timer_add,
             commands::reminders_list,
             commands::reminder_add,
             commands::reminder_delete,
@@ -141,22 +137,35 @@ pub fn run() {
             commands::set_full,
             commands::set_pinned,
             commands::save_text,
-            commands::chat_show,
-            commands::chat_hide,
-            commands::chat_reload,
-            commands::chat_close,
-            commands::chat_outside,
-            commands::chat_forget,
-            commands::chats,
+            commands::page_show,
+            commands::page_hide,
+            commands::page_back,
+            commands::page_reload,
+            commands::page_close,
+            commands::page_outside,
+            commands::page_popup_seen,
+            commands::pages_forget,
+            commands::pages,
+            commands::site_open,
+            commands::site_add,
+            commands::site_keep,
+            commands::site_remove,
+            commands::site_plain,
+            commands::accounts,
+            commands::account_open,
+            commands::shield,
+            commands::shield_update,
             commands::library,
             commands::music_add,
-            commands::music_save_open,
             commands::music_remove,
             commands::music_play,
             commands::video_add,
             commands::video_files,
             commands::video_remove,
             commands::video_focus,
+            commands::video_on_page,
+            commands::video_places,
+            commands::video_full,
             commands::video_hear,
             commands::video_layout,
             commands::apps_installed,
@@ -190,7 +199,6 @@ pub fn run() {
             let (volume_h, volume_rx) = volume::VolumeHandle::channel();
             let (bluetooth_h, bluetooth_rx) = services::bluetooth::BluetoothHandle::channel();
             let (apps_h, apps_rx) = services::apps::AppsHandle::channel();
-            let (timer_h, timer_rx) = timer::TimerHandle::channel();
             let (rem_h, rem_rx) = reminders::RemindersHandle::channel();
             let (notif_s, notif_rx) = notifications::NotifService::channel();
 
@@ -214,7 +222,6 @@ pub fn run() {
                 ask: Default::default(),
                 bluetooth: bluetooth_h,
                 apps: apps_h,
-                timer: timer_h,
                 reminders: rem_h,
                 notifications: notif_s,
             });
@@ -232,10 +239,10 @@ pub fn run() {
             services::claude::start(ctx.clone());
             services::bluetooth::start(ctx.clone(), bluetooth_rx);
             services::apps::start(ctx.clone(), apps_rx);
-            timer::start(ctx.clone(), timer_rx);
             reminders::start(ctx.clone(), rem_rx);
             notifications::start(ctx.clone(), notif_rx);
             services::ashley::start(ctx.clone());
+            services::guard::start(ctx.clone());
             win::msgloop::start();
             overlay::start_cursor_watch(ctx.clone());
 
@@ -344,6 +351,15 @@ pub(crate) fn apply_settings(ctx: &AppCtx, old: &Settings, new: &Settings) {
     }
     if old.bluetooth != new.bluetooth {
         ctx.bluetooth.send(services::bluetooth::Msg::SettingsChanged);
+    }
+    if old.web != new.web {
+        if !new.web.block_ads {
+            services::guard::rest();
+        }
+        if let Some(c) = ctx::get() {
+            let c = c.clone();
+            ctx::spawn("pages-anew", move || services::pages::restart_all(&c));
+        }
     }
     notifications::apply_settings(ctx, old, new);
     mood::update_late_night(ctx);

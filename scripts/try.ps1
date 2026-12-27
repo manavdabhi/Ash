@@ -253,7 +253,7 @@ function Keys($k) { [System.Windows.Forms.SendKeys]::SendWait($k); Start-Sleep -
 function Closed($from) { Until 8 { (LogSince $from) -match 'island \d+x(3\d|4\d|5\d)$' } }
 Stop-Process -Name Claude -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2
 Click $mid 24; Start-Sleep -Seconds 1
-Keys '9'; Keys '{RIGHT}'; Keys '{RIGHT}'; Start-Sleep -Seconds 1
+Keys '9'; Start-Sleep -Seconds 1
 Keys 'Hello from Windows,{ENTER}'
 Keys 'this is Ash, writing with its own typewriter.'
 Start-Sleep -Milliseconds 700; Shot 'typewriter'
@@ -267,24 +267,25 @@ $from = LogCount
 Keys '{ESC}'
 Check 'and closes' (Closed $from)
 
-'── Discord inside Ash'
-Start-Sleep -Seconds 1
+'── a website inside Ash'
+Check 'the ad lists are fetched' (Until 60 { (LogSince 0) -match 'ad blocker: [1-9]\d* of' })
 $from = LogCount
 Click $mid 24; Start-Sleep -Seconds 1
-# It opens where it was closed: on the typewriter. Discord is the next one in the bar.
-Click ($mid + 120) 374
-Check 'Discord opens' (Until 20 { (LogSince $from) -match 'chats: discord opened' })
-Start-Sleep -Milliseconds 900; Shot 'discord-opening'
-Check 'and is seen once it has drawn' (Until 60 { (LogSince $from) -match 'chats: discord drawn' })
-Start-Sleep -Seconds 2; Shot 'discord'
-$from = LogCount
-Click ($mid + 452) 35; Start-Sleep -Seconds 4; Shot 'discord-full'
-Click ($mid + 466) 35; Start-Sleep -Seconds 3; Shot 'discord-back'
+# It opens where it was closed: on the typewriter. Apps is the next one in the bar.
+Click ($mid + 104) 374; Start-Sleep -Seconds 2
+Set-Clipboard 'https://en.wikipedia.org/wiki/Moon'; Keys '^v'
+Check 'a website opens' (Until 20 { (LogSince $from) -match 'pages: site opened' })
+Start-Sleep -Milliseconds 900; Shot 'site-opening'
+Check 'and is seen once it has drawn' (Until 60 { (LogSince $from) -match 'pages: site drawn' })
+Start-Sleep -Seconds 3; Shot 'site'
+Click ($mid + 452) 35; Start-Sleep -Seconds 4; Shot 'site-full'
+Click ($mid + 466) 35; Start-Sleep -Seconds 3; Shot 'site-back'
 $from = LogCount
 Click 6 600
 Check 'a click elsewhere closes it' (Closed $from)
-Start-Sleep -Seconds 1; Shot 'discord-closed'
-"      $((Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum / 1MB -as [int]) MB in WebView2 processes, Discord asleep"
+Start-Sleep -Seconds 1; Shot 'site-closed'
+Check 'the website is kept' ((Get-Content (Join-Path $home2 'library.json') -Raw | ConvertFrom-Json).sites.Count -eq 1)
+"      $((Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum / 1MB -as [int]) MB in WebView2 processes, the website asleep"
 
 '── an app inside Ash'
 Add-Type -TypeDefinition @'
@@ -318,7 +319,8 @@ function Pad { [Look]::At(@(Get-Process notepad -ErrorAction SilentlyContinue | 
 Start-Sleep -Seconds 1
 $from = LogCount
 Click $mid 24; Start-Sleep -Seconds 1
-Click ($mid + 160) 610; Start-Sleep -Seconds 3; Shot 'apps'
+# The website's tab is first; close it, so Notepad's takes its place.
+Click ($mid - 288) 35; Start-Sleep -Seconds 2; Shot 'apps'
 Keys 'notepad'; Start-Sleep -Seconds 1; Shot 'apps-find'
 Keys '{ENTER}'
 Check 'Notepad comes in' (Until 25 { (LogSince $from) -match 'apps inside: Notepad is in' })
@@ -345,9 +347,11 @@ Click ($mid - 383) 35; Start-Sleep -Seconds 2; Shot 'first-tab'
 Check 'its tab shows it again' ((Pad) -match 'seen tool front')
 Click 6 600; Start-Sleep -Seconds 2
 Check 'and goes with it' ((Pad) -match 'hidden')
+$from = LogCount
 Click $mid 24; Start-Sleep -Seconds 3; Shot 'app-again'
 "      opened again: $(Pad)"
 Check 'and comes back' ((Pad) -match ' seen tool')
+if ((Pad) -notmatch ' seen tool') { LogSince $from | ForEach-Object { "      $_" } }
 Click 6 600; Start-Sleep -Seconds 1
 Stop-Process -Name ash -Force; Start-Sleep -Seconds 2
 Check 'if Ash crashes it stays hidden' ((Pad) -match 'hidden')
@@ -363,24 +367,27 @@ Click $mid 24; Start-Sleep -Seconds 1
 Keys '3'; Start-Sleep -Seconds 1
 Click ($mid - 233) 35; Start-Sleep -Seconds 2
 Set-Clipboard 'https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf'
-Keys '^v'; Keys '{ENTER}'; Start-Sleep -Seconds 5; Shot 'saved'
+Keys '^v'; Start-Sleep -Seconds 5
+# YouTube wants a sign-in from machines in data centres; SoundCloud plays anywhere.
+Set-Clipboard 'https://soundcloud.com/forss/flickermood'
+Keys '^v'; Start-Sleep -Seconds 5; Shot 'saved'
 $kept = Get-Content (Join-Path $home2 'library.json') -Raw -ErrorAction SilentlyContinue
 Check 'it saves a playlist' ($kept -match 'PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf')
-"      title: $(($kept | ConvertFrom-Json).music[0].title)"
-Click ($mid + 53) 163
-Check 'and plays it on YouTube' (Until 40 { (LogSince $from) -match 'chats: youtube drawn' })
-Start-Sleep -Seconds 8; Shot 'saved-playing'
-"      heard: $((LogSince $from) -match 'media: playing' | Select-Object -Last 2)"
+"      titles: $((($kept | ConvertFrom-Json).music | ForEach-Object title) -join ' | ')"
+Click ($mid - 267) 163
+Check 'and plays it out of sight' (Until 40 { (LogSince $from) -match 'pages: music plays' })
+Check 'and the card has it' (Until 10 { (LogSince $from) -match 'media: playing' })
+Start-Sleep -Seconds 4; Shot 'saved-playing'
 Click 6 600; Start-Sleep -Seconds 1
 
 '── several videos'
 $from = LogCount
 Click $mid 24; Start-Sleep -Seconds 1
-Click ($mid + 190) 610; Start-Sleep -Seconds 2; Shot 'video-empty'
-foreach ($u in 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'https://vimeo.com/76979871', 'https://www.twitch.tv/monstercat') {
+Click ($mid + 141) 300; Start-Sleep -Seconds 2; Shot 'video-empty'
+foreach ($u in 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'https://vimeo.com/22439234', 'https://www.twitch.tv/monstercat') {
   Set-Clipboard $u; Keys '^v'; Start-Sleep -Seconds 3
 }
-Check 'the wall is drawn' (Until 30 { (LogSince $from) -match 'chats: video drawn' })
+Check 'the wall is drawn' (Until 30 { (LogSince $from) -match 'pages: video drawn' })
 Start-Sleep -Seconds 10; Shot 'videos'
 Click ($mid + 360) 150; Start-Sleep -Seconds 3; Shot 'videos-switched'
 Check 'a click switches to another' ((Get-Content (Join-Path $home2 'library.json') -Raw | ConvertFrom-Json).main -eq 'youtube:aqz-KE-bpKQ')
@@ -410,7 +417,7 @@ if (Until 40 { (LogSince $from) -match 'notification #\d+ from WhatsApp' }) {
   "      now $(Get-Date -Format HH:mm:ss)"
 }
 Get-Content $chatLog, "$chatLog.err" -ErrorAction SilentlyContinue | ForEach-Object { "      chat: $_" }
-LogSince 0 | Where-Object { $_ -match 'notifications:|reply|chats:' } | Select-Object -Last 20
+LogSince 0 | Where-Object { $_ -match 'notifications:|reply|pages:' } | Select-Object -Last 20
 Stop-Process -Id $chat.Id -Force -ErrorAction SilentlyContinue
 
 '── log'

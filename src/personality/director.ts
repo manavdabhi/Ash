@@ -219,21 +219,6 @@ export function consumeSuppressedClick(): boolean {
   return s;
 }
 
-let wheelLookY = 0;
-let wheelReset: number | undefined;
-
-/** Scrolling on the pill sets the focus timer; the eyes glance up/down with it. */
-export function glanceWithWheel(dy: number) {
-  if (!engine || !playfulMode()) return;
-  wheelLookY = Math.max(-0.8, Math.min(0.8, wheelLookY + Math.sign(dy) * 0.25));
-  engine.setGaze(0, wheelLookY);
-  window.clearTimeout(wheelReset);
-  wheelReset = window.setTimeout(() => {
-    wheelLookY = 0;
-    engine?.setGaze(0, 0);
-  }, 900);
-}
-
 // ───────────── ambient (time of day, tiredness) ─────────────
 
 function updateAmbient() {
@@ -370,11 +355,6 @@ export function startPersonality(opts: { banner: (b: Banner) => void }) {
         if (c.permission && b?.permission?.id !== c.permission.id) react("notice");
       }
       updateAmbient();
-    }
-    // A focus session ran to the end (not stopped early): a proud little bloom.
-    if (prev.timer.active && !s.timer.active && s.timer.sessionsToday > prev.timer.sessionsToday) {
-      const ranOut = prev.timer.endsAt - Date.now() < 5000;
-      if (ranOut) react("bloom");
     }
     if (
       s.settings !== prev.settings ||

@@ -8,7 +8,7 @@ import type { NotifItem } from "@/bindings/NotifItem";
 import type { NotifStatus } from "@/bindings/NotifStatus";
 import { api } from "@/lib/backend";
 import { ago } from "@/lib/format";
-import { openChat } from "@/overlay/controller";
+import { openSite } from "@/overlay/controller";
 import { PAD } from "@/overlay/layout";
 import { useData } from "@/store/data";
 import { useUi } from "@/store/ui";
@@ -111,7 +111,7 @@ function Row({ item, now, answering, onAnswer }: RowProps) {
             <Phone size={11} /> Call back
           </button>
         ) : item.reply || item.chat ? (
-          <button className={`chip${answering ? " is-on" : ""}`} onClick={() => (item.reply ? onAnswer(answering ? null : item.id) : openChat(item.app))}>
+          <button className={`chip${answering ? " is-on" : ""}`} onClick={() => (item.reply ? onAnswer(answering ? null : item.id) : openSite(item.app))}>
             <CornerUpLeft size={11} /> Reply
           </button>
         ) : (

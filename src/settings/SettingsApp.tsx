@@ -1,17 +1,18 @@
 // The settings window: custom title bar, sidebar, and auto-saving sections.
 
-import { Activity as ActivityIcon, Bell, Clipboard as ClipIcon, Database, Info, MessageCircle, MessageCircleQuestion, Minus, Palette, Settings2, Smile, Sparkles, Target, X } from "lucide-react";
+import { Activity as ActivityIcon, AlarmClock, Bell, Clipboard as ClipIcon, Database, Globe, Info, MessageCircle, MessageCircleQuestion, Minus, Palette, Settings2, Smile, Sparkles, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState, type ReactElement } from "react";
 import { isTauri } from "@/lib/backend";
 import { Ask } from "./sections/Ask";
 import { Claude } from "./sections/Claude";
 import { About, Data } from "./sections/Data";
-import { FocusReminders } from "./sections/Focus";
 import { Messages } from "./sections/Messages";
 import { Appearance, General } from "./sections/General";
 import { Personality } from "./sections/Personality";
+import { Reminders } from "./sections/Reminders";
 import { Activity, Clipboard, System } from "./sections/Tracking";
+import { Web } from "./sections/Web";
 import { useSettings } from "./useSettings";
 import { Welcome } from "./Welcome";
 
@@ -19,7 +20,8 @@ const PAGES: { id: string; label: string; icon: typeof Info; view: () => ReactEl
   { id: "general", label: "General", icon: Settings2, view: General },
   { id: "appearance", label: "Appearance", icon: Palette, view: Appearance },
   { id: "personality", label: "Personality", icon: Smile, view: Personality },
-  { id: "focus", label: "Focus & reminders", icon: Target, view: FocusReminders },
+  { id: "web", label: "Web & accounts", icon: Globe, view: Web },
+  { id: "reminders", label: "Reminders", icon: AlarmClock, view: Reminders },
   { id: "ask", label: "Ask", icon: MessageCircleQuestion, view: Ask },
   { id: "claude", label: "AI apps", icon: Sparkles, view: Claude },
   { id: "messages", label: "Messages", icon: MessageCircle, view: Messages },

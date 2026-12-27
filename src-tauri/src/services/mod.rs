@@ -4,14 +4,15 @@
 //! The functions in this file are entry points called from the Win32 event
 //! thread (`win::msgloop`).
 
+pub mod accounts;
 pub mod activity;
 pub mod apps;
 pub mod ashley;
 pub mod ask;
 pub mod bluetooth;
-pub mod chats;
 pub mod claude;
 pub mod clipboard;
+pub mod guard;
 pub mod hosted;
 pub mod library;
 pub mod lyrics;
@@ -19,11 +20,11 @@ pub mod media;
 pub mod mood;
 pub mod notifications;
 pub mod reminders;
+pub mod pages;
 pub mod phone;
 pub mod shelf;
 pub mod sound;
 pub mod system;
-pub mod timer;
 pub mod volume;
 
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -67,17 +68,17 @@ pub fn on_foreground_changed(hwnd: isize) {
 
 /// Is this window a page or an app inside Ash, or something one of them opened?
 pub fn inside(ctx: &AppCtx, hwnd: isize) -> bool {
-    chats::owns(&ctx.app, hwnd) || hosted::owns(hwnd)
+    pages::owns(&ctx.app, hwnd) || hosted::owns(hwnd)
 }
 
 /// Is any page or app inside Ash, on the card or not?
 pub fn any_inside() -> bool {
-    chats::any_open() || hosted::any()
+    pages::any_open() || hosted::any()
 }
 
 /// The card closed, or Ash hides.
 pub fn hide_inside(ctx: &AppCtx) {
-    chats::hide_all(&ctx.app);
+    pages::hide_all(&ctx.app);
     hosted::hide_all(ctx);
 }
 

@@ -22,13 +22,13 @@ pub struct Settings {
     pub clipboard: ClipboardSettings,
     pub claude: ClaudeSettings,
     pub apps: AppsSettings,
+    pub web: WebSettings,
     pub ask: AskSettings,
     pub media: MediaSettings,
     pub bluetooth: BluetoothSettings,
     pub system: SystemSettings,
     pub ashley: AshleySettings,
     pub personality: PersonalitySettings,
-    pub focus: FocusSettings,
     pub reminders: ReminderSettings,
     pub notifications: NotificationSettings,
 }
@@ -270,6 +270,22 @@ pub struct AppsSettings {
     pub antigravity: bool,
 }
 
+/// Web pages inside Ash.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct WebSettings {
+    pub block_ads: bool,
+    /// Dark mode and Ash's looks for websites.
+    pub dark: bool,
+}
+
+impl Default for WebSettings {
+    fn default() -> Self {
+        WebSettings { block_ads: true, dark: true }
+    }
+}
+
 /// How the island sits on the screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
@@ -380,24 +396,6 @@ impl Default for PersonalitySettings {
             vibe_to_music: true,
             liveliness: 1.0,
         }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", default)]
-#[ts(export)]
-pub struct FocusSettings {
-    /// Minutes offered first when you scroll on the pill.
-    pub default_minutes: u32,
-    /// Hold quiet banners (songs, downloads…) until the session ends.
-    pub hold_banners: bool,
-    /// Soft chime when a session finishes.
-    pub chime: bool,
-}
-
-impl Default for FocusSettings {
-    fn default() -> Self {
-        Self { default_minutes: 25, hold_banners: true, chime: true }
     }
 }
 
@@ -526,7 +524,6 @@ impl Settings {
             a.port = AskSettings::default().port;
         }
         self.media.wireless_delay = self.media.wireless_delay.min(600);
-        self.focus.default_minutes = self.focus.default_minutes.clamp(5, 180);
         self.reminders.countdown_hour = self.reminders.countdown_hour.min(23);
         let p = &mut self.personality;
         p.liveliness = clamp_f32(p.liveliness, 0.5, 1.5, 1.0);

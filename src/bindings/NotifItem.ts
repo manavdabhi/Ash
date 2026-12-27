@@ -30,6 +30,6 @@ avatar: string | null, at: number, unread: boolean,
  */
 reply: boolean, 
 /**
- * The chat can open inside Ash (see `chats.rs`).
+ * The chat can open inside Ash (see `sites.rs`).
  */
 chat: boolean, };

@@ -12,4 +12,8 @@ src: string, title: string,
 /**
  * The address to open it in a browser (empty for files).
  */
-url: string, };
+url: string, 
+/**
+ * The colour of the place it comes from.
+ */
+color: string, };

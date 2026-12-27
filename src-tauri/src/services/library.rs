@@ -1,56 +1,23 @@
-//! Saved music and the video wall: what you keep, where its title and picture
-//! come from, and starting it. Ash asks YouTube, Spotify or Vimeo for the
-//! title and picture of a link you add, once, without signing in anywhere.
+//! What you keep: saved music, the video wall and websites; where their titles
+//! and pictures come from, and starting them. Ash asks the site of a link you
+//! add for its title and picture, once, without signing in anywhere.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use ash_core::imaging;
 use ash_core::library::{self, Library, MusicLink, SavedMusic, Service, Video, VideoKind, WallLayout};
+use ash_core::sites::{self, PageFacts, SavedSite};
+use ash_core::types::MediaState;
 use parking_lot::Mutex;
 use serde_json::Value;
 use tauri::{Emitter, Manager};
 
-use super::chats;
-use crate::ctx::AppCtx;
-use crate::events;
+use super::pages;
+use crate::ctx::{self, AppCtx};
+use crate::{events, net};
 
 static LIBRARY: Mutex<Option<Library>> = Mutex::new(None);
-
-/// Presses the big Play button on a Spotify page, once it's there. The first
-/// press can come before the player is ready, so it looks whether it took.
-const SPOTIFY_PLAY: &str = r#"(() => {
-  let said = null, presses = 0, looks = 0;
-  const t = setInterval(() => {
-    const b = document.querySelector('[data-testid="action-bar-row"] [data-testid="play-button"]') || document.querySelector('main [data-testid="play-button"]');
-    if (b) {
-      const says = b.getAttribute('aria-label');
-      if (said === null) said = says;
-      if (says !== said || presses >= 4) return clearInterval(t);
-      b.click();
-      presses++;
-    } else if (++looks > 20) clearInterval(t);
-  }, 1500);
-})()"#;
-
-/// Opens the first video of a YouTube playlist page.
-const YOUTUBE_PLAY: &str = r#"(() => {
-  let looks = 0;
-  const t = setInterval(() => {
-    const a = document.querySelector('ytd-browse a[href*="/watch"][href*="list="], ytmusic-responsive-header-renderer ytmusic-play-button-renderer');
-    if (a) { clearInterval(t); a.click(); } else if (++looks > 50) clearInterval(t);
-  }, 400);
-})()"#;
-
-/// One song at a time: what plays elsewhere stops.
-const PAUSE: &str = r#"(() => {
-  document.querySelectorAll('video, audio').forEach((m) => m.pause());
-  if (location.host === 'open.spotify.com' && navigator.mediaSession.playbackState === 'playing') document.querySelector('[data-testid="control-button-playpause"]')?.click();
-})()"#;
-
-/// Is this one of the pages that play music?
-pub fn plays(site: &str) -> bool {
-    matches!(site, "youtube" | "ytmusic" | "spotify")
-}
 
 fn with<R>(ctx: &AppCtx, f: impl FnOnce(&mut Library) -> R) -> R {
     let mut l = LIBRARY.lock();
@@ -83,27 +50,25 @@ fn change<R>(ctx: &AppCtx, f: impl FnOnce(&mut Library) -> R) -> (Library, R) {
         (l.clone(), r)
     });
     events::emit_overlay(&ctx.app, events::LIBRARY, now.clone());
-    let _ = ctx.app.emit_to("chat-video", events::LIBRARY, now.clone());
+    let _ = ctx.app.emit_to("page-video", events::LIBRARY, now.clone());
+    pages::videos_changed(ctx, &now);
     (now, r)
 }
 
 // ───────────── titles and pictures ─────────────
 
 fn fetch(url: &str, most: u64) -> Option<Vec<u8>> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(10)))
-        .https_only(true)
-        .user_agent(concat!("Ash/", env!("CARGO_PKG_VERSION")))
-        .tls_config(ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).root_certs(ureq::tls::RootCerts::PlatformVerifier).build())
-        .build()
-        .into();
-    match agent.get(url).call().and_then(|mut r| r.body_mut().with_config().limit(most).read_to_vec()) {
-        Ok(b) => Some(b),
-        Err(e) => {
-            log::info!("library: no details: {e}");
-            None
-        }
-    }
+    net::fetch(url, most, Duration::from_secs(10))
+}
+
+/// What a page says about itself.
+fn facts(url: &str) -> Option<PageFacts> {
+    let at = url.parse().ok()?;
+    Some(sites::page_facts(&String::from_utf8_lossy(&fetch(url, 3 << 20)?), &at))
+}
+
+fn picture(url: &str, size: u32) -> Option<String> {
+    imaging::thumbnail_data_url(&imaging::decode(&fetch(url, 6 << 20)?)?, size)
 }
 
 fn text(v: &Value, key: &str) -> String {
@@ -119,24 +84,36 @@ fn favourites(s: Service) -> &'static str {
         Service::Youtube => "Liked videos",
         Service::Ytmusic => "Liked music",
         Service::Spotify => "Liked songs",
+        Service::Web => "Music",
     }
 }
 
 fn look_up(m: MusicLink) -> SavedMusic {
     let d = details(library::details_url(&m)).unwrap_or_default();
-    let picture = d["thumbnail_url"].as_str().unwrap_or_default();
-    let title = match text(&d, "title") {
-        t if !t.is_empty() => t,
-        _ if m.kind == "favourites" => favourites(m.service).to_string(),
-        // Private playlists have no public title.
-        _ => format!("{} {}", if m.service == Service::Spotify { "Spotify" } else { "YouTube" }, m.kind),
-    };
+    let mut title = text(&d, "title");
+    let mut by = text(&d, "author_name");
+    let mut cover = d["thumbnail_url"].as_str().unwrap_or_default().to_string();
+    if m.service == Service::Web && title.is_empty() {
+        let f = facts(&m.url).unwrap_or_default();
+        title = f.title;
+        by = f.site_name;
+        cover = f.image.or_else(|| f.icons.first().cloned()).unwrap_or_default();
+    }
+    if title.is_empty() {
+        title = match m.service {
+            _ if m.kind == "favourites" => favourites(m.service).to_string(),
+            // Private playlists have no public title.
+            Service::Spotify => format!("Spotify {}", m.kind),
+            Service::Web => m.kind.clone(),
+            _ => format!("YouTube {}", m.kind),
+        };
+    }
     SavedMusic {
         title,
-        by: text(&d, "author_name"),
-        cover: Some(picture).filter(|p| !p.is_empty()).and_then(|p| fetch(p, 4 << 20)).and_then(|b| imaging::thumbnail_data_url(&imaging::decode(&b)?, 160)),
-        first: library::video_in_picture(picture).map(String::from),
-        kind: m.kind.to_string(),
+        by,
+        first: library::video_in_picture(&cover).map(String::from),
+        cover: Some(cover).filter(|c| !c.is_empty()).and_then(|c| picture(&c, 160)),
+        kind: m.kind,
         id: m.id,
         service: m.service,
         url: m.url,
@@ -146,59 +123,149 @@ fn look_up(m: MusicLink) -> SavedMusic {
 // ───────────── music ─────────────
 
 pub fn music_add(ctx: &AppCtx, link: &str) -> Result<Library, String> {
-    let m = library::music_link(link).ok_or("That's not a YouTube or Spotify link to something that plays.")?;
+    let m = library::music_link(link).ok_or("That doesn't look like a link.")?;
     let saved = look_up(m);
     Ok(change(ctx, |l| l.add_music(saved)).0)
-}
-
-/// Save what's open on a page. Its title is in the page's own, too.
-pub fn music_save_open(ctx: &AppCtx, site: &str) -> Result<Library, String> {
-    let url = chats::address(ctx, site).ok_or("The page isn't open")?;
-    if library::music_link(&url).is_none() {
-        return Err("Open a playlist, album or song first, then save it.".into());
-    }
-    music_add(ctx, &url)
 }
 
 pub fn music_remove(ctx: &AppCtx, id: &str) -> Library {
     change(ctx, |l| l.music.retain(|m| m.id != id)).0
 }
 
-/// Start something saved, or a link. Returns the page it plays on.
-pub fn music_play(ctx: &AppCtx, what: &str) -> Result<String, String> {
+/// What was started from Saved last, and its cover's colour.
+static STARTED: Mutex<Option<(SavedMusic, Option<String>)>> = Mutex::new(None);
+
+/// Small sites tell Windows little about a song. If it's the saved one, Ash
+/// knows its name, its artist and its cover.
+pub fn dress_media(s: &mut MediaState) {
+    if !s.active || !(s.artist.is_empty() || s.art.is_none()) || !pages::music_open() {
+        return;
+    }
+    let started = STARTED.lock();
+    let Some((m, accent)) = started.as_ref().filter(|(m, _)| library::same_song(&s.title, m)) else { return };
+    if s.artist.is_empty() {
+        s.title = m.title.clone();
+        s.artist = m.by.clone();
+        if m.service == Service::Web {
+            s.source = m.kind.clone();
+        }
+    }
+    if s.art.is_none() {
+        s.art = m.cover.clone();
+        s.accent = accent.clone();
+    }
+}
+
+/// Start something saved, or a link, out of sight.
+pub fn music_play(ctx: &Arc<AppCtx>, what: &str) -> Result<(), String> {
     let saved = with(ctx, |l| l.music.iter().find(|m| m.id == what).cloned());
     let m = match saved {
         Some(m) => m,
         None => {
-            let m = library::music_link(what).ok_or("That's not a YouTube or Spotify link to something that plays.")?;
-            SavedMusic { id: m.id, service: m.service, kind: m.kind.into(), title: String::new(), by: String::new(), cover: None, url: m.url, first: None }
+            let m = library::music_link(what).ok_or("That doesn't look like a link.")?;
+            SavedMusic { id: m.id, service: m.service, kind: m.kind, title: String::new(), by: String::new(), cover: None, url: m.url, first: None }
         }
     };
-    let url = library::play_url(&m);
-    let press = match m.service {
-        Service::Spotify => Some(SPOTIFY_PLAY),
-        // A watch page plays by itself, a playlist's own page doesn't.
-        _ if url.contains("/playlist?") => Some(YOUTUBE_PLAY),
-        _ => None,
-    };
-    let site = m.service.site();
-    for other in chats::list().iter().map(|c| c.site.as_str()).filter(|s| *s != site && plays(s)) {
-        chats::tell(ctx, other, PAUSE);
+    pages::play(ctx, &library::play_url(&m))?;
+    let accent = m.cover.as_deref().and_then(imaging::from_data_url).as_ref().and_then(imaging::dominant_color);
+    *STARTED.lock() = Some((m.clone(), accent));
+    log::info!("library: playing something from {:?}", m.service);
+    Ok(())
+}
+
+// ───────────── websites ─────────────
+
+/// Keep a website. Its name and icon follow.
+pub fn site_add(ctx: &Arc<AppCtx>, link: &str) -> Result<Library, String> {
+    let s = sites::site_link(link).ok_or("That doesn't look like a link.")?;
+    Ok(keep_site(ctx, s))
+}
+
+/// Keep the website of an open tab.
+pub fn site_keep(ctx: &Arc<AppCtx>, key: &str) -> Result<Library, String> {
+    let s = pages::site_of(key).ok_or("This page isn't open any more")?;
+    Ok(keep_site(ctx, s))
+}
+
+fn keep_site(ctx: &Arc<AppCtx>, s: SavedSite) -> Library {
+    let (now, _) = change(ctx, |l| l.add_site(s.clone()));
+    if now.sites.iter().any(|x| x.id == s.id && x.icon.is_none()) {
+        let c = ctx.clone();
+        ctx::spawn("site-looks", move || dress(&c, &s, &facts(&s.url).unwrap_or_default()));
     }
-    chats::play(ctx, site, &url, press)?;
-    log::info!("library: playing a {} on {site}", m.kind);
-    Ok(site.to_string())
+    now
+}
+
+/// Some sites only talk to browsers: then the open page tells what `head` has.
+pub fn site_head(ctx: &Arc<AppCtx>, key: &str, head: &str) {
+    let Some(s) = pages::site_of(key) else { return };
+    let Ok(at) = s.url.parse() else { return };
+    if with(ctx, |l| l.sites.iter().any(|x| x.id == s.id && x.icon.is_none())) {
+        let (c, f) = (ctx.clone(), sites::page_facts(head, &at));
+        ctx::spawn("site-looks", move || dress(&c, &s, &f));
+    }
+}
+
+/// Give a kept website its name, icon and colour.
+fn dress(ctx: &Arc<AppCtx>, s: &SavedSite, f: &PageFacts) {
+    let Ok(u) = s.url.parse::<tauri::Url>() else { return };
+    let host = u.host_str().unwrap_or_default().to_string();
+    let last = u.join("/favicon.ico").map(String::from).ok();
+    let icon = f.icons.iter().take(3).chain(last.iter()).find_map(|i| imaging::decode(&fetch(i, 6 << 20)?));
+    // A site Ash doesn't know glows in its icon's colour.
+    let color = sites::color_of(&host).map(String::from).or_else(|| sites::glow(&imaging::dominant_color(icon.as_ref()?)?));
+    let icon = icon.and_then(|i| imaging::thumbnail_data_url(&i, 64));
+    let name = sites::site_name(f, &host);
+    if icon.is_none() && name == s.name {
+        return;
+    }
+    site_edit(ctx, &s.id, |x| {
+        x.icon = icon.or(x.icon.take());
+        x.name = name;
+        if let Some(c) = color {
+            x.color = c;
+        }
+    });
+}
+
+fn site_edit(ctx: &Arc<AppCtx>, id: &str, f: impl FnOnce(&mut SavedSite)) -> Library {
+    let (now, _) = change(ctx, |l| {
+        if let Some(s) = l.sites.iter_mut().find(|s| s.id == id) {
+            f(s);
+        }
+    });
+    if let Some(s) = now.sites.iter().find(|s| s.id == id) {
+        pages::site_changed(ctx, s);
+    }
+    now
+}
+
+pub fn site_remove(ctx: &AppCtx, id: &str) -> Library {
+    change(ctx, |l| l.sites.retain(|s| s.id != id)).0
+}
+
+/// Ash's looks for the website of a tab, or its own.
+pub fn site_plain(ctx: &Arc<AppCtx>, key: &str, plain: bool) -> Result<Library, String> {
+    let s = pages::site_of(key).ok_or("This page isn't open any more")?;
+    if get(ctx).sites.iter().any(|x| x.id == s.id) {
+        return Ok(site_edit(ctx, &s.id, |x| x.plain = plain));
+    }
+    pages::site_changed(ctx, &SavedSite { plain, ..s });
+    Ok(get(ctx))
 }
 
 // ───────────── videos ─────────────
 
 pub fn video_add(ctx: &AppCtx, link: &str) -> Result<Library, String> {
-    let mut v = library::video_link(link).ok_or("Ash can play YouTube, Twitch and Vimeo links, and links to video files.")?;
+    let mut v = library::video_link(link).ok_or("That doesn't look like a link.")?;
     v.title = library::plain_title(&v);
     // On the wall right away; the title follows.
     let (now, r) = change(ctx, |l| l.add_video(v.clone()));
     r?;
-    let title = details(library::video_details_url(&v)).map(|d| text(&d, "title")).unwrap_or_default();
+    let mut title = details(library::video_details_url(&v)).map(|d| text(&d, "title")).unwrap_or_default();
+    if title.is_empty() && v.kind == VideoKind::Page {
+        title = facts(&v.url).unwrap_or_default().title;
+    }
     if title.is_empty() {
         return Ok(now);
     }
@@ -233,6 +300,11 @@ pub fn video_remove(ctx: &AppCtx, id: &str) -> Library {
 
 pub fn video_focus(ctx: &AppCtx, id: &str) -> Library {
     change(ctx, |l| l.focus_video(id)).0
+}
+
+/// Its small player refuses (many music videos do): play it on its own page.
+pub fn video_on_page(ctx: &AppCtx, id: &str) -> Library {
+    change(ctx, |l| l.play_on_page(id)).0
 }
 
 pub fn video_hear(ctx: &AppCtx, id: &str, on: bool) -> Library {
