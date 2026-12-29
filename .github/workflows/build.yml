@@ -56,15 +56,11 @@ jobs:
       - run: npm ci
       - name: Build Ash (release) and installers (.exe + .msi)
         run: npx tauri build
-      # One file, one double-click: installs over whatever is there and starts Ash.
-      - name: Make "Ash Setup.exe"
+      - name: Stage interactive Windows setup
         shell: pwsh
         run: |
-          $env:ASH_INSTALLER = (Get-Item target/release/bundle/nsis/*.exe | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
-          cargo build --release -p ash-setup
           New-Item -ItemType Directory -Force out | Out-Null
-          Copy-Item target/release/ash-setup.exe 'out/Ash Setup.exe'
-          Get-Item 'out/Ash Setup.exe' | Format-List Name, Length
+          Copy-Item target/release/bundle/nsis/*.exe 'out/Ash Setup.exe'
       - uses: actions/upload-artifact@v4
         with:
           name: ash-setup
