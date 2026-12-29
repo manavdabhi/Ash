@@ -54,3 +54,12 @@ button {
   line-height: 1;
   letter-spacing: -0.02em;
 }
+
+[data-accent] {
+  --ash-purple: var(--chosen-accent);
+  --ash-glow: color-mix(in srgb, var(--chosen-accent), white 30%);
+  --ash-deep: color-mix(in srgb, var(--chosen-accent), black 30%);
+  --ash-lilac: color-mix(in srgb, var(--chosen-accent), white 70%);
+  --ash-line: color-mix(in srgb, var(--chosen-accent) 16%, transparent);
+  --ash-line-strong: color-mix(in srgb, var(--chosen-accent) 32%, transparent);
+}

@@ -3,4 +3,4 @@
 /**
  * CPU/RAM sample, only streamed while the System card is open.
  */
-export type ResourceSample = { cpu: number, ramUsed: number, ramTotal: number, };
+export type ResourceSample = { cpu: number, gpu: number | null, ramUsed: number, ramTotal: number, };

@@ -56,6 +56,8 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<SysMsg>) {
 
         let mut battery = BatteryWatch::default();
         let mut network = win::network::status();
+        let mut gpu = None;
+        let mut was_live = false;
         let mut cpu = win::resources::CpuSampler::default();
         {
             let mut live = ctx.live.lock();
@@ -69,6 +71,10 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<SysMsg>) {
 
         loop {
             let live = ctx.system.live.load(Ordering::Relaxed);
+            if live != was_live {
+                gpu = if live { win::resources::GpuSampler::open() } else { None };
+                was_live = live;
+            }
             let wait = if live { Duration::from_secs(1) } else { Duration::from_secs(3600) };
             match rx.recv_timeout(wait) {
                 Ok(SysMsg::Power) => {
@@ -102,7 +108,7 @@ pub fn start(ctx: Arc<AppCtx>, rx: Receiver<SysMsg>) {
                 Err(mpsc::RecvTimeoutError::Timeout) => {
                     if live {
                         let (used, total) = win::resources::memory();
-                        let sample = ResourceSample { cpu: cpu.sample(), ram_used: used, ram_total: total };
+                        let sample = ResourceSample { cpu: cpu.sample(), gpu: gpu.as_ref().and_then(|g| g.sample()), ram_used: used, ram_total: total };
                         events::emit_overlay(&ctx.app, events::RESOURCES, sample);
                     }
                 }

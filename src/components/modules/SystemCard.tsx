@@ -1,7 +1,7 @@
 // System pulse: battery (with a charge ring), network, CPU, RAM and disk.
 // CPU/RAM stream from Rust only while this card is on screen.
 
-import { Cpu, HardDrive, MemoryStick, Plug, Wifi, WifiOff, Globe } from "lucide-react";
+import { Cpu, CircuitBoard, HardDrive, MemoryStick, Plug, Wifi, WifiOff, Globe } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect } from "react";
 import { api } from "@/lib/backend";
@@ -99,6 +99,12 @@ export function SystemCard() {
           <span className="row__label">CPU</span>
           <Meter value={(res?.cpu ?? 0) / 100} />
           <span className="row__value">{res ? `${Math.round(res.cpu)}%` : "…"}</span>
+        </div>
+        <div className="row" title="Busiest GPU engine across all adapters">
+          <CircuitBoard size={14} />
+          <span className="row__label">GPU</span>
+          {res?.gpu != null ? <Meter value={res.gpu / 100} /> : <span />}
+          <span className="row__value">{!res ? "…" : res.gpu == null ? "Unavailable" : `${Math.round(res.gpu)}%`}</span>
         </div>
         <div className="row">
           <MemoryStick size={14} />

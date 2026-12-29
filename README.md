@@ -2,7 +2,7 @@
 
 A quiet, alive island at the top of your Windows screen. Two glowing eyes that blink, follow your cursor, move with your music and keep you posted: songs, messages, reminders, your earbuds, and the questions your AI apps ask. Apps, websites, videos, saved music and every kind of file open right inside it, and there is a board to draw on.
 
-**[Download Ash Setup.exe](https://github.com/zainshaikh4105-sketch/ash/releases/latest)** · Windows 11, 64-bit · about 9 MB · version 1.4.0
+**[Download Ash Setup.exe](https://github.com/manavdabhi/Ash/releases/latest)** · Windows 11, 64-bit · about 9 MB · version 1.4.1
 
 ![Ash: the island and its cards (demo data)](design/preview.png)
 
@@ -12,8 +12,8 @@ A quiet, alive island at the top of your Windows screen. Two glowing eyes that b
 
 ## Install
 
-1. Open the [latest release](https://github.com/zainshaikh4105-sketch/ash/releases/latest) and, under **Assets**, download **Ash.Setup.exe**.
-2. Double-click it. It needs no administrator rights and asks no questions.
+1. Open the [latest release](https://github.com/manavdabhi/Ash/releases/latest) and, under **Assets**, download **Ash.Setup.exe**.
+2. Open the setup wizard, review the Apache 2.0 agreement, and choose your installation folder. The installer runs under your Windows account.
 3. Windows may say **"Windows protected your PC"**, because Ash isn't code-signed. Click **More info**, then **Run anyway**. Only do this with the file from this page.
 4. A few seconds later Ash says hello and asks what to call you. That's it.
 
@@ -420,6 +420,12 @@ Everything lives in `%APPDATA%\Ash` (`ash.db`, `settings.json`, `clips\`, `shelf
 ## For developers
 
 How to build it, how it works inside, and the hook for the Ashley voice agent: [DEVELOPING.md](DEVELOPING.md).
+
+Choose an accent under **Settings → Appearance**. The System card shows GPU utilization for the busiest engine. Windows graphics drivers that do not expose these counters show **Unavailable**.
+
+## License
+
+[Apache License, Version 2.0](LICENSE).
 
 ## Credits
 

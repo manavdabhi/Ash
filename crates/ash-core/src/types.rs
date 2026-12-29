@@ -401,6 +401,7 @@ pub struct SystemState {
 #[ts(export)]
 pub struct ResourceSample {
     pub cpu: f32,
+    pub gpu: Option<f32>,
     #[ts(type = "number")]
     pub ram_used: u64,
     #[ts(type = "number")]

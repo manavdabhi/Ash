@@ -19,7 +19,7 @@ winget install OpenJS.NodeJS.LTS
 Open a **new** PowerShell window (so the PATH updates), then:
 
 ```powershell
-git clone -b ash-v1 https://github.com/zainshaikh4105-sketch/ash C:\Ash
+git clone https://github.com/manavdabhi/Ash C:\Ash
 cd C:\Ash
 npm ci
 npm run tauri dev
@@ -32,14 +32,14 @@ The first build compiles the Rust side and takes a few minutes; after that it's 
 ```powershell
 cd C:\Ash
 npm run tauri build
-# → target\release\bundle\nsis\Ash_1.4.0_x64-setup.exe   (per-user install, no admin)
-# → target\release\bundle\msi\Ash_1.4.0_x64_en-US.msi
-$env:ASH_INSTALLER = (Resolve-Path target\release\bundle\nsis\Ash_1.4.0_x64-setup.exe)
+# → target\release\bundle\nsis\Ash_1.4.1_x64-setup.exe   (per-user install, no admin)
+# → target\release\bundle\msi\Ash_1.4.1_x64_en-US.msi
+$env:ASH_INSTALLER = (Resolve-Path target\release\bundle\nsis\Ash_1.4.1_x64-setup.exe)
 cargo build --release -p ash-setup
 # → target\release\ash-setup.exe   (one double-click: installs the one above and starts Ash)
 ```
 
-Every push also builds it on GitHub Actions: open the repo's **Actions** tab, pick the latest **build** run, download **ash-setup**, unzip it and double-click **Ash Setup**. It closes a running Ash, installs without questions, keeps your settings and starts the new one. Pushing a tag like `v1.0.0` creates a draft release.
+Every push also builds it on GitHub Actions: open the repo's **Actions** tab, pick the latest **build** run, download **ash-setup**, unzip it and double-click **Ash Setup**. It closes a running Ash, shows the license and destination pages, keeps your settings and starts the new one. Pushing a tag like `v1.0.0` creates a draft release.
 
 It isn't code-signed, so Windows SmartScreen will say "Windows protected your PC". Click **More info → Run anyway**.
 

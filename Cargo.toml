@@ -4,7 +4,7 @@ members = ["crates/ash-core", "src-tauri", "setup"]
 default-members = ["crates/ash-core", "src-tauri"]
 
 [workspace.package]
-version = "1.4.0"
+version = "1.4.1"
 edition = "2021"
 authors = ["Zain Shaikh"]
 

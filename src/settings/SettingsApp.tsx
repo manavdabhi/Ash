@@ -61,7 +61,8 @@ export function SettingsApp() {
   const View = current.view;
 
   return (
-    <div className="s-app">
+    <div className="s-app" data-accent={settings && settings.appearance.accent !== "#8b5cf6" || undefined}
+      style={{ ...{ "--chosen-accent": settings?.appearance.accent }, color: "var(--ash-text)" }}>
       <header className="s-titlebar" data-tauri-drag-region>
         <div className="s-titlebar__brand" data-tauri-drag-region>
           <span className="s-logo">

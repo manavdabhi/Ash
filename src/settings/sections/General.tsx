@@ -67,6 +67,13 @@ export function Appearance() {
   const a = s.appearance;
   return (
     <Section title="Look & feel" hint="Changes apply instantly to the pill.">
+      <Row label="Accent color" hint="Pick a preset or choose a custom color for the pill and its glow.">
+        <input type="color" aria-label="Accent color" list="ash-colors" value={a.accent}
+          onChange={(event) => { const color = event.target.value; update((x) => void (x.appearance.accent = color)); }} />
+        <datalist id="ash-colors">
+          {["#8b5cf6", "#38bdf8", "#14b8a6", "#84cc16", "#f59e0b", "#f472b6"].map((color) => <option key={color} value={color} />)}
+        </datalist>
+      </Row>
       <Row label="Glass opacity" hint="How solid the black glass looks.">
         <Slider value={a.glassOpacity} min={0.6} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => update((x) => void (x.appearance.glassOpacity = v))} />
       </Row>

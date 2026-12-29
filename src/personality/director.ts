@@ -230,7 +230,8 @@ function updateAmbient() {
   if (!engine) return;
   const look = PHASES[phase];
   // Eyes glow: purple, nudged towards the time of day, then the album art.
-  let hex = mixHex("#a78bfa", look.tint, 0.4);
+  const accent = s?.appearance.accent ?? "#8b5cf6";
+  let hex = accent === "#8b5cf6" ? mixHex("#a78bfa", look.tint, 0.4) : accent;
   if (media.playing && media.accent) hex = mixHex(hex, media.accent, 0.3);
   if (useData.getState().claude.sessions.some((c) => c.phase === "working" || c.phase === "waiting")) hex = "#f0a070";
   engine.glowColor = parseHex(hex) ?? [167, 139, 250];

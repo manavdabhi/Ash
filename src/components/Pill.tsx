@@ -173,7 +173,8 @@ export function Pill() {
   const faceOpacity = useTransform(face, [0, 26], [0, 1]);
 
   // ── light: time of day, album art, Claude
-  const base = mixHex("#8b5cf6", PHASES[phase].tint, 0.5);
+  const chosen = settings?.appearance.accent ?? "#8b5cf6";
+  const base = chosen === "#8b5cf6" ? mixHex(chosen, PHASES[phase].tint, 0.5) : chosen;
   const claude = session && (mode !== "banner" || session.phase === "waiting") ? session.phase : null;
   const claudeOn = !!claude && (mode === "permit" || (mode === "expanded" ? module === "claude" : (mode === "collapsed" || mode === "hover") && live === "claude"));
   const ring = !claudeOn ? null : claude === "done" ? "#6ee7b7" : claude === "waiting" ? "#fbbf24" : claude === "failed" ? "#ef4444" : "#e08a5f";
@@ -255,7 +256,7 @@ export function Pill() {
 
   const box: Box = { width: size.w / k, height: size.h / k, marginLeft: -size.w / k / 2, zoom: k };
   return (
-    <div className="stage" style={{ opacity: visible && !dim ? 1 : 0, transitionDuration: dim ? "0.06s" : undefined }}>
+    <div className="stage" data-accent={chosen !== "#8b5cf6" || undefined} style={{ ...{ "--chosen-accent": chosen }, opacity: visible && !dim ? 1 : 0, transitionDuration: dim ? "0.06s" : undefined }}>
       <motion.div className="edge-glint" initial={false} animate={{ opacity: hidden ? 0.75 : 0, scaleX: hidden ? 1 : 0.3 }} transition={springs.growW} style={{ background: session ? (ring ?? base) : unread > 0 ? "#c4b5fd" : base }} />
       <motion.div className="isle-pos" style={{ y: ty }}>
         <Particles halfWidth={size.w / 2} centerY={eyes.y} />

@@ -77,6 +77,7 @@ impl Default for GeneralSettings {
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct AppearanceSettings {
+    pub accent: String,
     /// Opacity of the black glass (0.6 – 1.0).
     pub glass_opacity: f32,
     /// Multiplier for every purple glow (0 – 1.6).
@@ -90,7 +91,7 @@ pub struct AppearanceSettings {
 
 impl Default for AppearanceSettings {
     fn default() -> Self {
-        Self { glass_opacity: 0.92, glow_intensity: 1.0, pill_scale: 1.0, reduce_motion: false, home_look: HomeLook::Clock }
+        Self { accent: "#8b5cf6".into(), glass_opacity: 0.92, glow_intensity: 1.0, pill_scale: 1.0, reduce_motion: false, home_look: HomeLook::Clock }
     }
 }
 
@@ -498,6 +499,9 @@ impl Settings {
             g.hotkey = "F3".into();
         }
         let a = &mut self.appearance;
+        if a.accent.len() != 7 || !a.accent.starts_with('#') || !a.accent.as_bytes()[1..].iter().all(u8::is_ascii_hexdigit) {
+            a.accent = AppearanceSettings::default().accent;
+        }
         a.glass_opacity = clamp_f32(a.glass_opacity, 0.6, 1.0, 0.92);
         a.glow_intensity = clamp_f32(a.glow_intensity, 0.0, 1.6, 1.0);
         a.pill_scale = clamp_f32(a.pill_scale, 0.8, 1.3, 1.0);

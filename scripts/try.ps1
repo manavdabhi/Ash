@@ -53,7 +53,7 @@ function LogCount { if (Test-Path $log) { @(Get-Content $log).Count } else { 0 }
 New-Item -ItemType Directory -Force $home2 | Out-Null
 Remove-Item (Join-Path $home2 'settings.json') -ErrorAction SilentlyContinue
 $t = Get-Date
-$p = Start-Process $Setup -PassThru
+$p = Start-Process $Setup -ArgumentList '/P','/R' -PassThru
 Check 'setup finishes by itself' ($p.WaitForExit(120000) -and $p.ExitCode -eq 0)
 "      took $([int]((Get-Date) - $t).TotalSeconds) s"
 Check 'Ash is running' (Until 20 { Get-Process ash -ErrorAction SilentlyContinue })
@@ -71,7 +71,7 @@ Start-Process $exe; Start-Sleep -Seconds 4
 Check 'the second start does not' (-not ((LogSince $from) -match 'saying hello'))
 $first = (Get-Process ash).Id
 Start-Sleep -Seconds 6
-$p = Start-Process $Setup -PassThru
+$p = Start-Process $Setup -ArgumentList '/P','/R' -PassThru
 Check 'over a running Ash too' ($p.WaitForExit(120000) -and $p.ExitCode -eq 0)
 Check 'a new Ash took over' (Until 20 { $n = Get-Process ash -ErrorAction SilentlyContinue; $n -and $n.Id -ne $first })
 Check 'settings stayed' ((Get-Content (Join-Path $home2 'settings.json') -Raw) -match '"claude":\s*(true|\{)')

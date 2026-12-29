@@ -72,7 +72,7 @@ function appIcon(color: string, letter: string): string {
 
 const defaultSettings: Settings = {
   general: { autostart: true, hotkey: "F3", offsetY: 8, offsetX: 0, dock: "floating", tucked: false, showTrayIcon: true, hideInFullscreen: true, lateNightSleepy: true },
-  appearance: { glassOpacity: 0.92, glowIntensity: 1, pillScale: 1, reduceMotion: false, homeLook: "clock" },
+  appearance: { accent: "#8b5cf6", glassOpacity: 0.92, glowIntensity: 1, pillScale: 1, reduceMotion: false, homeLook: "clock" },
   activity: { enabled: true, trackTitles: true, excludeApps: [], workApps: ["Code.exe", "WindowsTerminal.exe"], idleMinutes: 5, breakNudge: true, breakMinutes: 90, focusMinutes: 25 },
   clipboard: { enabled: true, historySize: 50, excludeApps: ["KeePass.exe", "1Password.exe", "Bitwarden.exe"], keepAfterRestart: true },
   claude: { enabled: true, port: 47654, permissions: true, doneBanner: true, askModel: "sonnet" },
@@ -224,7 +224,7 @@ export function createMockBackend() {
   void catchRect;
 
   window.setInterval(() => {
-    if (live) emit("ash://resources", { cpu: 8 + Math.random() * 30, ramUsed: 9.4e9 + Math.random() * 4e8, ramTotal: 16e9 });
+    if (live) emit("ash://resources", { cpu: 8 + Math.random() * 30, gpu: 12 + Math.random() * 15, ramUsed: 9.4e9 + Math.random() * 4e8, ramTotal: 16e9 });
   }, 1000);
 
   const banners: Record<string, Banner> = {

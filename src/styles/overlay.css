@@ -82,7 +82,7 @@ body.overlay {
   width: 2.5px;
   height: 12px;
   border-radius: 2px;
-  background: var(--eq, #a78bfa);
+  background: var(--eq, var(--ash-glow));
   transform-origin: bottom;
   will-change: transform;
 }
@@ -362,7 +362,7 @@ body.overlay {
   height: 100%;
   border-radius: inherit;
   transform-origin: left;
-  background: linear-gradient(90deg, #5b21b6, #a78bfa);
+  background: linear-gradient(90deg, #5b21b6, var(--ash-glow));
 }
 .app-row__time {
   text-align: right;
@@ -398,7 +398,7 @@ body.overlay {
   background: linear-gradient(180deg, rgba(167, 139, 250, 0.7), rgba(91, 33, 182, 0.7));
 }
 .week__col.is-today .week__track span {
-  background: linear-gradient(180deg, #ede9fe, #8b5cf6);
+  background: linear-gradient(180deg, #ede9fe, var(--ash-purple));
   box-shadow: 0 0 10px rgba(167, 139, 250, 0.6);
 }
 .week__col small {
@@ -735,7 +735,7 @@ body.overlay {
 }
 .bbtn--primary {
   color: #fff;
-  background: linear-gradient(180deg, #8b5cf6, #6d28d9);
+  background: linear-gradient(180deg, var(--ash-purple), #6d28d9);
   box-shadow:
     inset 0 0 0 1px rgba(221, 214, 254, 0.25),
     0 0 14px rgba(139, 92, 246, 0.45);

@@ -111,7 +111,7 @@ checksum = "d92bec98840b8f03a5ff5413de5293bfcd8bf96467cf5452609f939ec6f5de16"
 
 [[package]]
 name = "ash"
-version = "1.4.0"
+version = "1.4.1"
 dependencies = [
  "ash-core",
  "base64 0.22.1",
@@ -138,7 +138,7 @@ dependencies = [
 
 [[package]]
 name = "ash-core"
-version = "1.4.0"
+version = "1.4.1"
 dependencies = [
  "adblock",
  "base64 0.22.1",
@@ -160,7 +160,7 @@ dependencies = [
 
 [[package]]
 name = "ash-setup"
-version = "1.4.0"
+version = "1.4.1"
 dependencies = [
  "tauri-winres",
  "windows 0.62.2",

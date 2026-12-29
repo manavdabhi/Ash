@@ -40,7 +40,7 @@ export const CARD: Record<ModuleId, { w: number; h: number }> = {
   video: { w: 964, h: 572 },
   activity: { w: 672, h: 210 },
   devices: { w: 672, h: 232 },
-  system: { w: 672, h: 210 },
+  system: { w: 672, h: 242 },
 };
 
 /** Cards that can fill the screen. */
