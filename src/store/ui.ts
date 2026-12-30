@@ -53,6 +53,7 @@ export interface UiState {
   /** Cursor is inside the pill's hit area (from Rust's cursor watch). */
   inside: boolean;
   /** Cursor near the pill, in window logical px (for the eyes' gaze). */
+  gaze: { x: number; y: number } | null;
   cursor: { x: number; y: number } | null;
   banner: ShownBanner | null;
   /** Something is being dragged over the pill. */
@@ -91,6 +92,7 @@ export const useUi = create<UiState>((set) => ({
   askDraft: null,
   inside: false,
   cursor: null,
+  gaze: null,
   banner: null,
   drag: null,
   cardHeights: {},

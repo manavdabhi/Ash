@@ -3,7 +3,7 @@
 
 import { Cpu, CircuitBoard, HardDrive, MemoryStick, Plug, Wifi, WifiOff, Globe } from "lucide-react";
 import { motion } from "motion/react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { api } from "@/lib/backend";
 import { bytes } from "@/lib/format";
 import { meter } from "@/lib/springs";
@@ -13,7 +13,7 @@ import { VolumeBar } from "../ui/VolumeBar";
 function Ring({ percent, charging, low }: { percent: number; charging: boolean; low: boolean }) {
   const r = 38;
   const c = 2 * Math.PI * r;
-  const color = low ? "#ef4444" : "#a78bfa";
+  const color = low ? "#ef4444" : "var(--ash-glow)";
   return (
     <div className="ring">
       <svg width="96" height="96" viewBox="0 0 96 96">
@@ -55,12 +55,21 @@ export function SystemCard() {
   const system = useData((s) => s.system);
   const res = useData((s) => s.resources);
 
+  const visible = useData((s) => s.visible);
+  const [temps, setTemps] = useState<Awaited<ReturnType<typeof api.temperatures>> | null>(null);
   useEffect(() => {
-    api.systemLive(true).catch(() => {});
-    return () => {
-      api.systemLive(false).catch(() => {});
-    };
-  }, []);
+    if (!visible) return;
+    let mounted = true;
+    let timer = 0;
+    async function refresh() {
+      const reading = await api.temperatures().catch(() => ({ cpu: null, gpu: null, storage: null, zone: null }));
+      if (!mounted) return;
+      setTemps(reading);
+      timer = window.setTimeout(refresh, 30000);
+    }
+    void refresh();
+    return () => { mounted = false; window.clearTimeout(timer); };
+  }, [visible]);
 
   const b = system.battery;
   const disk = system.disk;
@@ -118,6 +127,14 @@ export function SystemCard() {
           <Meter value={1 - diskFree} warn={diskFree < 0.1} />
           <span className={`row__value${diskFree < 0.1 ? " is-warn" : ""}`}>{disk ? `${bytes(disk.freeBytes)} free` : "…"}</span>
         </div>
+      </section>
+      <section className="thermals" aria-label="Component temperatures">
+        <h3>Temperatures</h3>
+        {(["cpu", "gpu", "storage", "zone"] as const).map((id) => <div key={id}>
+          <span>{{cpu: "CPU", gpu: "GPU", storage: "Storage", zone: "ACPI zone"}[id]}</span>
+          <strong>{temps?.[id] != null ? <>{Math.round(temps[id])}<small> °C</small></> :
+            <small>{temps ? "Unavailable" : "Reading…"}</small>}</strong>
+        </div>)}
       </section>
     </div>
   );

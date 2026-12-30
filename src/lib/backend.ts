@@ -175,6 +175,7 @@ export const api = {
   shelfReveal: (id: number) => call<void>("shelf_reveal", { id }),
   /** Let the UI sleep while tucked (`false`: not now). */
   doze: (color: [number, number, number]) => call<boolean>("doze", { color }),
+  temperatures: () => call<Record<"cpu" | "gpu" | "storage" | "zone", number | null>>("temperatures"),
   systemLive: (on: boolean) => call<void>("system_live", { on }),
   claudeConnect: () => call<ClaudeState>("claude_connect"),
   claudeDisconnect: () => call<ClaudeState>("claude_disconnect"),

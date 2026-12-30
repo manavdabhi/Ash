@@ -438,7 +438,7 @@ function scheduleHover() {
 
 function onCursor(e: CursorEvent) {
   const wasInside = ui().inside;
-  setUi({ inside: e.inside, cursor: e.near || e.inside ? { x: e.x, y: e.y } : null });
+  setUi({ inside: e.inside, gaze: { x: e.x, y: e.y }, cursor: e.near || e.inside ? { x: e.x, y: e.y } : null });
   if (e.inside === wasInside) return;
   const mode = ui().mode;
   if (e.inside) {
@@ -778,7 +778,9 @@ function canDoze() {
 
 /** The light Windows keeps showing for us while we sleep. */
 export function glintColor(): string {
-  return useData.getState().unread > 0 ? "#c4b5fd" : mixHex("#8b5cf6", PHASES[usePersonality.getState().phase].tint, 0.5);
+  const { settings, unread } = useData.getState();
+  const accent = settings?.appearance.accent ?? "#8b5cf6";
+  return unread ? mixHex(accent, "#ffffff", 0.55) : accent === "#8b5cf6" ? mixHex(accent, PHASES[usePersonality.getState().phase].tint, 0.5) : accent;
 }
 
 function considerDozing() {

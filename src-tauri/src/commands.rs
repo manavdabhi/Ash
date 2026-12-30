@@ -153,6 +153,11 @@ pub async fn shelf_reveal(id: i64) -> Res<()> {
     Ok(())
 }
 
+#[tauri::command]
+pub async fn temperatures() -> Res<crate::win::thermals::Temperatures> {
+    tauri::async_runtime::spawn_blocking(crate::win::thermals::temperatures).await.map_err(|e| e.to_string())
+}
+
 /// Stream CPU/RAM while the System card is visible.
 #[tauri::command]
 pub async fn system_live(on: bool) -> Res<()> {

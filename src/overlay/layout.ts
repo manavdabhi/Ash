@@ -40,7 +40,7 @@ export const CARD: Record<ModuleId, { w: number; h: number }> = {
   video: { w: 964, h: 572 },
   activity: { w: 672, h: 210 },
   devices: { w: 672, h: 232 },
-  system: { w: 672, h: 242 },
+  system: { w: 672, h: 330 },
 };
 
 /** Cards that can fill the screen. */
@@ -51,7 +51,7 @@ export const MUSIC_SIZE: Record<MusicView, { w: number; h: number }> = { now: CA
 
 /** Compact widths by what is going on. */
 export type LiveKind = "claude" | "media" | null;
-const LIVE_W: Record<Exclude<LiveKind, null>, number> = { claude: 268, media: 184 };
+const LIVE_W: Record<Exclude<LiveKind, null>, number> = { claude: 340, media: 224 };
 
 export function isRichBanner(b: Pick<Banner, "body" | "actions" | "kind"> | null | undefined): boolean {
   return !!b && (!!b.body || (b.actions?.length ?? 0) > 0 || b.kind === "ashleyConfirm" || b.kind === "bluetooth");
@@ -73,7 +73,7 @@ export function sizeFor({ mode, scale, dock, live, rich, card, tall = false }: S
   const s: Size = (() => {
     switch (mode) {
       case "collapsed":
-        return { w: live ? LIVE_W[live] : notch ? 132 : 120, h: notch ? 34 : 32, r: notch ? 15 : 16 };
+        return { w: live ? LIVE_W[live] : notch ? 158 : 150, h: notch ? 42 : 40, r: notch ? 15 : 16 };
       case "hover":
         return { w: 348, h: notch ? 46 : 44, r: notch ? 20 : 22 };
       case "hud":

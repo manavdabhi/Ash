@@ -92,6 +92,7 @@ pub fn run() {
             commands::shelf_copy,
             commands::shelf_reveal,
             commands::system_live,
+            commands::temperatures,
             commands::claude_connect,
             commands::claude_disconnect,
             commands::claude_decide,

@@ -6,6 +6,8 @@
 
 import { animate, AnimatePresence, motion, useMotionTemplate, useMotionValue, useTransform, type MotionValue, type Transition } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, type PointerEvent as RPointerEvent } from "react";
+import { UsageRings } from "./UsageRings";
+import { themeStyle } from "@/lib/theme";
 import { api } from "@/lib/backend";
 import { typer } from "@/lib/typer";
 import { mixHex, rgba } from "@/lib/format";
@@ -137,6 +139,11 @@ export function Pill() {
   const card = cardSize(module, { heights, music: musicView, win, scale: k, full });
   const size = sizeFor({ mode, scale: k, dock: shape, live, rich, card, tall });
   const hidden = isHidden(mode, peek, tucked, !!slide);
+  const sampleResources = visible && !hidden && (mode === "collapsed" || (mode === "expanded" && module === "system"));
+  useEffect(() => {
+    api.systemLive(sampleResources).catch(() => {});
+    return () => { if (sampleResources) api.systemLive(false).catch(() => {}); };
+  }, [sampleResources]);
   const restY = notch ? 0 : (settings?.general.offsetY ?? 8);
   const y = slide ? Math.max(restY + followY(slide.dy), -size.h * 0.55) : hidden ? -(size.h + 14) : restY;
 
@@ -190,8 +197,8 @@ export function Pill() {
   if (tint) lastTint.current = tint;
   const music = mode === "expanded" && module === "media";
   const glowHex = ring ?? tint ?? base;
-  const strength = (mode === "collapsed" ? 0.26 : mode === "hover" ? 0.46 : music ? 0.5 : 0.36) * glow * (notch ? 0.8 : 1);
-  const spread = mode === "collapsed" ? 16 : music ? 52 : 32;
+  const strength = (mode === "collapsed" ? 0.57 : mode === "hover" ? 0.78 : music ? 0.5 : 0.36) * glow * (notch ? 0.8 : 1);
+  const spread = mode === "collapsed" ? 22 : music ? 52 : 32;
 
   // ── the eyes nod, lean and squash with the music
   const still = useStill();
@@ -210,9 +217,21 @@ export function Pill() {
 
   // ── a soft light that follows the cursor over the open card
   const isle = useRef<HTMLDivElement>(null);
+  const haloX = useMotionValue(50);
+  const halo = useMotionTemplate`radial-gradient(ellipse at ${haloX}% 60%, var(--emission) 8%, transparent 70%)`;
+  useEffect(() => {
+    if (still || !visible || glow === 0) return;
+    const update = () => {
+      const gaze = useUi.getState().gaze;
+      const rect = isle.current?.getBoundingClientRect();
+      if (gaze && rect) haloX.set(50 + 39 * Math.tanh((gaze.x - rect.left - rect.width / 2) / 280));
+    };
+    update();
+    return useUi.subscribe((s, prev) => { if (s.gaze !== prev.gaze) update(); });
+  }, [haloX, still, visible, glow]);
   const lx = useMotionValue(0);
   const ly = useMotionValue(0);
-  const light = useMotionTemplate`radial-gradient(260px circle at ${lx}px ${ly}px, rgba(196,181,253,0.1), transparent 70%)`;
+  const light = useMotionTemplate`radial-gradient(260px circle at ${lx}px ${ly}px, var(--pointer-light), transparent 70%)`;
 
   // Scrolling on the compact pill never scrolls the page; on the volume bar it changes the volume.
   useEffect(() => {
@@ -256,11 +275,13 @@ export function Pill() {
 
   const box: Box = { width: size.w / k, height: size.h / k, marginLeft: -size.w / k / 2, zoom: k };
   return (
-    <div className="stage" data-accent={chosen !== "#8b5cf6" || undefined} style={{ ...{ "--chosen-accent": chosen }, opacity: visible && !dim ? 1 : 0, transitionDuration: dim ? "0.06s" : undefined }}>
+    <div className="stage" data-accent="" style={{ ...themeStyle(chosen), opacity: visible && !dim ? 1 : 0, transitionDuration: dim ? "0.06s" : undefined }}>
       <motion.div className="edge-glint" initial={false} animate={{ opacity: hidden ? 0.75 : 0, scaleX: hidden ? 1 : 0.3 }} transition={springs.growW} style={{ background: session ? (ring ?? base) : unread > 0 ? "#c4b5fd" : base }} />
       <motion.div className="isle-pos" style={{ y: ty }}>
         <Particles halfWidth={size.w / 2} centerY={eyes.y} />
         <PillFx notch={notch}>
+          {!hidden && visible && glow > 0 && <motion.div aria-hidden="true" className="island-halo" data-breathe={!still || undefined}
+            style={{ width: w, height: h, borderRadius: r, background: halo, ["--emission" as string]: glowHex, ["--pulse" as string]: glow }} />}
           <motion.i className="ear ear--l" style={{ x: useTransform(earX, (v) => -v), scale: earScale }} />
           <motion.i className="ear ear--r" style={{ x: earX, scale: earScale }} />
           <Bubble kind={mode === "collapsed" || mode === "hover" ? second : null} x={useTransform(w, (v) => v / 2 + BUBBLE_GAP * k)} size={BUBBLE * k} height={size.h} notch={notch} />
@@ -271,6 +292,8 @@ export function Pill() {
             ref={isle}
             className={`isle isle--${mode}${notch ? " isle--notch" : ""}${tucked ? " isle--tucked" : ""}`}
             style={{
+              ["--pulse" as string]: glow,
+              ["--emission" as string]: glowHex,
               width: w,
               height: h,
               borderTopLeftRadius: top,
@@ -280,6 +303,7 @@ export function Pill() {
               boxShadow: hidden ? "none" : `0 0 ${spread}px ${rgba(glowHex, strength)}, 0 10px 30px rgba(0, 0, 0, 0.5)`,
               ["--ash-glass" as string]: notch ? 1 : glass,
             }}
+            data-breathe={!still && !hidden && glow > 0 || undefined}
             onClick={() => {
               if (swallow.current) return;
               if (!consumeSuppressedClick()) onPillClick();
@@ -309,9 +333,10 @@ export function Pill() {
                   : `radial-gradient(120% 160% at 14% -10%, ${rgba(lastTint.current, 0.26)}, transparent 64%)`,
               }}
             />
-            {mode === "expanded" && !reduce ? <motion.div className="isle__light" style={{ background: light }} /> : null}
+            {!still && glow > 0 ? <motion.div className="isle__light" style={{ background: light }} /> : null}
             <div className="isle__rim" style={{ ["--ring" as string]: ring ?? "transparent" }} data-ring={ring ? (claude === "working" && !still ? "run" : "on") : undefined} />
 
+            {mode === "collapsed" && <UsageRings scale={k} />}
             <AnimatePresence initial={false}>
               {mode === "collapsed" && live && <LiveLine key={`live-${live}`} kind={live} box={box} />}
               {mode === "hover" && <HoverLine key="hover" box={box} />}
@@ -335,7 +360,7 @@ export function Pill() {
           </motion.div>
           <MusicBorder
             on={playing && !still && !hidden && !ring && !full && mode !== "permit" && mode !== "catch"}
-            color={accent ?? "#8b5cf6"}
+            color={accent ?? chosen}
             w={w}
             h={h}
             top={top}

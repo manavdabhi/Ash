@@ -40,8 +40,8 @@ export function Eyes({ className }: { className?: string }) {
     // ── idle glances when nobody is near
     let driftTimer = 0;
     const drift = () => {
-      const { cursor, mode } = useUi.getState();
-      if (!unwatched() && !saving() && !cursor && !e.reduceMotion && mode !== "expanded" && !e.reacting) {
+      const { gaze, mode } = useUi.getState();
+      if (!unwatched() && !saving() && !gaze && !e.reduceMotion && mode !== "expanded" && !e.reacting) {
         if (e.mood === "thinking") e.setGaze(rand(-0.9, 0.1), rand(-0.1, 0.2));
         else e.setGaze(rand(-0.28, 0.28), rand(-0.18, 0.12));
       }
@@ -75,17 +75,17 @@ export function Eyes({ className }: { className?: string }) {
       }
     });
 
-    // ── gaze follows the cursor while it's near or inside
+    function follow(point: { x: number; y: number } | null) {
+      if (!point) return e.setGaze(0, 0);
+      const center = e.center();
+      const dx = point.x - center.x;
+      const dy = point.y - center.y;
+      const distance = Math.hypot(dx, dy, 75);
+      e.setGaze(dx / distance, dy / distance);
+    }
+    follow(useUi.getState().gaze);
     const unsubUi = useUi.subscribe((st, prev) => {
-      if (st.cursor !== prev.cursor) {
-        if (st.cursor) {
-          const c = e.center();
-          e.setGaze(
-            Math.max(-1, Math.min(1, (st.cursor.x - c.x) / 160)),
-            Math.max(-1, Math.min(1, (st.cursor.y - c.y) / 70)),
-          );
-        } else e.setGaze(0, 0);
-      }
+      if (st.gaze !== prev.gaze || st.mode !== prev.mode) follow(st.gaze);
       if (st.mode !== prev.mode && !e.reacting) {
         // A little perk when the pill opens or catches something.
         if ((st.mode === "hover" || st.mode === "catch") && !e.reduceMotion) e.kick("scale", 1.4);

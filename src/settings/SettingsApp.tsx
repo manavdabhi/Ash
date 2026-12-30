@@ -3,6 +3,7 @@
 import { Activity as ActivityIcon, AlarmClock, Bell, Clipboard as ClipIcon, Database, Globe, Info, MessageCircle, MessageCircleQuestion, Minus, Palette, Settings2, Smile, Sparkles, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState, type ReactElement } from "react";
+import { themeStyle } from "@/lib/theme";
 import { isTauri } from "@/lib/backend";
 import { Ask } from "./sections/Ask";
 import { Claude } from "./sections/Claude";
@@ -61,8 +62,7 @@ export function SettingsApp() {
   const View = current.view;
 
   return (
-    <div className="s-app" data-accent={settings && settings.appearance.accent !== "#8b5cf6" || undefined}
-      style={{ ...{ "--chosen-accent": settings?.appearance.accent }, color: "var(--ash-text)" }}>
+    <div className="s-app" data-accent="" style={themeStyle(settings?.appearance.accent)}>
       <header className="s-titlebar" data-tauri-drag-region>
         <div className="s-titlebar__brand" data-tauri-drag-region>
           <span className="s-logo">

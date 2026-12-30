@@ -2,7 +2,7 @@
 
 A quiet, alive island at the top of your Windows screen. Two glowing eyes that blink, follow your cursor, move with your music and keep you posted: songs, messages, reminders, your earbuds, and the questions your AI apps ask. Apps, websites, videos, saved music and every kind of file open right inside it, and there is a board to draw on.
 
-**[Download Ash Setup.exe](https://github.com/manavdabhi/Ash/releases/latest)** · Windows 11, 64-bit · about 9 MB · version 1.4.1
+**[Download Ash Setup.exe](https://github.com/manavdabhi/Ash/releases/latest)** · Windows 11, 64-bit · about 9 MB · version 1.4.2
 
 ![Ash: the island and its cards (demo data)](design/preview.png)
 
@@ -421,7 +421,9 @@ Everything lives in `%APPDATA%\Ash` (`ash.db`, `settings.json`, `clips\`, `shelf
 
 How to build it, how it works inside, and the hook for the Ashley voice agent: [DEVELOPING.md](DEVELOPING.md).
 
-Choose an accent under **Settings → Appearance**. The System card shows GPU utilization for the busiest engine. Windows graphics drivers that do not expose these counters show **Unavailable**.
+Choose a palette or custom color under **Settings → Appearance**. The island's glass, control surfaces, and lighting follow the theme. Glow intensity adjusts the breathing light and pointer highlight. Reduce motion stops the breathing animation.
+
+At rest, the rings beside the eyes show CPU usage on the left and busiest-engine GPU usage on the right, in percent. The eyes follow the pointer across the display. The **System** card also shows temperatures in °C, refreshed every 30 seconds while open. CPU and GPU sensors can come from a running LibreHardwareMonitor or OpenHardwareMonitor WMI provider. Ash also checks Windows graphics drivers for GPU temperature, Windows storage reliability counters for drive temperature, and ACPI for thermal zones. Each tile reports the hottest available sensor in that category. Unsupported or inaccessible sensors show **Unavailable**.
 
 ## License
 

@@ -68,7 +68,7 @@ pub struct OverlayState {
 impl Default for OverlayState {
     fn default() -> Self {
         Self {
-            hit: Mutex::new(Rect { x: WIDTH / 2.0 - 60.0, y: 8.0, w: 120.0, h: 32.0 }),
+            hit: Mutex::new(Rect { x: WIDTH / 2.0 - 75.0, y: 8.0, w: 150.0, h: 40.0 }),
             catch: Mutex::new(Rect { x: WIDTH / 2.0 - 180.0, y: 0.0, w: 360.0, h: 120.0 }),
             geom: Mutex::new(Geometry { x: 0, y: 0, scale: 1.0, width: WIDTH }),
             expanded: AtomicBool::new(false),
@@ -400,7 +400,8 @@ pub fn start_cursor_watch(ctx: Arc<AppCtx>) {
                 if inside {
                     crate::services::activity::refresh(&ctx, 60_000);
                 }
-            } else if near && (sx, sy) != last_pos && last_emit.elapsed() >= Duration::from_millis(16) {
+            } else if (near || (view.awake && !ctx.overlay.ghost.load(Ordering::Relaxed))) && (sx, sy) != last_pos
+                && (!near || last_emit.elapsed() >= Duration::from_millis(16)) {
                 emit_cursor(&ctx, x, y, inside, near, dragging_near);
                 last_emit = Instant::now();
             } else if was_near && !near {

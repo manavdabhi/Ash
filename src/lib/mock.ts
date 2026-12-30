@@ -200,7 +200,6 @@ export function createMockBackend() {
   });
 
   // Browser cursor → Rust-style cursor events.
-  let inside = false;
   let buttons = 0;
   window.addEventListener("mousemove", (e) => {
     buttons = e.buttons;
@@ -211,13 +210,9 @@ export function createMockBackend() {
     const dx = Math.max(r.x - x, 0, x - (r.x + r.w));
     const dy = Math.max(r.y - y, 0, y - (r.y + r.h));
     const near = Math.hypot(dx, dy) < 220;
-    if (isIn !== inside || near) {
-      inside = isIn;
-      emit("ash://cursor", { x, y, inside: isIn, near, dragging: false });
-    }
+    emit("ash://cursor", { x, y, inside: isIn, near, dragging: false });
   });
   window.addEventListener("mouseleave", () => {
-    inside = false;
     emit("ash://cursor", { x: -999, y: -999, inside: false, near: false, dragging: false });
   });
   void buttons;
@@ -352,6 +347,7 @@ export function createMockBackend() {
           return undefined as T;
         case "doze":
           return true as never;
+        case "temperatures": return {cpu: 48, gpu: 43, storage: 34, zone: null} as T;
         case "system_live":
           live = !!a.on;
           return undefined as T;

@@ -5,7 +5,7 @@
   --page: linear-gradient(180deg, #14111f 0%, #0c0a14 100%);
   --ink: #ece7ff;
   --ink-old: rgba(236, 231, 255, 0.5);
-  --mark: rgba(139, 92, 246, 0.45);
+  --mark: rgba(var(--accent-rgb), 0.45);
   height: 100%;
 }
 .type--violet {
@@ -18,7 +18,7 @@
   --page: linear-gradient(180deg, #ddd6ea 0%, #f2eefa 100%);
   --ink: #221a38;
   --ink-old: rgba(34, 26, 56, 0.62);
-  --mark: rgba(139, 92, 246, 0.32);
+  --mark: rgba(var(--accent-rgb), 0.32);
 }
 .type > header,
 .chat > header {
@@ -33,7 +33,7 @@
 .type .icon-btn.is-on,
 .chat .icon-btn.is-on {
   color: #fff;
-  background: rgba(139, 92, 246, 0.32);
+  background: rgba(var(--accent-rgb), 0.32);
 }
 .type__sheets {
   display: flex;
@@ -54,7 +54,7 @@
 .type__sheets:hover,
 .type__sheets.is-on {
   color: var(--ash-text);
-  background: rgba(139, 92, 246, 0.24);
+  background: rgba(var(--accent-rgb), 0.24);
 }
 .type__sheets b {
   font-size: 12px;
@@ -110,7 +110,7 @@
   border-radius: 16px;
   background: #171424;
   box-shadow:
-    inset 0 0 0 1px rgba(167, 139, 250, 0.28),
+    inset 0 0 0 1px rgba(var(--glow-rgb), 0.28),
     0 14px 34px rgba(0, 0, 0, 0.55);
 }
 .type__menu--right {
@@ -128,7 +128,7 @@
   background: rgba(255, 255, 255, 0.06);
 }
 .type__menu > div.is-on {
-  background: rgba(139, 92, 246, 0.26);
+  background: rgba(var(--accent-rgb), 0.26);
 }
 .type__menu button:not(.icon-btn) {
   flex: 1;
@@ -172,7 +172,7 @@
   font-family: "Courier Prime", "Courier New", monospace;
   color: var(--ink-old);
   background: var(--page);
-  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(var(--glow-rgb), 0.16);
   transition: color 0.2s;
 }
 .page__text {
@@ -233,7 +233,7 @@
   from {
     transform: translateY(1.5px) scale(1.13);
     color: #7c3aed;
-    text-shadow: 0 0 10px rgba(139, 92, 246, 0.8);
+    text-shadow: 0 0 10px rgba(var(--accent-rgb), 0.8);
   }
   30% {
     transform: none;
@@ -270,7 +270,7 @@
   margin-bottom: -1px;
   border-radius: 1px;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(139, 92, 246, 0.55) 8%, rgba(139, 92, 246, 0.55) 92%, transparent);
+  background: linear-gradient(90deg, transparent, rgba(var(--accent-rgb), 0.55) 8%, rgba(var(--accent-rgb), 0.55) 92%, transparent);
 }
 .type--paper .page__rail {
   background: linear-gradient(90deg, transparent, rgba(76, 29, 149, 0.45) 8%, rgba(76, 29, 149, 0.45) 92%, transparent);
@@ -291,11 +291,11 @@
   width: 460px;
   margin-left: -230px;
   opacity: 0.8;
-  background: radial-gradient(60% 74% at 50% 100%, rgba(167, 139, 250, 0.42), rgba(139, 92, 246, 0.13) 52%, transparent 78%);
+  background: radial-gradient(60% 74% at 50% 100%, rgba(var(--glow-rgb), 0.42), rgba(var(--accent-rgb), 0.13) 52%, transparent 78%);
   clip-path: polygon(45% 100%, 55% 100%, 100% 0, 0 0);
 }
 .type--paper .page__beam div {
-  background: radial-gradient(60% 74% at 50% 100%, rgba(139, 92, 246, 0.4), rgba(139, 92, 246, 0.12) 52%, transparent 78%);
+  background: radial-gradient(60% 74% at 50% 100%, rgba(var(--accent-rgb), 0.4), rgba(var(--accent-rgb), 0.12) 52%, transparent 78%);
 }
 /* Ash itself, on the rail. The eyes are the island's own (Pill.tsx). */
 .rider {
@@ -312,8 +312,8 @@
   border-radius: 14px;
   background: radial-gradient(circle at 50% 10%, #1d1929, #050409 75%);
   box-shadow:
-    inset 0 0 0 1px rgba(167, 139, 250, 0.42),
-    0 0 16px rgba(139, 92, 246, 0.42);
+    inset 0 0 0 1px rgba(var(--glow-rgb), 0.42),
+    0 0 16px rgba(var(--accent-rgb), 0.42);
 }
 .is-full .rider__body {
   transform: scale(1.25);
@@ -391,7 +391,7 @@
   border-radius: 9px;
   font: 700 10px/16px var(--ash-font);
   text-align: center;
-  background: rgba(139, 92, 246, 0.55);
+  background: rgba(var(--accent-rgb), 0.55);
 }
 /* Where a page or an app is laid; seen only until it's there. */
 .pane {
@@ -406,7 +406,7 @@
   text-align: center;
   border-radius: 12px;
   background: #12111a;
-  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(var(--glow-rgb), 0.14);
 }
 .pane b {
   font-size: 14px;
@@ -429,7 +429,7 @@
   margin: 3px 0;
   border-radius: 2px;
   overflow: hidden;
-  background: rgba(167, 139, 250, 0.16);
+  background: rgba(var(--glow-rgb), 0.16);
 }
 .pane__load::after {
   content: "";
@@ -564,11 +564,11 @@
   border-radius: 18px;
   color: var(--ash-text-3);
   background: rgba(255, 255, 255, 0.06);
-  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.22);
+  box-shadow: inset 0 0 0 1px rgba(var(--glow-rgb), 0.22);
   transition: box-shadow 0.2s;
 }
 .replybox__field:focus-within {
-  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(var(--glow-rgb), 0.55);
 }
 .replybox input {
   flex: 1;
@@ -639,11 +639,11 @@
   border-radius: 14px;
   color: var(--ash-text-3);
   background: rgba(255, 255, 255, 0.055);
-  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(var(--glow-rgb), 0.16);
 }
 .linkbox:focus-within {
   color: var(--ash-glow);
-  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.42);
+  box-shadow: inset 0 0 0 1px rgba(var(--glow-rgb), 0.42);
 }
 .linkbox svg {
   flex: none;
@@ -847,7 +847,7 @@ button.song {
   overflow: hidden;
   color: var(--ash-glow);
   background: rgba(255, 255, 255, 0.06);
-  box-shadow: 0 10px 34px -8px rgba(139, 92, 246, 0.6);
+  box-shadow: 0 10px 34px -8px rgba(var(--accent-rgb), 0.6);
 }
 .starting__art img {
   width: 100%;
@@ -912,7 +912,7 @@ button.song {
 }
 .apptab.is-on {
   color: #fff;
-  background: rgba(139, 92, 246, 0.3);
+  background: rgba(var(--accent-rgb), 0.3);
 }
 .apptab button {
   border: 0;
@@ -964,7 +964,7 @@ button.song {
 }
 .chooseapp__list {
   scrollbar-width: thin;
-  scrollbar-color: rgba(167, 139, 250, 0.3) transparent;
+  scrollbar-color: rgba(var(--glow-rgb), 0.3) transparent;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -1001,7 +1001,7 @@ button.song {
 .apptile:hover,
 .apptile:focus-visible {
   color: #fff;
-  background: rgba(139, 92, 246, 0.18);
+  background: rgba(var(--accent-rgb), 0.18);
 }
 .apptile img,
 .apptile svg {
@@ -1037,7 +1037,7 @@ button.song {
   cursor: pointer;
 }
 .openwins button:hover {
-  background: rgba(139, 92, 246, 0.2);
+  background: rgba(var(--accent-rgb), 0.2);
 }
 .openwins span {
   min-width: 0;
@@ -1068,7 +1068,7 @@ button.song {
   font: 700 9.5px/15px var(--ash-font);
   text-align: center;
   color: #fff;
-  background: rgba(139, 92, 246, 0.7);
+  background: rgba(var(--accent-rgb), 0.7);
 }
 .sitetile {
   position: relative;
@@ -1108,11 +1108,11 @@ button.song {
   border-radius: 14px;
   color: var(--ash-glow);
   text-align: left;
-  background: rgba(139, 92, 246, 0.16);
+  background: rgba(var(--accent-rgb), 0.16);
   cursor: pointer;
 }
 .openlink:hover {
-  background: rgba(139, 92, 246, 0.28);
+  background: rgba(var(--accent-rgb), 0.28);
 }
 .openlink span {
   min-width: 0;
@@ -1139,7 +1139,7 @@ button.song {
   border-radius: 13px;
   font-size: 11.5px;
   color: var(--ash-text-2);
-  background: rgba(139, 92, 246, 0.16);
+  background: rgba(var(--accent-rgb), 0.16);
 }
 .popup button {
   display: grid;
@@ -1155,7 +1155,7 @@ button.song {
 }
 .popup button:hover {
   color: #fff;
-  background: rgba(139, 92, 246, 0.4);
+  background: rgba(var(--accent-rgb), 0.4);
 }
 @media (prefers-reduced-motion: reduce) {
   .starting__art.is-coming,

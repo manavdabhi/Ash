@@ -63,3 +63,18 @@ button {
   --ash-line: color-mix(in srgb, var(--chosen-accent) 16%, transparent);
   --ash-line-strong: color-mix(in srgb, var(--chosen-accent) 32%, transparent);
 }
+
+:root {
+  --accent-rgb: 139, 92, 246;
+  --glow-rgb: 167, 139, 250;
+}
+[data-accent] {
+  --ash-black: var(--base);
+  --ash-ink: var(--surface);
+  --ash-ink-2: color-mix(in srgb, var(--surface), var(--chosen-accent) 12%);
+  --ash-glow: color-mix(in srgb, var(--chosen-accent), white 46%);
+  --ash-text: color-mix(in srgb, var(--light) 10%, white);
+  --ash-text-2: color-mix(in srgb, var(--light) 18%, #caced5);
+  --ash-text-3: color-mix(in srgb, var(--light) 18%, #a4a4ac);
+  color: var(--ash-text);
+}

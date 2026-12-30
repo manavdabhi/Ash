@@ -1,3 +1,5 @@
+import { Check } from "lucide-react";
+import { palettes, themeStyle } from "@/lib/theme";
 import { HotkeyInput, Row, Section, Select, Slider, Stepper, Toggle } from "../controls";
 import { useSettings } from "../useSettings";
 
@@ -66,26 +68,32 @@ export function Appearance() {
   const update = useSettings((st) => st.update);
   const a = s.appearance;
   return (
-    <Section title="Look & feel" hint="Changes apply instantly to the pill.">
-      <Row label="Accent color" hint="Pick a preset or choose a custom color for the pill and its glow.">
-        <input type="color" aria-label="Accent color" list="ash-colors" value={a.accent}
-          onChange={(event) => { const color = event.target.value; update((x) => void (x.appearance.accent = color)); }} />
-        <datalist id="ash-colors">
-          {["#8b5cf6", "#38bdf8", "#14b8a6", "#84cc16", "#f59e0b", "#f472b6"].map((color) => <option key={color} value={color} />)}
-        </datalist>
-      </Row>
-      <Row label="Glass opacity" hint="How solid the black glass looks.">
-        <Slider value={a.glassOpacity} min={0.6} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => update((x) => void (x.appearance.glassOpacity = v))} />
-      </Row>
-      <Row label="Glow intensity">
-        <Slider value={a.glowIntensity} min={0} max={1.6} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => update((x) => void (x.appearance.glowIntensity = v))} />
-      </Row>
-      <Row label="Pill size">
-        <Slider value={a.pillScale} min={0.8} max={1.3} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => update((x) => void (x.appearance.pillScale = v))} />
-      </Row>
-      <Row label="Reduce motion" hint="Shorter, calmer animations; no idle drifting.">
-        <Toggle value={a.reduceMotion} onChange={(v) => update((x) => void (x.appearance.reduceMotion = v))} />
-      </Row>
-    </Section>
+    <>
+      <section className="theme-gallery" aria-label="Island themes">
+        {palettes.map((p) => <button key={p.name} aria-pressed={p.accent === a.accent} style={themeStyle(p.accent)}
+          onClick={() => update((x) => void (x.appearance.accent = p.accent))}>
+          <span className="theme-scene" aria-hidden="true"><i className="theme-mini"><i /><i /></i></span>
+          <span className="theme-caption">{p.name}{p.accent === a.accent && <Check size={14} />}</span>
+        </button>)}
+      </section>
+      <Section title="Island finish">
+        <Row label="Custom color" hint="Tint the glass, controls and island lighting.">
+          <label className="custom-color">{a.accent.toUpperCase()}<input type="color" aria-label="Custom color" value={a.accent}
+            onChange={(e) => { const color = e.currentTarget.value; update((x) => void (x.appearance.accent = color)); }} /></label>
+        </Row>
+        <Row label="Glass opacity" hint="How solid the black glass looks.">
+          <Slider value={a.glassOpacity} min={0.6} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => update((x) => void (x.appearance.glassOpacity = v))} />
+        </Row>
+        <Row label="Glow intensity">
+          <Slider value={a.glowIntensity} min={0} max={1.6} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => update((x) => void (x.appearance.glowIntensity = v))} />
+        </Row>
+        <Row label="Pill size">
+          <Slider value={a.pillScale} min={0.8} max={1.3} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => update((x) => void (x.appearance.pillScale = v))} />
+        </Row>
+        <Row label="Reduce motion" hint="Shorter, calmer animations; no idle drifting.">
+          <Toggle value={a.reduceMotion} onChange={(v) => update((x) => void (x.appearance.reduceMotion = v))} />
+        </Row>
+      </Section>
+    </>
   );
 }

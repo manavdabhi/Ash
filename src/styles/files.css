@@ -1,7 +1,7 @@
 /* Viewer */
 .viewer {
   position: relative;
-  --line: rgba(167, 139, 250, 0.14);
+  --line: rgba(var(--glow-rgb), 0.14);
 }
 .viewer > header .chip {
   align-self: center;
@@ -14,7 +14,7 @@
 /* Windows' own bars are thick and white. */
 :where(.viewer, .viewer *) {
   scrollbar-width: thin;
-  scrollbar-color: rgba(167, 139, 250, 0.34) transparent;
+  scrollbar-color: rgba(var(--glow-rgb), 0.34) transparent;
 }
 .viewer .chat__tabs {
   flex: 0 1 auto;
@@ -126,7 +126,7 @@
   color: var(--ash-text);
   background: rgba(20, 18, 30, 0.93);
   box-shadow:
-    0 0 0 1px rgba(167, 139, 250, 0.22),
+    0 0 0 1px rgba(var(--glow-rgb), 0.22),
     0 8px 26px rgba(0, 0, 0, 0.5);
   transition:
     opacity 0.35s,
@@ -141,7 +141,7 @@
   width: 1px;
   height: 18px;
   margin: 0 4px;
-  background: rgba(167, 139, 250, 0.2);
+  background: rgba(var(--glow-rgb), 0.2);
 }
 .vdock__group {
   display: flex;
@@ -275,7 +275,7 @@
 }
 .vtool.is-on {
   color: #fff;
-  background: rgba(139, 92, 246, 0.5);
+  background: rgba(var(--accent-rgb), 0.5);
 }
 .vtool:disabled {
   opacity: 0.32;
@@ -298,7 +298,7 @@
   border-radius: 14px;
   background: #1a1826;
   box-shadow:
-    0 0 0 1px rgba(167, 139, 250, 0.22),
+    0 0 0 1px rgba(var(--glow-rgb), 0.22),
     0 14px 40px rgba(0, 0, 0, 0.6);
   transform: translateX(-50%);
   animation: v-in 0.14s ease-out;
@@ -314,7 +314,7 @@
   height: 1px;
   margin: 5px 8px;
   border: 0;
-  background: rgba(167, 139, 250, 0.15);
+  background: rgba(var(--glow-rgb), 0.15);
 }
 .vpop__box p {
   margin: 4px 10px;
@@ -352,7 +352,7 @@
   background: rgba(255, 255, 255, 0.07);
 }
 .vrow.is-on {
-  background: rgba(139, 92, 246, 0.26);
+  background: rgba(var(--accent-rgb), 0.26);
 }
 .vrow.is-on svg {
   color: var(--ash-lilac);
@@ -468,7 +468,7 @@
   cursor: cell;
 }
 .leaf__cut {
-  fill: rgba(139, 92, 246, 0.16);
+  fill: rgba(var(--accent-rgb), 0.16);
   stroke: var(--ash-purple);
   stroke-width: 1.6;
   stroke-dasharray: 6 4;
@@ -491,7 +491,7 @@
   background: rgba(255, 255, 255, 0.6);
 }
 .pages .textLayer ::selection {
-  background: rgba(139, 92, 246, 0.36);
+  background: rgba(var(--accent-rgb), 0.36);
 }
 /* Not a layer of its own: a highlight must mix with the paper under it. */
 .pages .annotationLayer {
@@ -531,7 +531,7 @@
   border: 0;
   border-radius: 17px;
   color: #fff;
-  background: rgba(139, 92, 246, 0.45);
+  background: rgba(var(--accent-rgb), 0.45);
   cursor: pointer;
 }
 .pages__end small {
@@ -569,7 +569,7 @@
   color: var(--ash-text-2);
   background: rgba(20, 18, 30, 0.96);
   box-shadow:
-    0 0 0 1px rgba(167, 139, 250, 0.26),
+    0 0 0 1px rgba(var(--glow-rgb), 0.26),
     0 8px 26px rgba(0, 0, 0, 0.5);
   animation: v-in 0.16s ease-out;
 }
@@ -617,7 +617,7 @@
   color: var(--ash-text);
   background: rgba(20, 18, 30, 0.97);
   box-shadow:
-    0 0 0 1px rgba(167, 139, 250, 0.3),
+    0 0 0 1px rgba(var(--glow-rgb), 0.3),
     0 8px 26px rgba(0, 0, 0, 0.55);
   transform: translateX(-50%);
   animation: v-in 0.14s ease-out;
@@ -757,7 +757,7 @@
   text-align: center;
   background: #1a1826;
   box-shadow:
-    0 0 0 1px rgba(167, 139, 250, 0.25),
+    0 0 0 1px rgba(var(--glow-rgb), 0.25),
     0 20px 60px rgba(0, 0, 0, 0.6);
 }
 .vask b {
@@ -788,7 +788,7 @@
   justify-items: center;
   gap: 12px;
   color: var(--ash-lilac);
-  outline: 2px dashed rgba(167, 139, 250, 0.6);
+  outline: 2px dashed rgba(var(--glow-rgb), 0.6);
   outline-offset: -10px;
   pointer-events: none;
 }
@@ -831,7 +831,7 @@
   border: 0;
   border-radius: 14px;
   color: var(--ash-lilac);
-  background: radial-gradient(60% 70% at 50% 40%, rgba(139, 92, 246, 0.13), transparent), #12111a;
+  background: radial-gradient(60% 70% at 50% 40%, rgba(var(--accent-rgb), 0.13), transparent), #12111a;
   box-shadow: inset 0 0 0 1px var(--line);
   cursor: pointer;
 }
@@ -853,7 +853,7 @@
   padding: 9px 12px 9px 14px;
   border-radius: 13px;
   color: var(--ash-lilac);
-  background: rgba(139, 92, 246, 0.09);
+  background: rgba(var(--accent-rgb), 0.09);
 }
 .shelfroom__default svg {
   flex: none;
@@ -1070,7 +1070,7 @@ input.switch:checked::after {
   border-radius: 5px;
   font-family: "Cascadia Code", Consolas, ui-monospace, monospace;
   font-size: 0.88em;
-  background: rgba(167, 139, 250, 0.14);
+  background: rgba(var(--glow-rgb), 0.14);
 }
 .texty__page pre {
   overflow-x: auto;
@@ -1094,10 +1094,10 @@ input.switch:checked::after {
 .texty__page td,
 .texty__page th {
   padding: 6px 12px;
-  border: 1px solid rgba(167, 139, 250, 0.2);
+  border: 1px solid rgba(var(--glow-rgb), 0.2);
 }
 .texty__page th {
-  background: rgba(139, 92, 246, 0.13);
+  background: rgba(var(--accent-rgb), 0.13);
 }
 .texty__page img {
   max-width: 100%;
@@ -1106,7 +1106,7 @@ input.switch:checked::after {
 .texty__page hr {
   height: 1px;
   border: 0;
-  background: rgba(167, 139, 250, 0.2);
+  background: rgba(var(--glow-rgb), 0.2);
 }
 .texty__page li:has(> input[type="checkbox"]) {
   list-style: none;
@@ -1150,7 +1150,7 @@ input.switch:checked::after {
   background: none;
 }
 .table__bar > input:focus {
-  background: rgba(139, 92, 246, 0.1);
+  background: rgba(var(--accent-rgb), 0.1);
 }
 .table__bar .linkbox {
   height: 24px;
@@ -1252,7 +1252,7 @@ input.switch:checked::after {
   position: absolute;
   overflow: hidden;
   background:
-    linear-gradient(rgba(167, 139, 250, 0.075) 1px, transparent 1px) 0 23px / 100% 24px,
+    linear-gradient(rgba(var(--glow-rgb), 0.075) 1px, transparent 1px) 0 23px / 100% 24px,
     #100f17;
 }
 .cells--top,
@@ -1266,10 +1266,10 @@ input.switch:checked::after {
 }
 .cells--top,
 .cells--both {
-  box-shadow: 0 1px 0 rgba(167, 139, 250, 0.35);
+  box-shadow: 0 1px 0 rgba(var(--glow-rgb), 0.35);
 }
 .cells--left {
-  box-shadow: 1px 0 0 rgba(167, 139, 250, 0.35);
+  box-shadow: 1px 0 0 rgba(var(--glow-rgb), 0.35);
 }
 .cell {
   position: absolute;
@@ -1287,7 +1287,7 @@ input.switch:checked::after {
   z-index: 2;
   border: 2px solid var(--ash-purple);
   border-radius: 2px;
-  background: rgba(139, 92, 246, 0.14);
+  background: rgba(var(--accent-rgb), 0.14);
   pointer-events: none;
   transition:
     left 0.09s ease-out,
@@ -1325,7 +1325,7 @@ input.switch:checked::after {
 }
 .table__tabs .is-on {
   color: #fff;
-  background: rgba(139, 92, 246, 0.45);
+  background: rgba(var(--accent-rgb), 0.45);
 }
 .chart {
   position: absolute;
@@ -1337,7 +1337,7 @@ input.switch:checked::after {
   border-radius: 15px;
   background: rgba(22, 20, 33, 0.97);
   box-shadow:
-    0 0 0 1px rgba(167, 139, 250, 0.25),
+    0 0 0 1px rgba(var(--glow-rgb), 0.25),
     0 16px 46px rgba(0, 0, 0, 0.6);
   animation: v-in 0.2s ease-out;
 }
@@ -1415,7 +1415,7 @@ input.switch:checked::after {
   user-select: text;
 }
 .word__sheet ::selection {
-  background: rgba(139, 92, 246, 0.3);
+  background: rgba(var(--accent-rgb), 0.3);
 }
 .word__sheet p[contenteditable] {
   outline: none;
@@ -1424,10 +1424,10 @@ input.switch:checked::after {
   caret-color: #7c3aed;
 }
 .word__sheet p[contenteditable]:hover {
-  background: rgba(139, 92, 246, 0.06);
+  background: rgba(var(--accent-rgb), 0.06);
 }
 .word__sheet p[contenteditable]:focus {
-  background: rgba(139, 92, 246, 0.09);
+  background: rgba(var(--accent-rgb), 0.09);
 }
 
 /* ───── slides ───── */
@@ -1485,7 +1485,7 @@ input.switch:checked::after {
   cursor: text;
 }
 .slide p[contenteditable]:hover {
-  outline-color: rgba(139, 92, 246, 0.6);
+  outline-color: rgba(var(--accent-rgb), 0.6);
 }
 .slide p[contenteditable]:focus {
   outline: 2px solid var(--ash-purple);
@@ -1533,7 +1533,7 @@ input.switch:checked::after {
   height: 100%;
 }
 .film--sound {
-  background: radial-gradient(70% 90% at 50% 30%, rgba(139, 92, 246, 0.24), transparent), #100f17;
+  background: radial-gradient(70% 90% at 50% 30%, rgba(var(--accent-rgb), 0.24), transparent), #100f17;
 }
 .film--sound video {
   position: absolute;
@@ -1562,7 +1562,7 @@ input.switch:checked::after {
 .film__disc.is-on i {
   box-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.08),
-    0 0 60px rgba(139, 92, 246, 0.4);
+    0 0 60px rgba(var(--accent-rgb), 0.4);
 }
 .film__disc b {
   font-size: 16px;
