@@ -280,7 +280,7 @@ export function Pill() {
       <motion.div className="isle-pos" style={{ y: ty }}>
         <Particles halfWidth={size.w / 2} centerY={eyes.y} />
         <PillFx notch={notch}>
-          {!hidden && visible && glow > 0 && <motion.div aria-hidden="true" className="island-halo" data-breathe={!still || undefined}
+          {mode !== "expanded" && !hidden && visible && glow > 0 && <motion.div aria-hidden="true" className="island-halo" data-breathe={!still || undefined}
             style={{ width: w, height: h, borderRadius: r, background: halo, ["--emission" as string]: glowHex, ["--pulse" as string]: glow }} />}
           <motion.i className="ear ear--l" style={{ x: useTransform(earX, (v) => -v), scale: earScale }} />
           <motion.i className="ear ear--r" style={{ x: earX, scale: earScale }} />

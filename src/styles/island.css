@@ -9,7 +9,8 @@
 .isle {
   position: relative;
   pointer-events: auto;
-  overflow: hidden;
+  /* Focus inside a card must never scroll its shell away from the native pane. */
+  overflow: clip;
   isolation: isolate;
   touch-action: none;
   contain: layout paint;
