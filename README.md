@@ -2,7 +2,7 @@
 
 A quiet, alive island at the top of your Windows screen. Two glowing eyes that blink, follow your cursor, move with your music and keep you posted: songs, messages, reminders, your earbuds, and the questions your AI apps ask. Apps, websites, videos, saved music and every kind of file open right inside it, and there is a board to draw on.
 
-**[Download Ash Setup.exe](https://github.com/manavdabhi/Ash/releases/latest)** · Windows 11, 64-bit · about 9 MB · version 1.4.2
+**[Download Ash Setup.exe](https://github.com/manavdabhi/Ash/releases/latest)** · Windows 11, 64-bit · about 9 MB · version 1.4.3
 
 ![Ash: the island and its cards (demo data)](design/preview.png)
 

@@ -1,0 +1,40 @@
+name: Publish Windows setup
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: windows
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: cargo test --locked -p ash-core
+      - run: npx tauri build --bundles nsis
+      - name: Test installed executable
+        shell: pwsh
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          Copy-Item "target/release/bundle/nsis/Ash_${version}_x64-setup.exe" Ash.Setup.exe
+          $folder = Join-Path $env:RUNNER_TEMP AshReleaseTest
+          $setup = Start-Process ./Ash.Setup.exe -ArgumentList "/S /D=$folder" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Installer exited with $($setup.ExitCode)" }
+          $exe = Get-Item "$folder/ash.exe"
+          if ($exe.VersionInfo.ProductVersion -notlike "$version*") { throw "Incorrect installed version" }
+          $app = Start-Process $exe.FullName -PassThru
+          Start-Sleep 6
+          if ($app.HasExited) { throw "Installed Ash exited during startup" }
+          Stop-Process -Id $app.Id
+          "ASH_VERSION=$version" >> $env:GITHUB_ENV
+      - name: Publish tested installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v$env:ASH_VERSION" Ash.Setup.exe --target "$env:GITHUB_SHA" --title "Ash $env:ASH_VERSION" --generate-notes --latest
