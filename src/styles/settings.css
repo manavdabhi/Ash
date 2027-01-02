@@ -743,3 +743,7 @@ kbd {
 .custom-color { display:flex; align-items:center; gap:8px; font:11px ui-monospace,monospace; color:var(--ash-text-2); }
 .custom-color input { cursor:pointer; border:1px solid var(--ash-line-strong); background:var(--base); border-radius:6px; width:30px; height:24px; padding:1px; }
 @media (max-width: 660px) { .theme-gallery { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+.eye-presets { display:grid; grid-template-columns:repeat(auto-fit,minmax(84px,1fr)); gap:6px; padding:8px; }
+.eye-presets button { display:grid; justify-items:center; border:1px solid var(--ash-line); border-radius:8px; background:var(--base); padding:4px 0 8px; cursor:pointer; font-size:11px; }
+.eye-presets button[aria-pressed="true"] { border-color:var(--ash-glow); background:var(--surface); }

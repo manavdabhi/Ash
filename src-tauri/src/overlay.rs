@@ -68,7 +68,7 @@ pub struct OverlayState {
 impl Default for OverlayState {
     fn default() -> Self {
         Self {
-            hit: Mutex::new(Rect { x: WIDTH / 2.0 - 75.0, y: 8.0, w: 150.0, h: 40.0 }),
+            hit: Mutex::new(Rect { x: WIDTH / 2.0 - 114.0, y: 8.0, w: 228.0, h: 40.0 }),
             catch: Mutex::new(Rect { x: WIDTH / 2.0 - 180.0, y: 0.0, w: 360.0, h: 120.0 }),
             geom: Mutex::new(Geometry { x: 0, y: 0, scale: 1.0, width: WIDTH }),
             expanded: AtomicBool::new(false),

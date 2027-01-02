@@ -49,6 +49,7 @@ export class EyesEngine {
   glowBoost = 0;
   /** Appearance setting × time of day. */
   glowIntensity = 1;
+  preset: EyeFrame["preset"] = "classic";
   glowColor: [number, number, number] = [167, 139, 250];
   /** 0 = fresh … 1 = tired (long session without a break). */
   tired = 0;
@@ -124,6 +125,7 @@ export class EyesEngine {
       moving = true;
     }
     const f: EyeFrame = {
+      preset: this.preset,
       open: s.open.value,
       top: s.top.value,
       bottom: s.bottom.value,

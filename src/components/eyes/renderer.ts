@@ -3,7 +3,10 @@
 // other: round → flat lid → ^ ^, and the special faces (spirals for dizzy,
 // >_< for a squeeze, hearts, blush, sparkles) cross-fade in and out.
 
+import type { EyePreset } from "@/bindings/EyePreset";
+
 export interface EyeFrame {
+  preset: EyePreset;
   open: number;
   top: number;
   bottom: number;
@@ -58,6 +61,24 @@ function eyePath(ctx: CanvasRenderingContext2D, f: EyeFrame, side: -1 | 1) {
   // Nudge lopsided shapes (flat lids, ^ ^) back towards the centre line.
   ctx.translate(0, -((topH - botH) / 2) * 0.15);
   ctx.beginPath();
+  if (f.preset !== "classic") {
+    const h = Math.max(0.5, (topH + Math.abs(botH)) / 2);
+    const w = hw * 1.45;
+    switch (f.preset) {
+      case "round": ctx.ellipse(0, 0, w, h * 0.72, 0, 0, 2 * Math.PI); break;
+      case "pixel": ctx.rect(-hw, -h * .72, hw * 2, h * 1.44); break;
+      case "diamond":
+        ctx.moveTo(0, -h); ctx.lineTo(w, 0); ctx.lineTo(0, h); ctx.lineTo(-w, 0); break;
+      case "crescent":
+        ctx.moveTo(-w, h * .45);
+        ctx.quadraticCurveTo(0, -h * 1.7, w, h * .45);
+        ctx.quadraticCurveTo(0, -h * .55, -w, h * .45); break;
+      case "slit": ctx.roundRect(-w, -h * .28, w * 2, h * .56, h * .28); break;
+    }
+    ctx.closePath();
+    ctx.restore();
+    return;
+  }
   ctx.moveTo(-hw, 0);
   ctx.bezierCurveTo(-hw, -topH * K, -hw * K, -topH, 0, -topH);
   ctx.bezierCurveTo(hw * K, -topH, hw, -topH * K, hw, 0);

@@ -51,7 +51,7 @@ export const MUSIC_SIZE: Record<MusicView, { w: number; h: number }> = { now: CA
 
 /** Compact widths by what is going on. */
 export type LiveKind = "claude" | "media" | null;
-const LIVE_W: Record<Exclude<LiveKind, null>, number> = { claude: 340, media: 224 };
+const LIVE_EXTRA_WIDTH: Record<Exclude<LiveKind, null>, number> = { claude: 190, media: 74 };
 
 export function isRichBanner(b: Pick<Banner, "body" | "actions" | "kind"> | null | undefined): boolean {
   return !!b && (!!b.body || (b.actions?.length ?? 0) > 0 || b.kind === "ashleyConfirm" || b.kind === "bluetooth");
@@ -66,14 +66,15 @@ export interface SizeInput {
   card: { w: number; h: number };
   /** A question that takes a few lines. */
   tall?: boolean;
+  islandWidth?: number;
 }
 
-export function sizeFor({ mode, scale, dock, live, rich, card, tall = false }: SizeInput): Size {
+export function sizeFor({ mode, scale, dock, live, rich, card, islandWidth = 228, tall = false }: SizeInput): Size {
   const notch = dock === "notch";
   const s: Size = (() => {
     switch (mode) {
       case "collapsed":
-        return { w: live ? LIVE_W[live] : notch ? 158 : 150, h: notch ? 42 : 40, r: notch ? 15 : 16 };
+        return { w: islandWidth + (live ? LIVE_EXTRA_WIDTH[live] : 0) + (notch ? 8 : 0), h: notch ? 42 : 40, r: notch ? 15 : 16 };
       case "hover":
         return { w: 348, h: notch ? 46 : 44, r: notch ? 20 : 22 };
       case "hud":

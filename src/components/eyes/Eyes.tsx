@@ -21,6 +21,7 @@ export function Eyes({ className }: { className?: string }) {
     if (!canvas) return;
     const e = new EyesEngine(canvas, useData.getState().mood);
     e.reduceMotion = useData.getState().settings?.appearance.reduceMotion ?? false;
+    e.preset = useData.getState().settings?.appearance.eyePreset ?? "classic";
     const detach = attachEyes(e);
     // Nothing moves when nobody would see it, and less while saving power.
     const saving = () => useData.getState().system.saving;
@@ -71,6 +72,7 @@ export function Eyes({ className }: { className?: string }) {
       }
       if (st.settings !== prev.settings) {
         e.reduceMotion = st.settings?.appearance.reduceMotion ?? false;
+        e.preset = st.settings?.appearance.eyePreset ?? "classic";
         e.wake();
       }
     });

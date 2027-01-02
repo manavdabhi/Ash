@@ -754,7 +754,7 @@ function reportHitRect() {
   const y = dock === "notch" ? 0 : (data.settings?.general.offsetY ?? 8);
   const hidden = isHidden(mode, peek, tucked, !!slide);
   const live = liveKinds(data);
-  const size = sizeFor({ mode, scale, dock, live: live[0] ?? null, rich: isRichBanner(banner), card: cardSize(module, { heights: cardHeights, music, win, scale, full }), tall: isTallReply(reply) });
+  const size = sizeFor({ islandWidth: data.settings?.appearance.islandWidth, mode, scale, dock, live: live[0] ?? null, rich: isRichBanner(banner), card: cardSize(module, { heights: cardHeights, music, win, scale, full }), tall: isTallReply(reply) });
   const bubble = live[1] && (mode === "collapsed" || mode === "hover") ? (BUBBLE + BUBBLE_GAP) * scale : 0;
   const rect = hidden ? edgeRect(win.w) : hitRect(mode === "expanded" ? withDock(size, scale) : size, y, bubble, tucked, win.w);
   const key = JSON.stringify([rect, hidden]);

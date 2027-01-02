@@ -1,3 +1,5 @@
+import { EyePreview } from "../EyePreview";
+import { readoutOptions, eyeOptions } from "@/lib/island";
 import { Check } from "lucide-react";
 import { palettes, themeStyle } from "@/lib/theme";
 import { HotkeyInput, Row, Section, Select, Slider, Stepper, Toggle } from "../controls";
@@ -76,6 +78,20 @@ export function Appearance() {
           <span className="theme-caption">{p.name}{p.accent === a.accent && <Check size={14} />}</span>
         </button>)}
       </section>
+      <Section title="Resting island">
+        {(["leftReadout", "rightReadout"] as const).map((key) => <Row key={key} label={key === "leftReadout" ? "Left readout" : "Right readout"}>
+          <Select value={a[key]} options={readoutOptions} onChange={(v) => update((x) => void (x.appearance[key] = v))} />
+        </Row>)}
+        <Row label="Island width"><Slider min={200} max={360} step={4} value={a.islandWidth} format={(v) => v + " px"} onChange={(v) => update((x) => void (x.appearance.islandWidth = v))} /></Row>
+      </Section>
+      <Section title="Eye preset">
+        <div className="eye-presets">
+          {eyeOptions.map(({ value, label }) => <button key={value} aria-pressed={a.eyePreset === value}
+            onClick={() => update((x) => void (x.appearance.eyePreset = value))}>
+            <EyePreview preset={value} accent={a.accent} />{label}
+          </button>)}
+        </div>
+      </Section>
       <Section title="Island finish">
         <Row label="Custom color" hint="Tint the glass, controls and island lighting.">
           <label className="custom-color">{a.accent.toUpperCase()}<input type="color" aria-label="Custom color" value={a.accent}

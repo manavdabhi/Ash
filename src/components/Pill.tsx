@@ -6,7 +6,7 @@
 
 import { animate, AnimatePresence, motion, useMotionTemplate, useMotionValue, useTransform, type MotionValue, type Transition } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, type PointerEvent as RPointerEvent } from "react";
-import { UsageRings } from "./UsageRings";
+import { IslandReadouts } from "./IslandReadouts";
 import { themeStyle } from "@/lib/theme";
 import { api } from "@/lib/backend";
 import { typer } from "@/lib/typer";
@@ -137,9 +137,11 @@ export function Pill() {
 
   const tall = useData((s) => (mode === "permit" && s.apps ? !!pendingAsk() && isLong(pendingAsk()!) : false)) || (mode === "reply" && tallReply);
   const card = cardSize(module, { heights, music: musicView, win, scale: k, full });
-  const size = sizeFor({ mode, scale: k, dock: shape, live, rich, card, tall });
+  const size = sizeFor({ islandWidth: settings?.appearance.islandWidth, mode, scale: k, dock: shape, live, rich, card, tall });
   const hidden = isHidden(mode, peek, tucked, !!slide);
-  const sampleResources = visible && !hidden && (mode === "collapsed" || (mode === "expanded" && module === "system"));
+  const slots = [settings?.appearance.leftReadout ?? "cpu", settings?.appearance.rightReadout ?? "gpu"];
+  const needsSample = slots.some(slot => ["cpu", "gpu", "memory"].includes(slot));
+  const sampleResources = visible && !hidden && ((mode === "collapsed" && needsSample) || (mode === "expanded" && module === "system"));
   useEffect(() => {
     api.systemLive(sampleResources).catch(() => {});
     return () => { if (sampleResources) api.systemLive(false).catch(() => {}); };
@@ -336,7 +338,7 @@ export function Pill() {
             {!still && glow > 0 ? <motion.div className="isle__light" style={{ background: light }} /> : null}
             <div className="isle__rim" style={{ ["--ring" as string]: ring ?? "transparent" }} data-ring={ring ? (claude === "working" && !still ? "run" : "on") : undefined} />
 
-            {mode === "collapsed" && <UsageRings scale={k} />}
+            {mode === "collapsed" && <IslandReadouts scale={k} width={settings?.appearance.islandWidth ?? 228} />}
             <AnimatePresence initial={false}>
               {mode === "collapsed" && live && <LiveLine key={`live-${live}`} kind={live} box={box} />}
               {mode === "hover" && <HoverLine key="hover" box={box} />}

@@ -254,6 +254,7 @@ fn on_network(ctx: &AppCtx, last: &mut NetworkState) {
 pub fn check_disk(ctx: &AppCtx) {
     let Some(disk) = win::resources::system_disk() else { return };
     ctx.live.lock().system.disk = Some(disk.clone());
+    push(ctx);
     if !ctx.settings.read().system.disk_warning || disk.total_bytes == 0 {
         return;
     }

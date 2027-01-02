@@ -73,10 +73,24 @@ impl Default for GeneralSettings {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum IslandReadout { Cpu, Gpu, Clock, Disk, Memory, Battery, Volume, Off }
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum EyePreset { Classic, Round, Pixel, Diamond, Crescent, Slit }
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase", default)]
 #[ts(export)]
 pub struct AppearanceSettings {
+    pub left_readout: IslandReadout,
+    pub right_readout: IslandReadout,
+    pub eye_preset: EyePreset,
+    pub island_width: u16,
     pub accent: String,
     /// Opacity of the black glass (0.6 – 1.0).
     pub glass_opacity: f32,
@@ -91,7 +105,7 @@ pub struct AppearanceSettings {
 
 impl Default for AppearanceSettings {
     fn default() -> Self {
-        Self { accent: "#8b5cf6".into(), glass_opacity: 0.92, glow_intensity: 1.0, pill_scale: 1.0, reduce_motion: false, home_look: HomeLook::Clock }
+        Self { left_readout: IslandReadout::Cpu, right_readout: IslandReadout::Gpu, eye_preset: EyePreset::Classic, island_width: 228, accent: "#8b5cf6".into(), glass_opacity: 0.92, glow_intensity: 1.0, pill_scale: 1.0, reduce_motion: false, home_look: HomeLook::Clock }
     }
 }
 
@@ -504,6 +518,7 @@ impl Settings {
         }
         a.glass_opacity = clamp_f32(a.glass_opacity, 0.6, 1.0, 0.92);
         a.glow_intensity = clamp_f32(a.glow_intensity, 0.0, 1.6, 1.0);
+        a.island_width = a.island_width.clamp(200, 360);
         a.pill_scale = clamp_f32(a.pill_scale, 0.8, 1.3, 1.0);
         let act = &mut self.activity;
         act.idle_minutes = act.idle_minutes.clamp(1, 60);
